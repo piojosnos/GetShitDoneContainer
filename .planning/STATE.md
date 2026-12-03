@@ -2,14 +2,14 @@
 gsd_state_version: "1.0"
 milestone: v2.0
 milestone_name: Simple tooling
-current_phase: 10.2
+current_phase: "10.2"
 current_phase_name: OpenCode agent image
 status: planning
 stopped_at: Phase 10.1.2 complete, ready to plan Phase 10.2
-last_updated: "2026-11-25T20:25:53.157Z"
+last_updated: "2026-12-03T05:36:15.246Z"
 last_activity: 2026-11-25
 last_activity_desc: Phase 10.1.2 complete, transitioned to Phase 10.2
-state_head: 3197a1e11e2a9fd5c098d2f36e1e199e48f5c898
+state_head: 59e5193517ea7caa516bd40634faaddb0e1b1cda
 progress:
   total_phases: 12
   completed_phases: 8
@@ -32,7 +32,7 @@ See: .planning/PROJECT.md (updated 2026-11-12)
 Phase: 10.2 — OpenCode agent image
 Plan: Not started
 Status: Ready to plan
-Last activity: 2026-11-25 — Phase 10.1.2 complete, transitioned to Phase 10.2
+Last activity: 2026-12-03 - Completed quick task 261203-7ks: Pin the Claude terminal renderer to default in the Claude image
 
 ## Performance Metrics
 
@@ -509,6 +509,7 @@ None yet.
 | 261118-02m | PR 52 review fixes: shared agent wrapper and shared step-file runner code | 2026-11-18 | 749c151 | [261118-02m-pr-52-review-fixes-shared-agent-wrapper-](./quick/261118-02m-pr-52-review-fixes-shared-agent-wrapper-/) |
 | 261118-0vx | PR 52 best-practices review fixes: shared hints and helpers, init and self-check symmetry, parameter order | 2026-11-18 | f75a7f5 | [261118-0vx-pr-52-best-practices-review-fixes](./quick/261118-0vx-pr-52-best-practices-review-fixes/) |
 | 261125-2cw | Fail closed on an empty generated practices directory | 2026-11-25 | ed8bb84 | [261125-2cw-fail-closed-on-an-empty-generated-practi](./quick/261125-2cw-fail-closed-on-an-empty-generated-practi/) |
+| 261203-7ks | Pin the Claude terminal renderer to default in the Claude image | 2026-12-03 | f6a2710 | [261203-7ks-pin-the-claude-terminal-renderer-to-defa](./quick/261203-7ks-pin-the-claude-terminal-renderer-to-defa/) |
 
 ### Roadmap Evolution
 
