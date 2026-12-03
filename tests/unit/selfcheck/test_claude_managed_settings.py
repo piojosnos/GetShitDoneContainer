@@ -10,7 +10,7 @@ from pathlib import Path
 
 import pytest
 
-from helpers import load_agent_check
+from helpers import REPO_DIR, load_agent_check
 
 managed_settings = load_agent_check("claude", "090_managed_settings")
 
@@ -19,8 +19,18 @@ managed_settings = load_agent_check("claude", "090_managed_settings")
 # Constants and helpers
 # --------------------------------------------------------------------------------
 
-def write_managed_settings(settings_file: Path, directory_list: list[str], deny_list: list[str]) -> Path:
-    settings_file.write_text(json.dumps({"permissions": {"additionalDirectories": directory_list, "deny": deny_list}}))
+def write_managed_settings(
+    settings_file: Path,
+    directory_list: list[str],
+    deny_list: list[str],
+    tui_value: str | None = "default",
+) -> Path:
+    settings_map = {"permissions": {"additionalDirectories": directory_list, "deny": deny_list}}
+
+    if tui_value is not None:
+        settings_map["tui"] = tui_value
+
+    settings_file.write_text(json.dumps(settings_map))
 
     return settings_file
 
@@ -35,7 +45,7 @@ def deny_entry_list(config_dir: Path) -> list[str]:
 # Managed settings
 # --------------------------------------------------------------------------------
 
-def test_managed_settings_result_passes_for_the_clone_and_the_one_deny_entry(tmp_path):
+def test_managed_settings_result_passes_for_the_clone_the_one_deny_entry_and_the_default_tui(tmp_path):
     config1 = tmp_path / "state1" / "agent1"
     settings1 = write_managed_settings(tmp_path / "settings1.json", [str(tmp_path / "clone1")], deny_entry_list(config1))
 
@@ -67,6 +77,25 @@ def test_managed_settings_result_fails_for_a_second_directory(tmp_path):
 
     assert not result.passed
     assert "additionalDirectories" in result.detail
+
+
+# --------------------------------------------------------------------------------
+
+def test_managed_settings_result_fails_for_a_missing_or_other_tui(tmp_path):
+    config1 = tmp_path / "state1" / "agent1"
+    clone1 = tmp_path / "clone1"
+    unset1 = write_managed_settings(tmp_path / "unset1.json", [str(clone1)], deny_entry_list(config1), tui_value=None)
+    fullscreen1 = write_managed_settings(
+        tmp_path / "fullscreen1.json", [str(clone1)], deny_entry_list(config1), tui_value="fullscreen"
+    )
+
+    unset_result = managed_settings.managed_settings_result(unset1, config1, clone1)
+    fullscreen_result = managed_settings.managed_settings_result(fullscreen1, config1, clone1)
+
+    assert not unset_result.passed
+    assert unset_result.detail == "tui is None, expected default"
+    assert not fullscreen_result.passed
+    assert fullscreen_result.detail == "tui is fullscreen, expected default"
 
 
 # --------------------------------------------------------------------------------
@@ -113,3 +142,11 @@ def test_managed_settings_result_fails_for_json_that_is_not_an_object(tmp_path):
     result = managed_settings.managed_settings_result(list1, tmp_path / "config1", tmp_path / "clone1")
 
     assert not result.passed
+
+
+# --------------------------------------------------------------------------------
+
+def test_the_repo_managed_settings_pass_the_check_with_the_image_paths():
+    result = managed_settings.managed_settings_result(REPO_DIR / "claude" / "managed-settings.json")
+
+    assert result.passed, result.detail

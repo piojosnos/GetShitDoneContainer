@@ -1,5 +1,5 @@
 # --------------------------------------------------------------------------------
-# Check: the managed settings name the clone and deny edits of the skills
+# Check: the managed settings name the clone, deny skill edits and pin the tui
 # --------------------------------------------------------------------------------
 # The image copies this file to /etc/sbx/selfcheck.d/claude/; the runner loads it
 # after the shared checks.
@@ -49,13 +49,17 @@ def managed_settings_result(
     except (OSError, ValueError):
         return failed(f"{settings_file} is not valid JSON", rebuild_hint())
 
+    if not isinstance(settings_map, dict):
+        settings_map = {}
+
     permissions_map = {}
 
-    if isinstance(settings_map, dict) and isinstance(settings_map.get("permissions"), dict):
+    if isinstance(settings_map.get("permissions"), dict):
         permissions_map = settings_map["permissions"]
 
     expected_directory_list = [str(best_practices_dir)]
     expected_deny_list = [f"Edit(/{config_dir}/skills/**)"]
+    expected_tui = "default"
     problem_list = []
 
     if _sorted_text_list(permissions_map.get("additionalDirectories")) != expected_directory_list:
@@ -66,10 +70,15 @@ def managed_settings_result(
     if _sorted_text_list(permissions_map.get("deny")) != expected_deny_list:
         problem_list.append(f"deny is {permissions_map.get('deny')}, expected {expected_deny_list}")
 
+    # With tui unset, Claude Code may move a sandbox to its fullscreen renderer,
+    # which takes the mouse; selecting text then copies nothing in macOS Terminal.
+    if settings_map.get("tui") != expected_tui:
+        problem_list.append(f"tui is {settings_map.get('tui')}, expected {expected_tui}")
+
     return problem_list_result(
         problem_list,
         rebuild_hint(),
-        f"{settings_file} names {best_practices_dir} and denies edits of the skills",
+        f"{settings_file} names {best_practices_dir}, denies edits of the skills and pins tui to default",
     )
 
 

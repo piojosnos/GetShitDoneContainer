@@ -6,5 +6,6 @@
     "deny": [
       "Edit(//home/sandbox/workspace/state/claude/skills/**)"
     ]
-  }
+  },
+  "tui": "default"
 }
