@@ -2,14 +2,14 @@
 gsd_state_version: "1.0"
 milestone: v2.0
 milestone_name: Simple tooling
-current_phase: "10.1.3"
+current_phase: 10.1.3
 current_phase_name: Shared installer for the pinned tools
 status: planning
-stopped_at: User-install phases 10.1.3 to 10.1.7 inserted, ready to discuss Phase 10.1.3
-last_updated: "2026-12-04T01:42:00.055Z"
+stopped_at: Phase 10.1.3 context gathered
+last_updated: "2026-12-04T01:58:46.103Z"
 last_activity: 2026-12-03
 last_activity_desc: Phase 10.1.2 complete, transitioned to Phase 10.2
-state_head: ceb1d43d1d2ea6ac548b14747df913b492d1453d
+state_head: 3d2049d36b76ccaf839a107abb949298cc2f0272
 progress:
   total_phases: 17
   completed_phases: 8
@@ -556,9 +556,9 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-11-25T19:59:50.848Z
-Stopped at: User-install phases 10.1.3 to 10.1.7 inserted, ready to discuss Phase 10.1.3
-Resume file: None
+Last session: 2026-12-04T01:58:45.932Z
+Stopped at: Phase 10.1.3 context gathered
+Resume file: .planning/phases/10.1.3-shared-installer-for-the-pinned-tools/10.1.3-CONTEXT.md
 
 ## Operator Next Steps
 
