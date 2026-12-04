@@ -12,6 +12,7 @@ import pytest
 
 from install_helpers import REPO_DIR
 from sbx_install import install
+from sbx_install.cli import run_command
 from sbx_install.install import InstallRequest
 
 _USAGE_LINE = "Usage: sbx-install apt | sbx-install [tools] --prefix DIR --versions FILE\n"
@@ -60,6 +61,21 @@ def test_a_wrong_argument_list_prints_one_usage_line_and_exits_2(argument_list, 
 )
 def test_each_command_form_gives_its_request(argument_list, expected_request):
     assert install.parse_arguments(argument_list) == expected_request
+
+
+# --------------------------------------------------------------------------------
+
+def test_an_unexpected_error_prints_one_line_and_exits_1(capsys):
+    def action() -> None:
+        raise ValueError("boom1")
+
+    exit_code = run_command(action)
+
+    captured = capsys.readouterr()
+
+    assert exit_code == 1
+    assert captured.out == ""
+    assert captured.err == "sbx-install: unexpected error: ValueError('boom1')\n"
 
 
 # --------------------------------------------------------------------------------

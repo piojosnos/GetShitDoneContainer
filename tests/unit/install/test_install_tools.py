@@ -218,6 +218,33 @@ def test_a_cut_download_leaves_nothing_and_the_next_run_installs(tmp_path, prefi
 
 # --------------------------------------------------------------------------------
 
+def test_a_chunked_download_that_is_cut_is_retried_and_then_refused_cleanly(
+    tmp_path, prefix1, file_server
+):
+    archive1 = write_tool_archive(file_server.www_dir / "tool1-1.0.0-arm64.tar.gz", "tool1-1.0.0", "1.0.0")
+    versions1 = write_versions(
+        tmp_path / "versions1.env",
+        ["TOOL1_VERSION=1.0.0", f"TOOL1_SHA256_ARM64={sha256_of(archive1)}"],
+    )
+    file_server.cut_chunked_path_set.add("/tool1-1.0.0-arm64.tar.gz")
+
+    with pytest.raises(InstallError) as error1:
+        install_tools(
+            prefix1,
+            versions1,
+            [tool_spec1(file_server.base_url)],
+            MACHINE1,
+            io.StringIO(),
+            retry_wait_seconds_list=[0, 0],
+        )
+
+    assert f"{file_server.base_url}/tool1-1.0.0-arm64.tar.gz" in str(error1.value)
+    assert len(file_server.request_path_list) == 3
+    assert_nothing_installed(prefix1)
+
+
+# --------------------------------------------------------------------------------
+
 def test_a_server_error_is_retried(tmp_path, prefix1, file_server):
     archive1 = write_tool_archive(file_server.www_dir / "tool1-1.0.0-arm64.tar.gz", "tool1-1.0.0", "1.0.0")
     versions1 = write_versions(
@@ -287,6 +314,22 @@ def test_a_failed_upgrade_does_not_leave_the_old_version_recorded(tmp_path, pref
         "/tool1-1.1.0-arm64.tar.gz",
         "/tool1-1.0.0-arm64.tar.gz",
     ]
+
+
+# --------------------------------------------------------------------------------
+
+def test_a_tool_that_prints_bytes_that_are_not_utf8_still_verifies(tmp_path, prefix1, file_server):
+    binary1 = file_server.www_dir / "tool2-2.0.0-arm64"
+    binary1.write_bytes(b'#!/bin/sh\nprintf "tool2 2.0.0 \\377\\n"\n')
+    versions1 = write_versions(
+        tmp_path / "versions1.env",
+        ["TOOL2_VERSION=2.0.0", f"TOOL2_SHA256_ARM64={sha256_of(binary1)}"],
+    )
+    output1 = io.StringIO()
+
+    install_tools(prefix1, versions1, [tool_spec2(file_server.base_url)], MACHINE1, output1)
+
+    assert output1.getvalue() == "installed tool2 2.0.0\n"
 
 
 @pytest.mark.parametrize(

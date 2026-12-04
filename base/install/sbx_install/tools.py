@@ -279,6 +279,7 @@ def _verify_tool(tool_pin: ToolPin, bin_dir: Path) -> None:
             stdout=subprocess.PIPE,
             stderr=subprocess.STDOUT,
             text=True,
+            errors="replace",
             timeout=_VERIFY_TIMEOUT_SECONDS,
             env=environment_map,
         )

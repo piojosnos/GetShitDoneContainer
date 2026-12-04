@@ -9,6 +9,7 @@
 # --------------------------------------------------------------------------------
 
 import hashlib
+import http.client
 import os
 import tarfile
 import time
@@ -83,6 +84,8 @@ def _download_attempt(url: str, target_file: Path) -> str:
         _raise_for_http_error(url, e)
     except urllib.error.URLError as e:
         _raise_for_transport_error(url, e, e.reason)
+    except http.client.HTTPException as e:
+        raise _TransientDownloadError(f"cannot download {url}: {e!r}") from None
     except OSError as e:
         _raise_for_transport_error(url, e, e)
 

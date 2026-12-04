@@ -32,6 +32,7 @@ class FileServer:
     request_path_list: list[str]
     fail_once_path_set: set[str]
     cut_path_set: set[str]
+    cut_chunked_path_set: set[str]
 
 
 # --------------------------------------------------------------------------------
@@ -40,6 +41,7 @@ class CountingHandler(http.server.SimpleHTTPRequestHandler):
     request_path_list: list[str] = []
     fail_once_path_set: set[str] = set()
     cut_path_set: set[str] = set()
+    cut_chunked_path_set: set[str] = set()
 
     def do_GET(self) -> None:
         self.request_path_list.append(self.path)
@@ -55,6 +57,11 @@ class CountingHandler(http.server.SimpleHTTPRequestHandler):
 
             return
 
+        if self.path in self.cut_chunked_path_set:
+            self._send_half_of_a_chunk()
+
+            return
+
         super().do_GET()
 
 
@@ -66,6 +73,17 @@ class CountingHandler(http.server.SimpleHTTPRequestHandler):
         self.send_header("Content-Length", str(len(file_bytes)))
         self.end_headers()
         self.wfile.write(file_bytes[: len(file_bytes) // 2])
+        self.close_connection = True
+
+
+    # ----------------------------------------------------------------------------
+
+    def _send_half_of_a_chunk(self) -> None:
+        file_bytes = Path(self.translate_path(self.path)).read_bytes()
+        self.send_response(200)
+        self.send_header("Transfer-Encoding", "chunked")
+        self.end_headers()
+        self.wfile.write(f"{len(file_bytes):x}\r\n".encode("ascii") + file_bytes[: len(file_bytes) // 2])
         self.close_connection = True
 
 

@@ -3,8 +3,9 @@
 # --------------------------------------------------------------------------------
 # A refusal prints "sbx-install: <text>" on stderr and exits 1; a usage error prints
 # the one Usage line on stderr and exits 2. An OS error is a refusal too, and
-# Ctrl-C prints "interrupted" and exits 130; none shows a traceback. The image puts
-# this file in /usr/local/lib/sbx-install/sbx_install/.
+# Ctrl-C prints "interrupted" and exits 130. Any other error prints one "unexpected
+# error" line and exits 1; none shows a traceback. The image puts this file in
+# /usr/local/lib/sbx-install/sbx_install/.
 # --------------------------------------------------------------------------------
 
 import sys
@@ -65,5 +66,9 @@ def run_command(action: Callable[[], None]) -> int:
         print_notice("interrupted")
 
         return _INTERRUPT_EXIT_CODE
+    except Exception as e:
+        print_notice(f"unexpected error: {e!r}")
+
+        return _REFUSAL_EXIT_CODE
 
     return 0
