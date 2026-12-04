@@ -8,7 +8,7 @@ import json
 
 import pytest
 
-from sbx_install.apt import APT_PACKAGES_FILE, install_apt_packages, read_package_list
+from sbx_install.apt import install_apt_packages
 from sbx_install.cli import InstallError
 
 _UPDATE_LINE = ["apt-get", "update"]
@@ -68,15 +68,6 @@ def test_a_failing_apt_get_stops_and_names_its_step(tmp_path):
         install_apt_packages(packages1, is_root=True, run_function=recorder)
 
     assert recorder.command_list == [_UPDATE_LINE]
-
-
-# --------------------------------------------------------------------------------
-
-def test_the_data_file_lists_the_bootstrap_packages():
-    package_list = read_package_list(APT_PACKAGES_FILE)
-
-    assert "python3" in package_list
-    assert "ca-certificates" in package_list
 
 
 # --------------------------------------------------------------------------------

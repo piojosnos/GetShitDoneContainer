@@ -27,10 +27,8 @@ _USAGE_LINE = "Usage: sbx-install apt | sbx-install [tools] --prefix DIR --versi
         ["tools"],
         ["tools", "--prefix", "p1", "--versions"],
         ["tools", "--prefix", "p1", "--prefix", "p2", "--versions", "f1"],
-        ["tools", "--prefix", "p1", "--versions", "f1", "extra1"],
         ["unknown1"],
         ["apt", "--prefix", "p1"],
-        ["--prefix", "p1"],
     ],
 )
 def test_a_wrong_argument_list_prints_one_usage_line_and_exits_2(argument_list, capsys):

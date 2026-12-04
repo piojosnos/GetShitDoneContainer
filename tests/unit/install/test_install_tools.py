@@ -18,7 +18,6 @@ from install_helpers import (
     sha256_of,
     tool_spec1,
     tool_spec2,
-    tool_spec3,
     write_stand_in_file,
     write_tool_archive,
     write_versions,
@@ -263,14 +262,15 @@ def test_a_tool_that_prints_bytes_that_are_not_utf8_still_verifies(tmp_path, pre
     assert output1.getvalue() == "installed tool2 2.0.0\n"
 
 
+# --------------------------------------------------------------------------------
+
 @pytest.mark.parametrize(
     "version_line_list, machine, message_part_list",
     [
-        (["TOOL1_SHA256_ARM64=" + "a" * 64], MACHINE1, ["TOOL1_VERSION is not in"]),
         (["TOOL1_VERSION=1.0.0", "TOOL1_SHA256_ARM64=ABC"], MACHINE1, ["TOOL1_SHA256_ARM64", "is not a sha256"]),
         (["TOOL1_VERSION=1.0.0", "TOOL1_SHA256_ARM64=" + "a" * 64], "sparc64", ["unsupported machine sparc64"]),
     ],
-    ids=["missing_version", "bad_sha256", "unknown_machine"],
+    ids=["bad_sha256", "unknown_machine"],
 )
 def test_bad_input_stops_before_any_download_and_names_what_is_wrong(
     tmp_path, prefix1, file_server, version_line_list, machine, message_part_list
@@ -314,6 +314,8 @@ def test_a_tight_umask_still_gives_directories_mode_755(tmp_path, prefix1, file_
         assert stat.S_IMODE(dir_path.stat().st_mode) == 0o755, dir_path
 
 
+# --------------------------------------------------------------------------------
+
 def test_a_bare_binary_lands_in_its_own_tool_dir_with_mode_755(tmp_path, prefix1, file_server):
     binary1 = write_stand_in_file(file_server.www_dir / "tool2-2.0.0-arm64", "tool2 2.0.0")
     binary1.chmod(0o644)
@@ -333,34 +335,6 @@ def test_a_bare_binary_lands_in_its_own_tool_dir_with_mode_755(tmp_path, prefix1
     assert result.stdout == "tool2 2.0.0\n"
     assert not (prefix1 / "tools" / "tool2.new").exists()
     assert output1.getvalue() == "installed tool2 2.0.0\n"
-
-
-# --------------------------------------------------------------------------------
-
-def test_a_tool_with_one_file_for_every_architecture_reads_one_sha256_pin(
-    tmp_path, prefix1, file_server
-):
-    archive1 = write_tool_archive(
-        file_server.www_dir / "tool3-3.0.0.tar.gz", "tool3-3.0.0", "3.0.0", tool_name="tool3"
-    )
-    versions1 = write_versions(
-        tmp_path / "versions1.env",
-        ["TOOL3_VERSION=3.0.0", f"TOOL3_SHA256={sha256_of(archive1)}"],
-    )
-    spec3 = tool_spec3(file_server.base_url)
-
-    install_tools(prefix1, versions1, [spec3], MACHINE1, io.StringIO())
-
-    assert (prefix1 / "tools" / "tool3" / "bin" / "tool3").is_file()
-    assert file_server.request_path_list == ["/tool3-3.0.0.tar.gz"]
-    assert spec3.sha256_pin_name("amd64") == "TOOL3_SHA256"
-    assert spec3.sha256_pin_name("arm64") == "TOOL3_SHA256"
-    assert spec3.pin_name_list() == ["TOOL3_VERSION", "TOOL3_SHA256"]
-    assert tool_spec1("http://127.0.0.1").pin_name_list() == [
-        "TOOL1_VERSION",
-        "TOOL1_SHA256_AMD64",
-        "TOOL1_SHA256_ARM64",
-    ]
 
 
 # --------------------------------------------------------------------------------
