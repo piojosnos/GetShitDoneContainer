@@ -6,6 +6,7 @@
 # --------------------------------------------------------------------------------
 
 import io
+import os
 import tarfile
 from pathlib import Path
 
@@ -35,6 +36,36 @@ def test_a_member_that_would_leave_the_target_is_refused(tmp_path):
 
 
 # --------------------------------------------------------------------------------
+
+def test_a_hardlink_inside_the_archive_survives_the_strip(tmp_path):
+    target_dir1 = tmp_path / "target1"
+    target_dir1.mkdir()
+    archive1 = write_hardlink_archive(tmp_path / "hardlink1.tar", "top1/file1")
+
+    unpack_archive(archive1, target_dir1, 1)
+
+    assert (target_dir1 / "link1").read_bytes() == b"file1\n"
+    assert os.path.samefile(target_dir1 / "file1", target_dir1 / "link1")
+
+
+# --------------------------------------------------------------------------------
+
+def test_a_hardlink_that_leaves_the_target_or_names_nothing_is_refused(tmp_path):
+    target_dir1 = tmp_path / "outer1" / "target1"
+    target_dir1.mkdir(parents=True)
+    escape_archive1 = write_hardlink_archive(tmp_path / "escape1.tar", "top1/../../escape1")
+    empty_archive1 = write_hardlink_archive(tmp_path / "empty1.tar", "top1")
+
+    with pytest.raises(InstallError):
+        unpack_archive(escape_archive1, target_dir1, 1)
+
+    with pytest.raises(InstallError):
+        unpack_archive(empty_archive1, target_dir1, 1)
+
+    assert not (target_dir1 / "link1").exists()
+
+
+# --------------------------------------------------------------------------------
 # TDL
 # --------------------------------------------------------------------------------
 
@@ -50,5 +81,22 @@ def write_archive(archive_file: Path, member_name: str, member_type: bytes, link
             archive.addfile(member, io.BytesIO(content_bytes))
         else:
             archive.addfile(member)
+
+    return archive_file
+
+
+# --------------------------------------------------------------------------------
+
+def write_hardlink_archive(archive_file: Path, linkname: str) -> Path:
+    content_bytes = b"file1\n"
+    file_member = tarfile.TarInfo("top1/file1")
+    file_member.size = len(content_bytes)
+    link_member = tarfile.TarInfo("top1/link1")
+    link_member.type = tarfile.LNKTYPE
+    link_member.linkname = linkname
+
+    with tarfile.open(archive_file, "w") as archive:
+        archive.addfile(file_member, io.BytesIO(content_bytes))
+        archive.addfile(link_member)
 
     return archive_file

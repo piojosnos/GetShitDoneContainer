@@ -145,6 +145,12 @@ def unpack_archive(archive_file: Path, target_dir: Path, strip_count: int) -> No
 
         if stripped.islnk():
             link_part_list = Path(member.linkname).parts[strip_count:]
+
+            if not link_part_list:
+                raise InstallError(
+                    f"cannot unpack {archive_file.name}: the link {member.name} points at no file"
+                )
+
             stripped = stripped.replace(linkname="/".join(link_part_list), deep=False)
 
         return tarfile.data_filter(stripped, destination)
