@@ -5,16 +5,16 @@ milestone_name: Simple tooling
 current_phase: 10.1.3
 current_phase_name: Shared installer for the pinned tools
 status: executing
-stopped_at: Completed 10.1.3-06-PLAN.md
-last_updated: "2026-12-04T14:59:19.929Z"
+stopped_at: Completed 10.1.3-07-PLAN.md
+last_updated: "2026-12-04T15:01:59.637Z"
 last_activity: 2026-12-04
 last_activity_desc: Phase 10.1.3 execution started
-state_head: 0a73f6dd2f1741a833eca571db14ab411c5f1e0c
+state_head: 36d91f5a25d38410fac25053957201ee793bdd18
 progress:
   total_phases: 17
   completed_phases: 8
   total_plans: 88
-  completed_plans: 86
+  completed_plans: 87
   percent: 47
 ---
 
@@ -30,7 +30,7 @@ See: .planning/PROJECT.md (updated 2026-11-12)
 ## Current Position
 
 Phase: 10.1.3 (Shared installer for the pinned tools) — EXECUTING
-Plan: 7 of 8
+Plan: 8 of 8
 Status: Ready to execute
 Last activity: 2026-12-04 — Phase 10.1.3 execution started
 
@@ -248,6 +248,7 @@ Last activity: 2026-12-04 — Phase 10.1.3 execution started
 | Phase 10.1.3 P04 | 10min | 2 tasks | 16 files |
 | Phase 10.1.3 P05 | 25min | 2 tasks | 8 files |
 | Phase 10.1.3 P06 | 20min | 2 tasks | 3 files |
+| Phase 10.1.3 P07 | 20min | 2 tasks | 4 files |
 
 ## Accumulated Context
 
@@ -493,6 +494,7 @@ Recent decisions affecting current work:
 - [Phase 10.1.3]: uv comes from the musl release archive: version-equal, not byte-equal, to the image's uv
 - [Phase 10.1.3]: Maven has one MAVEN_SHA256; the other six tools have one sha256 pin per architecture
 - [Phase 10.1.3]: Plan 06: /usr/local/bin/gh stays a link to /opt/sbx/bin/gh because persisted sandbox git configs hold the old helper path; removing it needs a migration of those configs
+- [Phase 10.1.3]: Docs: the bump flow is change the version, build, paste the hash the mismatch prints; the README threat model row now names sbx-install and cursor/Dockerfile
 
 ### Pending Todos
 
@@ -571,8 +573,8 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-12-04T14:59:19.763Z
-Stopped at: Completed 10.1.3-06-PLAN.md
+Last session: 2026-12-04T15:01:59.467Z
+Stopped at: Completed 10.1.3-07-PLAN.md
 Resume file: None
 
 ## Operator Next Steps
