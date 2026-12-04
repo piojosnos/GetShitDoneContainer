@@ -19,4 +19,4 @@ def test_tool_java_without_its_pin_reports_the_missing_pin(tmp_path):
     result = tool_java.tool_java_result(empty_versions)
 
     assert not result.passed
-    assert result.detail == f"TEMURIN_IMAGE is not in {paths.VERSIONS_FILE}"
+    assert result.detail == f"TEMURIN_VERSION is not in {paths.VERSIONS_FILE}"

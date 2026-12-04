@@ -4,7 +4,7 @@
 
 import hints
 import pins
-from helpers import TEMURIN_PIN1
+from helpers import TEMURIN_VERSION1
 
 
 # --------------------------------------------------------------------------------
@@ -55,13 +55,6 @@ def test_missing_pin_result_fails_with_the_host_rebuild_command():
 
 # --------------------------------------------------------------------------------
 
-def test_image_tag_takes_the_text_after_the_last_colon_before_the_digest():
-    assert pins.image_tag("ghcr.io/astral-sh/uv:0.12.21@sha256:abc") == "0.12.21"
-    assert pins.image_tag(TEMURIN_PIN1) == "21.0.12_8-jdk-noble"
-    assert pins.image_tag("registry1:5000/image1:1.2@sha256:abc") == "1.2"
-
-
-# --------------------------------------------------------------------------------
-
-def test_jdk_version_is_the_tag_up_to_its_first_underscore():
-    assert pins.jdk_version(TEMURIN_PIN1) == "21.0.12"
+def test_jdk_version_is_the_version_up_to_its_first_underscore():
+    assert pins.jdk_version(TEMURIN_VERSION1) == "21.0.12"
+    assert pins.jdk_version("21.0.12") == "21.0.12"

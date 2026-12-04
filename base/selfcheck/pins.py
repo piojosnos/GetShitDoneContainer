@@ -70,14 +70,8 @@ def pin_map_or_missing(
 
 
 # --------------------------------------------------------------------------------
-# Parts of an image pin
+# Parts of a version pin
 # --------------------------------------------------------------------------------
 
-def image_tag(image_pin: str) -> str:
-    return image_pin.partition("@")[0].rpartition(":")[2]
-
-
-# --------------------------------------------------------------------------------
-
-def jdk_version(temurin_pin: str) -> str:
-    return image_tag(temurin_pin).partition("_")[0]
+def jdk_version(temurin_version: str) -> str:
+    return temurin_version.partition("_")[0]

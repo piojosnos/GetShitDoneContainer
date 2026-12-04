@@ -17,7 +17,7 @@ REPO_DIR = Path(__file__).resolve().parents[3]
 SHARED_CHECKS_DIR = REPO_DIR / "base" / "selfcheck" / "checks"
 ROOT_MOUNT_LINE = "1 0 8:1 / / rw - ext4 /dev/sda1 rw"
 MOUNT_LINE_TEMPLATE = "{number} 1 8:2 / {mount_point} rw,noatime - ext4 /dev/sda2 rw"
-TEMURIN_PIN1 = "eclipse-temurin:21.0.12_8-jdk-noble@sha256:abc"
+TEMURIN_VERSION1 = "21.0.12_8"
 AGENT_FILE_TEMPLATE = """from check_result import Check, passed
 
 
@@ -105,8 +105,10 @@ def write_versions(versions_file: Path, extra_line_list: list[str] | None = None
         "NODE_VERSION=24.21.0",
         "MAVEN_VERSION=3.9.11",
         "GSD_CORE_VERSION=1.15.0",
-        f"TEMURIN_IMAGE={TEMURIN_PIN1}",
-        "UV_IMAGE=ghcr.io/astral-sh/uv:0.12.21@sha256:abc",
+        f"TEMURIN_VERSION={TEMURIN_VERSION1}",
+        "UV_VERSION=0.12.21",
+        "SHELLCHECK_VERSION=0.11.0",
+        "HADOLINT_VERSION=2.15.1",
         "BEST_PRACTICES_REPO_URL=https://example.test/repo1.git",
     ]
 

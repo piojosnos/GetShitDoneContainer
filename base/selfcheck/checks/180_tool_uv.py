@@ -8,7 +8,7 @@ from pathlib import Path
 
 from check_result import Check, CheckResult
 from paths import VERSIONS_FILE
-from pins import image_tag, pin_map_or_missing
+from pins import pin_map_or_missing
 from tools import tool_result
 
 
@@ -17,12 +17,12 @@ from tools import tool_result
 # --------------------------------------------------------------------------------
 
 def tool_uv_result(versions_file: Path = VERSIONS_FILE) -> CheckResult:
-    pin_map, missing_result = pin_map_or_missing(["UV_IMAGE"], versions_file)
+    pin_map, missing_result = pin_map_or_missing(["UV_VERSION"], versions_file)
 
     if missing_result:
         return missing_result
 
-    return tool_result("uv", ["--version"], f"uv {image_tag(pin_map['UV_IMAGE'])}")
+    return tool_result("uv", ["--version"], f"uv {pin_map['UV_VERSION']}")
 
 
 # --------------------------------------------------------------------------------
