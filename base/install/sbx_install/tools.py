@@ -31,6 +31,7 @@ BIN_DIR_NAME = "bin"
 _DIR_MODE = 0o755
 _INSTALL_UMASK = 0o022
 _VERIFY_TIMEOUT_SECONDS = 60
+_VERSION_EXTRA_CHARS = "._+-"
 
 
 # --------------------------------------------------------------------------------
@@ -288,5 +289,30 @@ def _verify_tool(tool_pin: ToolPin, bin_dir: Path) -> None:
 
     first_line = result.stdout.strip().split("\n")[0]
 
-    if result.returncode != 0 or expected not in result.stdout:
+    if result.returncode != 0 or not _holds_whole_version(result.stdout, expected):
         raise InstallError(f"{spec.name}: {command_text} printed '{first_line}'; expected '{expected}'")
+
+
+# --------------------------------------------------------------------------------
+# The expected text ends in the pinned version or a delimiter after it. The output
+# must not run on into more version characters, so 2.15.1 does not match 2.15.10.
+# --------------------------------------------------------------------------------
+
+def _holds_whole_version(output: str, expected: str) -> bool:
+    start = output.find(expected)
+
+    while start != -1:
+        end = start + len(expected)
+
+        if end == len(output) or not _is_version_char(output[end]):
+            return True
+
+        start = output.find(expected, start + 1)
+
+    return False
+
+
+# --------------------------------------------------------------------------------
+
+def _is_version_char(char: str) -> bool:
+    return char.isalnum() or char in _VERSION_EXTRA_CHARS
