@@ -257,6 +257,38 @@ def test_a_tool_that_prints_another_version_is_not_recorded(tmp_path, prefix1, f
     assert not (prefix1 / "manifest.json").exists()
 
 
+# --------------------------------------------------------------------------------
+
+def test_a_failed_upgrade_does_not_leave_the_old_version_recorded(tmp_path, prefix1, file_server):
+    archive1 = write_tool_archive(file_server.www_dir / "tool1-1.0.0-arm64.tar.gz", "tool1-1.0.0", "1.0.0")
+    archive2 = write_tool_archive(
+        file_server.www_dir / "tool1-1.1.0-arm64.tar.gz", "tool1-1.1.0", "1.1.0", printed_version="9.9.9"
+    )
+    versions1 = write_versions(
+        tmp_path / "versions1.env",
+        ["TOOL1_VERSION=1.0.0", f"TOOL1_SHA256_ARM64={sha256_of(archive1)}"],
+    )
+    versions2 = write_versions(
+        tmp_path / "versions2.env",
+        ["TOOL1_VERSION=1.1.0", f"TOOL1_SHA256_ARM64={sha256_of(archive2)}"],
+    )
+    spec_list1 = [tool_spec1(file_server.base_url)]
+    install_tools(prefix1, versions1, spec_list1, MACHINE1, io.StringIO())
+
+    with pytest.raises(InstallError):
+        install_tools(prefix1, versions2, spec_list1, MACHINE1, io.StringIO())
+
+    output1 = io.StringIO()
+    install_tools(prefix1, versions1, spec_list1, MACHINE1, output1)
+
+    assert output1.getvalue() == "installed tool1 1.0.0\n"
+    assert file_server.request_path_list == [
+        "/tool1-1.0.0-arm64.tar.gz",
+        "/tool1-1.1.0-arm64.tar.gz",
+        "/tool1-1.0.0-arm64.tar.gz",
+    ]
+
+
 @pytest.mark.parametrize(
     "version_line_list, machine, message_part_list",
     [

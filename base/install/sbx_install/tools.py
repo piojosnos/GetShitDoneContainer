@@ -157,7 +157,9 @@ def _install_and_record_tool(
 ) -> None:
     tools_dir = prefix_dir / TOOLS_DIR_NAME
     bin_dir = prefix_dir / BIN_DIR_NAME
-    _install_tool(tool_pin, arch, tools_dir, retry_wait_seconds_list)
+    _stage_tool(tool_pin, arch, tools_dir, retry_wait_seconds_list)
+    _forget_tool(tool_pin.spec.name, prefix_dir, tool_map)
+    _swap_in_staged_tool(tool_pin.spec.name, tools_dir)
     _link_tool(tool_pin.spec, tools_dir, bin_dir)
     _verify_tool(tool_pin, bin_dir)
     tool_map[tool_pin.spec.name] = {"version": tool_pin.version, "sha256": tool_pin.sha256}
@@ -168,20 +170,18 @@ def _install_and_record_tool(
 # --------------------------------------------------------------------------------
 # Downloading and moving a tool into place
 # --------------------------------------------------------------------------------
-# A plain rename onto a non-empty directory fails, so a tool that is already there
-# is renamed aside first and removed once the new one is in place.
+# The old manifest entry goes before the swap, so a failed run leaves none stale.
+# A rename onto a non-empty directory fails, so the old tool goes aside first.
 # --------------------------------------------------------------------------------
 
-def _install_tool(
+def _stage_tool(
     tool_pin: ToolPin, arch: str, tools_dir: Path, retry_wait_seconds_list: list[float]
 ) -> None:
     spec = tool_pin.spec
     url = spec.url(tool_pin.version, arch)
     new_dir = tools_dir / f"{spec.name}.new"
-    tool_dir = tools_dir / spec.name
-    old_dir = tools_dir / f"{spec.name}.old"
     shutil.rmtree(new_dir, ignore_errors=True)
-    shutil.rmtree(old_dir, ignore_errors=True)
+    shutil.rmtree(tools_dir / f"{spec.name}.old", ignore_errors=True)
 
     with tempfile.TemporaryDirectory(dir=tools_dir, prefix=".download-") as download_dir:
         archive_file = Path(download_dir) / url.rsplit("/", 1)[-1]
@@ -199,6 +199,24 @@ def _install_tool(
             place_binary(archive_file, new_dir, spec.name)
         else:
             unpack_archive(archive_file, new_dir, spec.strip_count)
+
+
+# --------------------------------------------------------------------------------
+
+def _forget_tool(tool_name: str, prefix_dir: Path, tool_map: dict[str, dict[str, str]]) -> None:
+    if tool_name not in tool_map:
+        return
+
+    del tool_map[tool_name]
+    write_tool_map(prefix_dir, tool_map)
+
+
+# --------------------------------------------------------------------------------
+
+def _swap_in_staged_tool(tool_name: str, tools_dir: Path) -> None:
+    new_dir = tools_dir / f"{tool_name}.new"
+    tool_dir = tools_dir / tool_name
+    old_dir = tools_dir / f"{tool_name}.old"
 
     if tool_dir.exists():
         os.rename(tool_dir, old_dir)
