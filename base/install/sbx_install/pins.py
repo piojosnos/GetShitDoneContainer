@@ -17,6 +17,7 @@ from sbx_install.cli import InstallError
 # --------------------------------------------------------------------------------
 
 _PIN_LINE_PATTERN = re.compile(r"([A-Z_][A-Z0-9_]*)=(.*)", re.ASCII)
+_SHA256_PATTERN = re.compile(r"[0-9a-f]{64}", re.ASCII)
 
 
 # --------------------------------------------------------------------------------
@@ -52,5 +53,16 @@ def required_pin(pin_map: dict[str, str], pin_name: str, versions_file: Path) ->
 
     if not value:
         raise InstallError(f"{pin_name} is not in {versions_file}")
+
+    return value
+
+
+# --------------------------------------------------------------------------------
+
+def required_sha256_pin(pin_map: dict[str, str], pin_name: str, versions_file: Path) -> str:
+    value = required_pin(pin_map, pin_name, versions_file)
+
+    if _SHA256_PATTERN.fullmatch(value) is None:
+        raise InstallError(f"{pin_name} in {versions_file} is not a sha256: 64 lowercase hex characters")
 
     return value

@@ -9,6 +9,7 @@ import hashlib
 import io
 import json
 import os
+import stat
 import subprocess
 
 import pytest
@@ -245,6 +246,57 @@ def test_a_tool_that_prints_another_version_is_not_recorded(tmp_path, prefix1, f
 
     assert "tool1 1.0.0" in str(error1.value)
     assert not (prefix1 / "manifest.json").exists()
+
+
+@pytest.mark.parametrize(
+    "version_line_list, machine, message_part_list",
+    [
+        (["TOOL1_SHA256_ARM64=" + "a" * 64], MACHINE1, ["TOOL1_VERSION is not in"]),
+        (["TOOL1_VERSION=1.0.0", "TOOL1_SHA256_ARM64=ABC"], MACHINE1, ["TOOL1_SHA256_ARM64", "is not a sha256"]),
+        (["TOOL1_VERSION=1.0.0", "TOOL1_SHA256_ARM64=" + "a" * 64], "sparc64", ["unsupported machine sparc64"]),
+    ],
+    ids=["missing_version", "bad_sha256", "unknown_machine"],
+)
+def test_bad_input_stops_before_any_download_and_names_what_is_wrong(
+    tmp_path, prefix1, file_server, version_line_list, machine, message_part_list
+):
+    versions1 = write_versions(tmp_path / "versions1.env", version_line_list)
+
+    with pytest.raises(InstallError) as error1:
+        install_tools(prefix1, versions1, [tool_spec1(file_server.base_url)], machine, io.StringIO())
+
+    for message_part in message_part_list:
+        assert message_part in str(error1.value)
+
+    assert file_server.request_path_list == []
+    assert not prefix1.exists()
+
+
+# --------------------------------------------------------------------------------
+
+def test_a_tight_umask_still_gives_directories_mode_755(tmp_path, prefix1, file_server):
+    archive1 = write_tool_archive(file_server.www_dir / "tool1-1.0.0-arm64.tar.gz", "tool1-1.0.0", "1.0.0")
+    versions1 = write_versions(
+        tmp_path / "versions1.env",
+        ["TOOL1_VERSION=1.0.0", f"TOOL1_SHA256_ARM64={sha256_of(archive1)}"],
+    )
+    original_umask = os.umask(0o077)
+
+    try:
+        install_tools(prefix1, versions1, [tool_spec1(file_server.base_url)], MACHINE1, io.StringIO())
+        umask_after_call = os.umask(0o077)
+    finally:
+        os.umask(original_umask)
+
+    assert umask_after_call == 0o077
+
+    for dir_path in [
+        prefix1 / "bin",
+        prefix1 / "tools",
+        prefix1 / "tools" / "tool1",
+        prefix1 / "tools" / "tool1" / "bin",
+    ]:
+        assert stat.S_IMODE(dir_path.stat().st_mode) == 0o755, dir_path
 
 
 # --------------------------------------------------------------------------------

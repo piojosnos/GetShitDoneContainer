@@ -18,7 +18,7 @@ from typing import TextIO
 from sbx_install.archives import RETRY_WAIT_SECONDS_LIST, download_file, unpack_archive
 from sbx_install.cli import InstallError
 from sbx_install.manifest import read_tool_map, write_tool_map
-from sbx_install.pins import read_pins, required_pin
+from sbx_install.pins import read_pins, required_pin, required_sha256_pin
 from sbx_install.tool_specs import ARCH_BY_MACHINE_MAP, ToolSpec
 
 
@@ -29,6 +29,7 @@ from sbx_install.tool_specs import ARCH_BY_MACHINE_MAP, ToolSpec
 TOOLS_DIR_NAME = "tools"
 BIN_DIR_NAME = "bin"
 _DIR_MODE = 0o755
+_INSTALL_UMASK = 0o022
 _VERIFY_TIMEOUT_SECONDS = 60
 
 
@@ -55,6 +56,29 @@ def install_tools(
     machine: str,
     output: TextIO,
     retry_wait_seconds_list: list[float] = RETRY_WAIT_SECONDS_LIST,
+) -> None:
+    caller_umask = os.umask(_INSTALL_UMASK)
+
+    try:
+        _install_pinned_tools(
+            prefix_dir, versions_file, tool_spec_list, machine, output, retry_wait_seconds_list
+        )
+    finally:
+        os.umask(caller_umask)
+
+
+# --------------------------------------------------------------------------------
+# The data filter of tarfile leaves the mode of a directory to the umask, and a
+# directory of mode 700 owned by root would lock the sandbox user out of a tool.
+# --------------------------------------------------------------------------------
+
+def _install_pinned_tools(
+    prefix_dir: Path,
+    versions_file: Path,
+    tool_spec_list: list[ToolSpec],
+    machine: str,
+    output: TextIO,
+    retry_wait_seconds_list: list[float],
 ) -> None:
     arch = _arch_of(machine)
     tool_pin_list = _tool_pin_list(versions_file, tool_spec_list, arch)
@@ -93,7 +117,7 @@ def _tool_pin_list(versions_file: Path, tool_spec_list: list[ToolSpec], arch: st
     for spec in tool_spec_list:
         sha256_pin_name = spec.sha256_pin_name(arch)
         version = required_pin(pin_map, spec.version_pin_name(), versions_file)
-        sha256 = required_pin(pin_map, sha256_pin_name, versions_file)
+        sha256 = required_sha256_pin(pin_map, sha256_pin_name, versions_file)
         tool_pin_list.append(ToolPin(spec, version, sha256, sha256_pin_name))
 
     return tool_pin_list
