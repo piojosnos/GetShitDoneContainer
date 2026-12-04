@@ -49,6 +49,9 @@ class ToolPin:
 # --------------------------------------------------------------------------------
 # The steps
 # --------------------------------------------------------------------------------
+# The data filter of tarfile leaves the mode of a directory to the umask, and a
+# directory of mode 700 owned by root would lock the sandbox user out of a tool.
+# --------------------------------------------------------------------------------
 
 def install_tools(
     prefix_dir: Path,
@@ -68,9 +71,6 @@ def install_tools(
         os.umask(caller_umask)
 
 
-# --------------------------------------------------------------------------------
-# The data filter of tarfile leaves the mode of a directory to the umask, and a
-# directory of mode 700 owned by root would lock the sandbox user out of a tool.
 # --------------------------------------------------------------------------------
 
 def _install_pinned_tools(
