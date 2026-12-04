@@ -1,0 +1,126 @@
+# --------------------------------------------------------------------------------
+# Plain helpers the installer tests share
+# --------------------------------------------------------------------------------
+# A local HTTP server, release archives built in a temp directory, test tool specs
+# and a versions file; nothing reaches the network.
+# --------------------------------------------------------------------------------
+
+import hashlib
+import http.server
+import io
+import tarfile
+from dataclasses import dataclass
+from pathlib import Path
+
+from sbx_install.tool_specs import ToolSpec
+
+REPO_DIR = Path(__file__).resolve().parents[3]
+MACHINE1 = "aarch64"
+_SCRIPT_MODE = 0o755
+_DIR_MODE = 0o755
+_FILE_MODE = 0o644
+
+
+# --------------------------------------------------------------------------------
+# The local server
+# --------------------------------------------------------------------------------
+
+@dataclass(frozen=True)
+class FileServer:
+    www_dir: Path
+    base_url: str
+    request_path_list: list[str]
+
+
+# --------------------------------------------------------------------------------
+
+class CountingHandler(http.server.SimpleHTTPRequestHandler):
+    request_path_list: list[str] = []
+
+    def do_GET(self) -> None:
+        self.request_path_list.append(self.path)
+        super().do_GET()
+
+
+    # ----------------------------------------------------------------------------
+
+    def log_message(self, format: str, *argument_list) -> None:
+        return
+
+
+# --------------------------------------------------------------------------------
+# Release files, specs and pins
+# --------------------------------------------------------------------------------
+
+def write_tool_archive(archive_file: Path, top_dir_name: str, version: str) -> Path:
+    script_bytes = f'#!/bin/sh\necho "tool1 {version}"\n'.encode("ascii")
+    data_bytes = b"data1\n"
+
+    with tarfile.open(archive_file, "w:gz") as archive:
+        _add_member(archive, tarfile.DIRTYPE, top_dir_name, _DIR_MODE)
+        _add_member(archive, tarfile.DIRTYPE, f"{top_dir_name}/bin", _DIR_MODE)
+        _add_member(archive, tarfile.DIRTYPE, f"{top_dir_name}/lib", _DIR_MODE)
+        _add_member(archive, tarfile.REGTYPE, f"{top_dir_name}/bin/tool1", _SCRIPT_MODE, script_bytes)
+        _add_member(
+            archive,
+            tarfile.SYMTYPE,
+            f"{top_dir_name}/bin/tool1-alias",
+            _SCRIPT_MODE,
+            linkname="tool1",
+        )
+        _add_member(archive, tarfile.REGTYPE, f"{top_dir_name}/lib/data1.txt", _FILE_MODE, data_bytes)
+
+    return archive_file
+
+
+# --------------------------------------------------------------------------------
+
+def _add_member(
+    archive: tarfile.TarFile,
+    member_type: bytes,
+    name: str,
+    mode: int,
+    content_bytes: bytes = b"",
+    linkname: str = "",
+) -> None:
+    member = tarfile.TarInfo(name)
+    member.type = member_type
+    member.mode = mode
+    member.linkname = linkname
+
+    if member_type == tarfile.REGTYPE:
+        member.size = len(content_bytes)
+        archive.addfile(member, io.BytesIO(content_bytes))
+
+        return
+
+    archive.addfile(member)
+
+
+# --------------------------------------------------------------------------------
+
+def sha256_of(path: Path) -> str:
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+# --------------------------------------------------------------------------------
+
+def tool_spec1(base_url: str) -> ToolSpec:
+    return ToolSpec(
+        name="tool1",
+        pin_prefix="TOOL1",
+        url_template=base_url + "/tool1-{version}-{arch_name}.tar.gz",
+        arch_name_by_arch_map={"amd64": "x64", "arm64": "arm64"},
+        strip_count=1,
+        link_pattern_list=["bin/tool1", "bin/tool1-alias"],
+        verify_argument_list=["tool1"],
+        verify_text_template="tool1 {version}",
+    )
+
+
+# --------------------------------------------------------------------------------
+
+def write_versions(versions_file: Path, line_list: list[str]) -> Path:
+    versions_file.write_text("\n".join(line_list) + "\n", encoding="utf-8")
+
+    return versions_file

@@ -1,0 +1,200 @@
+# --------------------------------------------------------------------------------
+# sbx-install tools: every pinned tool into the prefix
+# --------------------------------------------------------------------------------
+# Per tool: download, check the sha256 pin, unpack into tools/<name>.new, move it
+# into place, link it into bin/, run its version command, then record it in the
+# manifest. Every pin is read before the first download. The image puts this file
+# in /usr/local/lib/sbx-install/sbx_install/.
+# --------------------------------------------------------------------------------
+
+import os
+import shutil
+import subprocess
+import tempfile
+from dataclasses import dataclass
+from pathlib import Path
+from typing import TextIO
+
+from sbx_install.archives import download_file, unpack_archive
+from sbx_install.cli import InstallError
+from sbx_install.manifest import read_tool_map, write_tool_map
+from sbx_install.pins import read_pins, required_pin
+from sbx_install.tool_specs import ARCH_BY_MACHINE_MAP, ToolSpec
+
+
+# --------------------------------------------------------------------------------
+# Constants
+# --------------------------------------------------------------------------------
+
+TOOLS_DIR_NAME = "tools"
+BIN_DIR_NAME = "bin"
+_DIR_MODE = 0o755
+_VERIFY_TIMEOUT_SECONDS = 60
+
+
+# --------------------------------------------------------------------------------
+# What one tool needs from the pins
+# --------------------------------------------------------------------------------
+
+@dataclass(frozen=True)
+class ToolPin:
+    spec: ToolSpec
+    version: str
+    sha256: str
+    sha256_pin_name: str
+
+
+# --------------------------------------------------------------------------------
+# The steps
+# --------------------------------------------------------------------------------
+
+def install_tools(
+    prefix_dir: Path,
+    versions_file: Path,
+    tool_spec_list: list[ToolSpec],
+    machine: str,
+    output: TextIO,
+) -> None:
+    arch = _arch_of(machine)
+    tool_pin_list = _tool_pin_list(versions_file, tool_spec_list, arch)
+    tools_dir = prefix_dir / TOOLS_DIR_NAME
+    bin_dir = prefix_dir / BIN_DIR_NAME
+    tools_dir.mkdir(mode=_DIR_MODE, parents=True, exist_ok=True)
+    bin_dir.mkdir(mode=_DIR_MODE, parents=True, exist_ok=True)
+    tool_map = read_tool_map(prefix_dir)
+
+    for tool_pin in tool_pin_list:
+        _install_tool(tool_pin, arch, tools_dir)
+        _link_tool(tool_pin.spec, tools_dir, bin_dir)
+        _verify_tool(tool_pin, bin_dir)
+        tool_map[tool_pin.spec.name] = {"version": tool_pin.version, "sha256": tool_pin.sha256}
+        write_tool_map(prefix_dir, tool_map)
+        print(f"installed {tool_pin.spec.name} {tool_pin.version}", file=output, flush=True)
+
+
+# --------------------------------------------------------------------------------
+
+def _arch_of(machine: str) -> str:
+    arch = ARCH_BY_MACHINE_MAP.get(machine)
+
+    if arch is None:
+        raise InstallError(f"unsupported machine {machine}; sbx-install knows x86_64 and aarch64")
+
+    return arch
+
+
+# --------------------------------------------------------------------------------
+
+def _tool_pin_list(versions_file: Path, tool_spec_list: list[ToolSpec], arch: str) -> list[ToolPin]:
+    pin_map = read_pins(versions_file)
+    tool_pin_list = []
+
+    for spec in tool_spec_list:
+        sha256_pin_name = spec.sha256_pin_name(arch)
+        version = required_pin(pin_map, spec.version_pin_name(), versions_file)
+        sha256 = required_pin(pin_map, sha256_pin_name, versions_file)
+        tool_pin_list.append(ToolPin(spec, version, sha256, sha256_pin_name))
+
+    return tool_pin_list
+
+
+# --------------------------------------------------------------------------------
+# Downloading and moving a tool into place
+# --------------------------------------------------------------------------------
+# A plain rename onto a non-empty directory fails, so a tool that is already there
+# is renamed aside first and removed once the new one is in place.
+# --------------------------------------------------------------------------------
+
+def _install_tool(tool_pin: ToolPin, arch: str, tools_dir: Path) -> None:
+    spec = tool_pin.spec
+    url = spec.url(tool_pin.version, arch)
+    new_dir = tools_dir / f"{spec.name}.new"
+    tool_dir = tools_dir / spec.name
+    old_dir = tools_dir / f"{spec.name}.old"
+    shutil.rmtree(new_dir, ignore_errors=True)
+    shutil.rmtree(old_dir, ignore_errors=True)
+
+    with tempfile.TemporaryDirectory(dir=tools_dir, prefix=".download-") as download_dir:
+        archive_file = Path(download_dir) / url.rsplit("/", 1)[-1]
+        actual_sha256 = download_file(url, archive_file)
+
+        if actual_sha256 != tool_pin.sha256:
+            raise InstallError(
+                f"{url}: sha256 mismatch: pinned {tool_pin.sha256_pin_name}={tool_pin.sha256}, "
+                f"downloaded {tool_pin.sha256_pin_name}={actual_sha256}"
+            )
+
+        new_dir.mkdir(mode=_DIR_MODE)
+        unpack_archive(archive_file, new_dir, spec.strip_count)
+
+    if tool_dir.exists():
+        os.rename(tool_dir, old_dir)
+
+    os.rename(new_dir, tool_dir)
+    shutil.rmtree(old_dir, ignore_errors=True)
+
+
+# --------------------------------------------------------------------------------
+# Linking a tool into bin
+# --------------------------------------------------------------------------------
+# A link in bin points into tools/<name>, so it stays the same when the tool does.
+# --------------------------------------------------------------------------------
+
+def _link_tool(spec: ToolSpec, tools_dir: Path, bin_dir: Path) -> None:
+    tool_dir = tools_dir / spec.name
+
+    for pattern in spec.link_pattern_list:
+        match_list = sorted(tool_dir.glob(pattern))
+
+        if not match_list:
+            raise InstallError(f"{spec.name}: {pattern} is not in the download")
+
+        for match in match_list:
+            _ensure_link(bin_dir / match.name, match)
+
+
+# --------------------------------------------------------------------------------
+
+def _ensure_link(link_file: Path, target_file: Path) -> None:
+    link_text = os.path.relpath(target_file, link_file.parent)
+
+    if link_file.is_symlink() and os.readlink(link_file) == link_text:
+        return
+
+    temp_link = link_file.with_name(f"{link_file.name}.tmp")
+    temp_link.unlink(missing_ok=True)
+    os.symlink(link_text, temp_link)
+    os.replace(temp_link, link_file)
+
+
+# --------------------------------------------------------------------------------
+# Running the version command
+# --------------------------------------------------------------------------------
+# The command runs with the prefix's bin first on PATH and no JAVA_HOME, so a tool
+# that needs another installed tool finds it there and not in the caller's setup.
+# --------------------------------------------------------------------------------
+
+def _verify_tool(tool_pin: ToolPin, bin_dir: Path) -> None:
+    spec = tool_pin.spec
+    expected = spec.verify_text(tool_pin.version)
+    command_text = " ".join(spec.verify_argument_list)
+    environment_map = dict(os.environ)
+    environment_map["PATH"] = f"{bin_dir}{os.pathsep}{environment_map.get('PATH', '')}"
+    environment_map.pop("JAVA_HOME", None)
+
+    try:
+        result = subprocess.run(
+            spec.verify_argument_list,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT,
+            text=True,
+            timeout=_VERIFY_TIMEOUT_SECONDS,
+            env=environment_map,
+        )
+    except (OSError, subprocess.TimeoutExpired) as e:
+        raise InstallError(f"{spec.name}: {command_text} did not run: {e}") from None
+
+    first_line = result.stdout.strip().split("\n")[0]
+
+    if result.returncode != 0 or expected not in result.stdout:
+        raise InstallError(f"{spec.name}: {command_text} printed '{first_line}'; expected '{expected}'")

@@ -24,15 +24,20 @@ _SUBSTITUTION_PATTERN = (
 )
 _NPM_INSTALL_PATTERN = r"npm (install|i|add) "
 _NPM_ARGUMENT_PATTERN = r"npm (install|i|add)( +-[^ ]+)* +[^- \\&;|]"
-_NPM_PINNED_PATTERN = r"\"[@A-Za-z0-9._/-]+@\$\{[A-Z_]+_VERSION\}\""
+_NPM_PINNED_PATTERN = r"\"[@A-Za-z0-9._/-]+@\$\{[A-Z][A-Z0-9_]*_VERSION\}\""
 _UNPINNED_TOOL_PATTERN = (
     r"(^|[\s;&(])(npx|uvx)\s|npm\s+exec|pip3?\s+install|uv\s+(tool|pip)\s+install"
 )
 _VERSION_PATTERN = (
-    r"^[A-Z_]+_VERSION=([0-9]+\.[0-9]+\.[0-9]+|[0-9]{4}\.[0-9]{2}\.[0-9]{2}-[0-9a-f]{7,40})$"
+    r"^[A-Z][A-Z0-9_]*_VERSION="
+    r"([0-9]+\.[0-9]+\.[0-9]+(_[0-9]+)?|[0-9]{4}\.[0-9]{2}\.[0-9]{2}-[0-9a-f]{7,40})$"
 )
-_IMAGE_PATTERN = r"^[A-Z_]+_IMAGE=[a-z0-9][a-z0-9./-]*:[A-Za-z0-9._-]+@sha256:[0-9a-f]{64}$"
-_URL_PATTERN = r"^[A-Z_]+_URL=https://[^@\s]+$"
+_SHA256_PATTERN = r"^[A-Z][A-Z0-9_]*_SHA256(_AMD64|_ARM64)?=[0-9a-f]{64}$"
+_IMAGE_PATTERN = (
+    r"^[A-Z][A-Z0-9_]*_IMAGE=[a-z0-9][a-z0-9./-]*:[A-Za-z0-9._-]+@sha256:[0-9a-f]{64}$"
+)
+_URL_PATTERN = r"^[A-Z][A-Z0-9_]*_URL=https://[^@\s]+$"
+_INSTALLER_PIN_SUFFIX_LIST = ["_SHA256", "_SHA256_AMD64", "_SHA256_ARM64"]
 
 
 # --------------------------------------------------------------------------------
@@ -91,6 +96,22 @@ def _download_context_text(dockerfile_path: Path) -> str:
 
 
 # --------------------------------------------------------------------------------
+
+def _installer_pin_name_set() -> set[str]:
+    installer_pin_name_set = set()
+
+    for line in _pin_line_list():
+        name = line.split("=", 1)[0]
+
+        for suffix in _INSTALLER_PIN_SUFFIX_LIST:
+            if name.endswith(suffix):
+                installer_pin_name_set.add(name)
+                installer_pin_name_set.add(name[: -len(suffix)] + "_VERSION")
+
+    return installer_pin_name_set
+
+
+# --------------------------------------------------------------------------------
 # Rule no_compromised_gsd_package: GSD comes only from @opengsd/gsd-core
 # --------------------------------------------------------------------------------
 # The list is every file that ships, documents or tests the sandbox, so the old
@@ -103,6 +124,9 @@ def test_no_compromised_gsd_package():
         "base/init/sbx-init",
         "base/init/*.py",
         "base/init/steps/*.py",
+        "base/install/sbx-install",
+        "base/install/sbx_install/*.py",
+        "base/install/sbx_install/*.json",
         "claude/init/*.py",
         "cursor/init/*.py",
         "base/selfcheck/sbx-selfcheck",
@@ -212,7 +236,7 @@ def test_versions_file_has_one_pin_per_line():
     name_count_map: dict[str, int] = {}
 
     for line in _pin_line_list():
-        if not re.match(r"^[A-Z_]+=\S+$", line):
+        if not re.match(r"^[A-Z][A-Z0-9_]*=\S+$", line):
             problem_list.append(f"versions.env: not a NAME=value line: {line}")
 
         name = line.split("=", 1)[0]
@@ -226,7 +250,7 @@ def test_versions_file_has_one_pin_per_line():
 
 
 # --------------------------------------------------------------------------------
-# Rule pins_are_exact: _VERSION x.y.z or a dated build, _IMAGE tag@sha256, _URL https
+# Rule pins_are_exact: _VERSION x.y.z or a dated build, _SHA256 hex, _IMAGE tag@sha256, _URL https
 # --------------------------------------------------------------------------------
 
 def test_pins_are_exact():
@@ -235,19 +259,25 @@ def test_pins_are_exact():
     for line in _pin_line_list():
         name = line.split("=", 1)[0]
 
-        if re.match(r"^[A-Z_]+_VERSION=", line):
+        if re.match(r"^[A-Z][A-Z0-9_]*_VERSION=", line):
             if not re.match(_VERSION_PATTERN, line):
                 problem_list.append(
                     f"versions.env: not an exact x.y.z or YYYY.MM.DD-hash version: {line}"
                 )
-        elif re.match(r"^[A-Z_]+_IMAGE=", line):
+        elif re.match(r"^[A-Z][A-Z0-9_]*_SHA256(_AMD64|_ARM64)?=", line):
+            if not re.match(_SHA256_PATTERN, line):
+                problem_list.append(f"versions.env: not a sha256 of 64 lowercase hex characters: {line}")
+        elif re.match(r"^[A-Z][A-Z0-9_]*_IMAGE=", line):
             if not re.match(_IMAGE_PATTERN, line):
                 problem_list.append(f"versions.env: not an image tag with its @sha256 digest: {line}")
-        elif re.match(r"^[A-Z_]+_URL=", line):
+        elif re.match(r"^[A-Z][A-Z0-9_]*_URL=", line):
             if not re.match(_URL_PATTERN, line):
                 problem_list.append(f"versions.env: not an https:// URL without credentials: {line}")
         else:
-            problem_list.append(f"versions.env: the name must end in _VERSION, _IMAGE or _URL: {name}")
+            problem_list.append(
+                "versions.env: the name must end in _VERSION, _SHA256, _SHA256_AMD64, "
+                f"_SHA256_ARM64, _IMAGE or _URL: {name}"
+            )
 
     assert not problem_list, "\n".join(problem_list)
 
@@ -277,7 +307,7 @@ def test_dockerfile_args_have_no_defaults():
         if not line.startswith("FROM "):
             continue
 
-        if re.match(r"^FROM \$\{[A-Z_]+\}( AS [a-z]+)?$", line) or line == "FROM scratch AS cacert":
+        if re.match(r"^FROM \$\{[A-Z][A-Z0-9_]*\}( AS [a-z]+)?$", line) or line == "FROM scratch AS cacert":
             continue
 
         problem_list.append(f"base/Dockerfile: FROM must take its image from a pin: {line}")
@@ -315,7 +345,8 @@ def test_agent_images_have_one_from_line():
 # Rule every_dockerfile_arg_is_pinned: ARGs and versions.env pins match both ways
 # --------------------------------------------------------------------------------
 # EXTRA_CA_FINGERPRINTS is the one ARG that is not a pin: the build derives it
-# from SBX_CA_CERT, and empty means no extra root certificate.
+# from SBX_CA_CERT, and empty means no extra root certificate. A pin that
+# sbx-install reads (its sha256 pins and the version next to them) needs no ARG.
 # --------------------------------------------------------------------------------
 
 def test_every_dockerfile_arg_is_pinned():
@@ -339,11 +370,16 @@ def test_every_dockerfile_arg_is_pinned():
         if arg_name not in versions_name_list:
             problem_list.append(f"a Dockerfile declares ARG {arg_name}, which versions.env does not set")
 
+    installer_pin_name_set = _installer_pin_name_set()
+
     for line in _pin_line_list():
-        if not re.match(r"^[A-Z_]+=", line):
+        if not re.match(r"^[A-Z][A-Z0-9_]*=", line):
             continue
 
         pin_name = line.split("=", 1)[0]
+
+        if pin_name in installer_pin_name_set:
+            continue
 
         if f"ARG {pin_name}" not in dockerfile_text_line_list:
             problem_list.append(f"versions.env sets {pin_name}, which no Dockerfile declares")
