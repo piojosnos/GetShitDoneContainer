@@ -5,16 +5,16 @@ milestone_name: Simple tooling
 current_phase: 10.1.3
 current_phase_name: Shared installer for the pinned tools
 status: executing
-stopped_at: Completed 10.1.3-03-PLAN.md
-last_updated: "2026-12-04T05:55:14.626Z"
+stopped_at: Completed 10.1.3-04-PLAN.md
+last_updated: "2026-12-04T05:57:14.012Z"
 last_activity: 2026-12-04
 last_activity_desc: Phase 10.1.3 execution started
-state_head: 772b8720bfcc4f63c1937835221dd56f78d2289f
+state_head: f738bebada8a229a36e1f675c7ae53e75549dd01
 progress:
   total_phases: 17
   completed_phases: 8
   total_plans: 88
-  completed_plans: 83
+  completed_plans: 84
   percent: 47
 ---
 
@@ -30,7 +30,7 @@ See: .planning/PROJECT.md (updated 2026-11-12)
 ## Current Position
 
 Phase: 10.1.3 (Shared installer for the pinned tools) — EXECUTING
-Plan: 4 of 8
+Plan: 5 of 8
 Status: Ready to execute
 Last activity: 2026-12-04 — Phase 10.1.3 execution started
 
@@ -245,6 +245,7 @@ Last activity: 2026-12-04 — Phase 10.1.3 execution started
 | Phase 10.1.3 P01 | 25min | 2 tasks | 16 files |
 | Phase 10.1.3 P02 | 20min | 3 tasks | 7 files |
 | Phase 10.1.3 P03 | 15min | 2 tasks | 7 files |
+| Phase 10.1.3 P04 | 10min | 2 tasks | 16 files |
 
 ## Accumulated Context
 
@@ -486,6 +487,7 @@ Recent decisions affecting current work:
 - [Phase 10.1.3]: Transport retry covers 429, 5xx, short body, timeout and connection errors only; the sha256 comparison stays outside download_file so a mismatch is never retried
 - [Phase 10.1.3]: install_tools runs under umask 022 and restores the caller's umask, so extracted directories keep mode 755
 - [Phase 10.1.3]: Plan 03: the installer never deletes /var/lib/apt/lists; the Dockerfile RUN does that for the image
+- [Phase 10.1.3]: Selfcheck walks the whole /opt/sbx prefix as a base root; the agents directory path is unchanged
 
 ### Pending Todos
 
@@ -564,8 +566,8 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-12-04T05:55:14.460Z
-Stopped at: Completed 10.1.3-03-PLAN.md
+Last session: 2026-12-04T05:57:13.841Z
+Stopped at: Completed 10.1.3-04-PLAN.md
 Resume file: None
 
 ## Operator Next Steps
