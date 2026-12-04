@@ -16,7 +16,9 @@ BASE_STATE_DIR_LIST = ["shell", "gh", "git"]
 AGENT_STEPS_DIR = Path("/etc/sbx/init.d")
 INIT_MARKER_FILE = HOME_DIR / ".sbx-init-done"
 INIT_LOCK_FILE = HOME_DIR / ".sbx-init.lock"
-AGENT_BIN_DIR = Path("/opt/sbx/agents/bin")
+PREFIX_DIR = Path("/opt/sbx")
+TOOLS_DIR = PREFIX_DIR / "tools"
+AGENT_BIN_DIR = PREFIX_DIR / "agents" / "bin"
 
 
 # --------------------------------------------------------------------------------

@@ -33,24 +33,26 @@ def test_a_dir_without_sbx_commands_gives_no_roots_but_the_dirs(tmp_path):
 
 # --------------------------------------------------------------------------------
 
-def test_the_base_roots_are_the_library_dirs_the_config_dir_the_agents_dir_and_the_sbx_commands(tmp_path):
+def test_the_base_roots_are_the_library_dirs_the_config_dir_the_prefix_and_the_sbx_commands(tmp_path):
     write_file(tmp_path / "bin1" / "sbx-a")
 
     assert image_roots.base_root_list(tmp_path / "bin1") == [
+        Path("/usr/local/lib/sbx-install"),
         Path("/usr/local/lib/sbx-init"),
         Path("/usr/local/lib/sbx-selfcheck"),
         Path("/etc/sbx"),
-        Path("/opt/sbx/agents"),
+        Path("/opt/sbx"),
         tmp_path / "bin1" / "sbx-a",
     ]
 
 
 # --------------------------------------------------------------------------------
 
-def test_both_launchers_are_listed():
+def test_the_three_launchers_are_listed():
     assert image_roots.LAUNCHER_FILE_LIST == [
         Path("/usr/local/lib/sbx-selfcheck/sbx-selfcheck"),
         Path("/usr/local/lib/sbx-init/sbx-init"),
+        Path("/usr/local/lib/sbx-install/sbx-install"),
     ]
 
 

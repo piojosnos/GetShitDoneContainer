@@ -8,14 +8,21 @@
 
 from pathlib import Path
 
+from paths import PREFIX_DIR
+
 COMMAND_DIR = Path("/usr/local/bin")
 COMMAND_PREFIX = "sbx-"
-LAUNCHER_FILE_LIST = [Path("/usr/local/lib/sbx-selfcheck/sbx-selfcheck"), Path("/usr/local/lib/sbx-init/sbx-init")]
+LAUNCHER_FILE_LIST = [
+    Path("/usr/local/lib/sbx-selfcheck/sbx-selfcheck"),
+    Path("/usr/local/lib/sbx-init/sbx-init"),
+    Path("/usr/local/lib/sbx-install/sbx-install"),
+]
 BASE_DIR_LIST = [
+    Path("/usr/local/lib/sbx-install"),
     Path("/usr/local/lib/sbx-init"),
     Path("/usr/local/lib/sbx-selfcheck"),
     Path("/etc/sbx"),
-    Path("/opt/sbx/agents"),
+    PREFIX_DIR,
 ]
 
 
