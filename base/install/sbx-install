@@ -2,10 +2,10 @@
 # --------------------------------------------------------------------------------
 # sbx-install: installs the system packages and the pinned tools
 # --------------------------------------------------------------------------------
-# Usage: sbx-install tools --prefix DIR --versions FILE. Exit 0 when it worked, 1
-# when it failed, 2 for a usage error, 130 when the run was interrupted. The image
-# puts this launcher in /usr/local/lib/sbx-install/ and links it at
-# /usr/local/bin/sbx-install.
+# Usage: sbx-install apt | sbx-install [tools] --prefix DIR --versions FILE. The bare
+# form runs apt, then tools. Exit 0 when it worked, 1 when it failed, 2 for a usage
+# error, 130 when the run was interrupted. The image puts this launcher in
+# /usr/local/lib/sbx-install/ and links it at /usr/local/bin/sbx-install.
 # --------------------------------------------------------------------------------
 
 import sys

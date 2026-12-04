@@ -16,7 +16,7 @@ from typing import Callable
 # --------------------------------------------------------------------------------
 
 COMMAND_NAME = "sbx-install"
-USAGE_TEXT = "Usage: sbx-install tools --prefix DIR --versions FILE"
+USAGE_TEXT = "Usage: sbx-install apt | sbx-install [tools] --prefix DIR --versions FILE"
 _USAGE_EXIT_CODE = 2
 _REFUSAL_EXIT_CODE = 1
 _INTERRUPT_EXIT_CODE = 130

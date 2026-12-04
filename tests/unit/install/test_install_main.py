@@ -12,9 +12,9 @@ import pytest
 
 from install_helpers import REPO_DIR
 from sbx_install import install
-from sbx_install.install import ToolsRequest
+from sbx_install.install import InstallRequest
 
-_USAGE_LINE = "Usage: sbx-install tools --prefix DIR --versions FILE\n"
+_USAGE_LINE = "Usage: sbx-install apt | sbx-install [tools] --prefix DIR --versions FILE\n"
 
 
 # --------------------------------------------------------------------------------
@@ -28,6 +28,8 @@ _USAGE_LINE = "Usage: sbx-install tools --prefix DIR --versions FILE\n"
         ["tools", "--prefix", "p1", "--prefix", "p2", "--versions", "f1"],
         ["tools", "--prefix", "p1", "--versions", "f1", "extra1"],
         ["unknown1"],
+        ["apt", "--prefix", "p1"],
+        ["--prefix", "p1"],
     ],
 )
 def test_a_wrong_argument_list_prints_one_usage_line_and_exits_2(argument_list, capsys):
@@ -42,10 +44,22 @@ def test_a_wrong_argument_list_prints_one_usage_line_and_exits_2(argument_list, 
 
 # --------------------------------------------------------------------------------
 
-def test_the_options_of_tools_come_in_either_order():
-    request = install.parse_arguments(["tools", "--versions", "f1", "--prefix", "p1"])
-
-    assert request == ToolsRequest(Path("p1"), Path("f1"))
+@pytest.mark.parametrize(
+    "argument_list, expected_request",
+    [
+        (["apt"], InstallRequest(run_apt=True, run_tools=False, prefix_dir=None, versions_file=None)),
+        (
+            ["tools", "--prefix", "p1", "--versions", "f1"],
+            InstallRequest(False, True, Path("p1"), Path("f1")),
+        ),
+        (
+            ["--versions", "f1", "--prefix", "p1"],
+            InstallRequest(True, True, Path("p1"), Path("f1")),
+        ),
+    ],
+)
+def test_each_command_form_gives_its_request(argument_list, expected_request):
+    assert install.parse_arguments(argument_list) == expected_request
 
 
 # --------------------------------------------------------------------------------
