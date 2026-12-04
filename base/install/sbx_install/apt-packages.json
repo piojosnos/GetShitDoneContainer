@@ -1,0 +1,21 @@
+{
+  "package_list": [
+    "ca-certificates",
+    "curl",
+    "git",
+    "less",
+    "procps",
+    "xz-utils",
+    "jq",
+    "ripgrep",
+    "unzip",
+    "zip",
+    "openssh-client",
+    "make",
+    "build-essential",
+    "tzdata",
+    "python3",
+    "python3-venv",
+    "python3-pip"
+  ]
+}
