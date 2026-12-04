@@ -64,12 +64,10 @@ def install_tools(
     tool_map = read_tool_map(prefix_dir)
 
     for tool_pin in tool_pin_list:
-        _install_tool(tool_pin, arch, tools_dir)
-        _link_tool(tool_pin.spec, tools_dir, bin_dir)
-        _verify_tool(tool_pin, bin_dir)
-        tool_map[tool_pin.spec.name] = {"version": tool_pin.version, "sha256": tool_pin.sha256}
-        write_tool_map(prefix_dir, tool_map)
-        print(f"installed {tool_pin.spec.name} {tool_pin.version}", file=output, flush=True)
+        if _is_installed(tool_pin, tools_dir / tool_pin.spec.name, tool_map):
+            _keep_tool(tool_pin, tools_dir, bin_dir, output)
+        else:
+            _install_and_record_tool(tool_pin, arch, prefix_dir, tool_map, output)
 
 
 # --------------------------------------------------------------------------------
@@ -96,6 +94,47 @@ def _tool_pin_list(versions_file: Path, tool_spec_list: list[ToolSpec], arch: st
         tool_pin_list.append(ToolPin(spec, version, sha256, sha256_pin_name))
 
     return tool_pin_list
+
+
+# --------------------------------------------------------------------------------
+# Keeping or installing one tool
+# --------------------------------------------------------------------------------
+# A tool is kept only when the manifest holds the pinned version and this
+# architecture's pinned sha256 and its directory is there; a prefix filled on the
+# other architecture, or a run cut short, installs the tool again. A kept tool
+# still gets its links, which puts back one that was removed.
+# --------------------------------------------------------------------------------
+
+def _is_installed(tool_pin: ToolPin, tool_dir: Path, tool_map: dict[str, dict[str, str]]) -> bool:
+    pinned_entry = {"version": tool_pin.version, "sha256": tool_pin.sha256}
+
+    return tool_map.get(tool_pin.spec.name) == pinned_entry and tool_dir.is_dir()
+
+
+# --------------------------------------------------------------------------------
+
+def _keep_tool(tool_pin: ToolPin, tools_dir: Path, bin_dir: Path, output: TextIO) -> None:
+    _link_tool(tool_pin.spec, tools_dir, bin_dir)
+    print(f"kept {tool_pin.spec.name} {tool_pin.version}", file=output, flush=True)
+
+
+# --------------------------------------------------------------------------------
+
+def _install_and_record_tool(
+    tool_pin: ToolPin,
+    arch: str,
+    prefix_dir: Path,
+    tool_map: dict[str, dict[str, str]],
+    output: TextIO,
+) -> None:
+    tools_dir = prefix_dir / TOOLS_DIR_NAME
+    bin_dir = prefix_dir / BIN_DIR_NAME
+    _install_tool(tool_pin, arch, tools_dir)
+    _link_tool(tool_pin.spec, tools_dir, bin_dir)
+    _verify_tool(tool_pin, bin_dir)
+    tool_map[tool_pin.spec.name] = {"version": tool_pin.version, "sha256": tool_pin.sha256}
+    write_tool_map(prefix_dir, tool_map)
+    print(f"installed {tool_pin.spec.name} {tool_pin.version}", file=output, flush=True)
 
 
 # --------------------------------------------------------------------------------

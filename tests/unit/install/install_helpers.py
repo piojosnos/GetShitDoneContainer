@@ -52,7 +52,12 @@ class CountingHandler(http.server.SimpleHTTPRequestHandler):
 # Release files, specs and pins
 # --------------------------------------------------------------------------------
 
-def write_tool_archive(archive_file: Path, top_dir_name: str, version: str) -> Path:
+def write_tool_archive(
+    archive_file: Path,
+    top_dir_name: str,
+    version: str,
+    extra_file_map: dict[str, str] | None = None,
+) -> Path:
     script_bytes = f'#!/bin/sh\necho "tool1 {version}"\n'.encode("ascii")
     data_bytes = b"data1\n"
 
@@ -69,6 +74,15 @@ def write_tool_archive(archive_file: Path, top_dir_name: str, version: str) -> P
             linkname="tool1",
         )
         _add_member(archive, tarfile.REGTYPE, f"{top_dir_name}/lib/data1.txt", _FILE_MODE, data_bytes)
+
+        for relative_path, text in (extra_file_map or {}).items():
+            _add_member(
+                archive,
+                tarfile.REGTYPE,
+                f"{top_dir_name}/{relative_path}",
+                _FILE_MODE,
+                text.encode("ascii"),
+            )
 
     return archive_file
 
