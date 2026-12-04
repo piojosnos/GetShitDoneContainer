@@ -400,7 +400,7 @@ Plans:
 **Goal:** One Python installer downloads, checksum-verifies and unpacks every pinned tool (Node, gh, JDK, Maven, uv, shellcheck, hadolint) into a prefix, and installs the system packages through apt. It is idempotent, and a rerun with new pins upgrades. The base Dockerfile calls it instead of its own `RUN` download steps, so the image and a user install share one install path. Image contents and versions stay the same.
 **Requirements**: TBD
 **Depends on:** Phase 10.1.2
-**Plans:** 5/8 plans executed
+**Plans:** 6/8 plans executed
 
 Plans:
 **Wave 1**
@@ -415,7 +415,7 @@ Plans:
 - [x] 10.1.3-05-PLAN.md: bare binary and one-file shapes; the six other tools and their pins; spec, pin and reader parity; real install of all seven (wave 3)
 
 **Wave 4** *(blocked on Wave 3 completion)*
-- [ ] 10.1.3-06-PLAN.md: base Dockerfile cutover (bootstrap, `sbx-install apt`, one `sbx-install tools` RUN, PATH, JAVA_HOME, npm prefix, gh link); image pins gone; guard bans installer-pin ARGs (wave 4)
+- [x] 10.1.3-06-PLAN.md: base Dockerfile cutover (bootstrap, `sbx-install apt`, one `sbx-install tools` RUN, PATH, JAVA_HOME, npm prefix, gh link); image pins gone; guard bans installer-pin ARGs (wave 4)
 
 **Wave 5** *(blocked on Wave 4 completion)*
 - [ ] 10.1.3-07-PLAN.md: README, ZSCALER.md, tests README and GLOSSARY follow the installer (wave 5)
@@ -503,7 +503,7 @@ Phases execute in numeric order: 6 → 7 → 8 → 9 → 10 → 11
 | 10.1. Practices generator | v2.0 | 5/5 | Complete    | 2026-11-24 |
 | 10.1.1. Agents link the generated practices | v2.0 | 5/5 | Complete    | 2026-11-25 |
 | 10.1.2. Shared agent checks | v2.0 | 4/4 | Complete    | 2026-11-25 |
-| 10.1.3. Shared installer for the pinned tools | v2.0 | 5/8 | In Progress|  |
+| 10.1.3. Shared installer for the pinned tools | v2.0 | 6/8 | In Progress|  |
 | 10.1.4. One layout for image and user install | v2.0 | 0/TBD | Not started | - |
 | 10.1.5. Agents and GSD through the installer | v2.0 | 0/TBD | Not started | - |
 | 10.1.6. Proxy and the user-install selfcheck | v2.0 | 0/TBD | Not started | - |
