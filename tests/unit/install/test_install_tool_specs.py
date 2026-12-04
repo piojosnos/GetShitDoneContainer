@@ -71,6 +71,22 @@ def test_every_sha256_pin_in_versions_env_belongs_to_a_tool():
 
 # --------------------------------------------------------------------------------
 
+def test_the_version_text_of_every_tool_holds_its_whole_version_pin():
+    pin_map = read_pins(REPO_DIR / "versions.env")
+    short_name_list = []
+
+    for spec in TOOL_SPEC_LIST:
+        version = pin_map[spec.version_pin_name()]
+        printed_version = version.replace("_", "+")
+
+        if printed_version not in spec.verify_text(version):
+            short_name_list.append(spec.name)
+
+    assert short_name_list == []
+
+
+# --------------------------------------------------------------------------------
+
 def test_maven_is_the_only_tool_with_one_file_for_every_architecture():
     one_file_name_list = []
 

@@ -2,9 +2,10 @@
 # sbx-install tools: every pinned tool into the prefix
 # --------------------------------------------------------------------------------
 # Per tool: download, check the sha256 pin, unpack into tools/<name>.new, move it
-# into place, link it into bin/, run its version command, then record it in the
-# manifest. Every pin is read before the first download. The image puts this file
-# in /usr/local/lib/sbx-install/sbx_install/.
+# into place, link it into bin/, run its version command. A tool already in
+# tools/<name> is linked again and kept when its version command prints the pinned
+# version. Every pin is read before the first download. The image puts this file in
+# /usr/local/lib/sbx-install/sbx_install/.
 # --------------------------------------------------------------------------------
 
 import os
@@ -17,7 +18,6 @@ from typing import TextIO
 
 from sbx_install.archives import RETRY_WAIT_SECONDS_LIST, download_file, place_binary, unpack_archive
 from sbx_install.cli import InstallError
-from sbx_install.manifest import read_tool_map, write_tool_map
 from sbx_install.pins import read_pins, required_pin, required_sha256_pin
 from sbx_install.tool_specs import ARCH_BY_MACHINE_MAP, ToolKind, ToolSpec
 
@@ -87,15 +87,15 @@ def _install_pinned_tools(
     bin_dir = prefix_dir / BIN_DIR_NAME
     tools_dir.mkdir(mode=_DIR_MODE, parents=True, exist_ok=True)
     bin_dir.mkdir(mode=_DIR_MODE, parents=True, exist_ok=True)
-    tool_map = read_tool_map(prefix_dir)
 
     for tool_pin in tool_pin_list:
-        if _is_installed(tool_pin, tools_dir / tool_pin.spec.name, tool_map):
-            _keep_tool(tool_pin, tools_dir, bin_dir, output)
-        else:
-            _install_and_record_tool(
-                tool_pin, arch, prefix_dir, tool_map, output, retry_wait_seconds_list
-            )
+        word = "kept"
+
+        if not _is_in_place(tool_pin, tools_dir, bin_dir):
+            _install_tool(tool_pin, arch, tools_dir, bin_dir, retry_wait_seconds_list)
+            word = "installed"
+
+        print(f"{word} {tool_pin.spec.name} {tool_pin.version}", file=output, flush=True)
 
 
 # --------------------------------------------------------------------------------
@@ -127,51 +127,46 @@ def _tool_pin_list(versions_file: Path, tool_spec_list: list[ToolSpec], arch: st
 # --------------------------------------------------------------------------------
 # Keeping or installing one tool
 # --------------------------------------------------------------------------------
-# A tool is kept only when the manifest holds the pinned version and this
-# architecture's pinned sha256 and its directory is there; a prefix filled on the
-# other architecture, or a run cut short, installs the tool again. A kept tool
-# still gets its links, which puts back one that was removed.
+# The links come first, so a removed link or a link pattern added later never costs
+# a download. A pattern with no match, a version command that does not run, or
+# another version installs the tool again.
 # --------------------------------------------------------------------------------
 
-def _is_installed(tool_pin: ToolPin, tool_dir: Path, tool_map: dict[str, dict[str, str]]) -> bool:
-    pinned_entry = {"version": tool_pin.version, "sha256": tool_pin.sha256}
+def _is_in_place(tool_pin: ToolPin, tools_dir: Path, bin_dir: Path) -> bool:
+    if not (tools_dir / tool_pin.spec.name).is_dir():
+        return False
 
-    return tool_map.get(tool_pin.spec.name) == pinned_entry and tool_dir.is_dir()
+    if _link_problem(tool_pin.spec, tools_dir, bin_dir) is not None:
+        return False
 
-
-# --------------------------------------------------------------------------------
-
-def _keep_tool(tool_pin: ToolPin, tools_dir: Path, bin_dir: Path, output: TextIO) -> None:
-    _link_tool(tool_pin.spec, tools_dir, bin_dir)
-    print(f"kept {tool_pin.spec.name} {tool_pin.version}", file=output, flush=True)
+    return _version_problem(tool_pin, bin_dir) is None
 
 
 # --------------------------------------------------------------------------------
 
-def _install_and_record_tool(
+def _install_tool(
     tool_pin: ToolPin,
     arch: str,
-    prefix_dir: Path,
-    tool_map: dict[str, dict[str, str]],
-    output: TextIO,
+    tools_dir: Path,
+    bin_dir: Path,
     retry_wait_seconds_list: list[float],
 ) -> None:
-    tools_dir = prefix_dir / TOOLS_DIR_NAME
-    bin_dir = prefix_dir / BIN_DIR_NAME
     _stage_tool(tool_pin, arch, tools_dir, retry_wait_seconds_list)
-    _forget_tool(tool_pin.spec.name, prefix_dir, tool_map)
     _swap_in_staged_tool(tool_pin.spec.name, tools_dir)
-    _link_tool(tool_pin.spec, tools_dir, bin_dir)
-    _verify_tool(tool_pin, bin_dir)
-    tool_map[tool_pin.spec.name] = {"version": tool_pin.version, "sha256": tool_pin.sha256}
-    write_tool_map(prefix_dir, tool_map)
-    print(f"installed {tool_pin.spec.name} {tool_pin.version}", file=output, flush=True)
+    problem = _link_problem(tool_pin.spec, tools_dir, bin_dir)
+
+    if problem is not None:
+        raise InstallError(problem)
+
+    problem = _version_problem(tool_pin, bin_dir)
+
+    if problem is not None:
+        raise InstallError(problem)
 
 
 # --------------------------------------------------------------------------------
 # Downloading and moving a tool into place
 # --------------------------------------------------------------------------------
-# The old manifest entry goes before the swap, so a failed run leaves none stale.
 # A rename onto a non-empty directory fails, so the old tool goes aside first.
 # --------------------------------------------------------------------------------
 
@@ -204,16 +199,6 @@ def _stage_tool(
 
 # --------------------------------------------------------------------------------
 
-def _forget_tool(tool_name: str, prefix_dir: Path, tool_map: dict[str, dict[str, str]]) -> None:
-    if tool_name not in tool_map:
-        return
-
-    del tool_map[tool_name]
-    write_tool_map(prefix_dir, tool_map)
-
-
-# --------------------------------------------------------------------------------
-
 def _swap_in_staged_tool(tool_name: str, tools_dir: Path) -> None:
     new_dir = tools_dir / f"{tool_name}.new"
     tool_dir = tools_dir / tool_name
@@ -232,17 +217,19 @@ def _swap_in_staged_tool(tool_name: str, tools_dir: Path) -> None:
 # A link in bin points into tools/<name>, so it stays the same when the tool does.
 # --------------------------------------------------------------------------------
 
-def _link_tool(spec: ToolSpec, tools_dir: Path, bin_dir: Path) -> None:
+def _link_problem(spec: ToolSpec, tools_dir: Path, bin_dir: Path) -> str | None:
     tool_dir = tools_dir / spec.name
 
     for pattern in spec.link_pattern_list:
         match_list = sorted(tool_dir.glob(pattern))
 
         if not match_list:
-            raise InstallError(f"{spec.name}: {pattern} is not in the download")
+            return f"{spec.name}: {pattern} is not in the download"
 
         for match in match_list:
             _ensure_link(bin_dir / match.name, match)
+
+    return None
 
 
 # --------------------------------------------------------------------------------
@@ -266,7 +253,7 @@ def _ensure_link(link_file: Path, target_file: Path) -> None:
 # that needs another installed tool finds it there and not in the caller's setup.
 # --------------------------------------------------------------------------------
 
-def _verify_tool(tool_pin: ToolPin, bin_dir: Path) -> None:
+def _version_problem(tool_pin: ToolPin, bin_dir: Path) -> str | None:
     spec = tool_pin.spec
     expected = spec.verify_text(tool_pin.version)
     command_text = " ".join(spec.verify_argument_list)
@@ -285,12 +272,14 @@ def _verify_tool(tool_pin: ToolPin, bin_dir: Path) -> None:
             env=environment_map,
         )
     except (OSError, subprocess.TimeoutExpired) as e:
-        raise InstallError(f"{spec.name}: {command_text} did not run: {e}") from None
+        return f"{spec.name}: {command_text} did not run: {e}"
 
     first_line = result.stdout.strip().split("\n")[0]
 
     if result.returncode != 0 or not _holds_whole_version(result.stdout, expected):
-        raise InstallError(f"{spec.name}: {command_text} printed '{first_line}'; expected '{expected}'")
+        return f"{spec.name}: {command_text} printed '{first_line}'; expected '{expected}'"
+
+    return None
 
 
 # --------------------------------------------------------------------------------
