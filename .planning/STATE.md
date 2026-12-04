@@ -4,17 +4,17 @@ milestone: v2.0
 milestone_name: Simple tooling
 current_phase: 10.1.3
 current_phase_name: Shared installer for the pinned tools
-status: executing
-stopped_at: Completed 10.1.3-07-PLAN.md
-last_updated: "2026-12-04T15:01:59.637Z"
+status: verifying
+stopped_at: Completed 10.1.3-08-PLAN.md
+last_updated: "2026-12-04T17:45:16.926Z"
 last_activity: 2026-12-04
 last_activity_desc: Phase 10.1.3 execution started
-state_head: 36d91f5a25d38410fac25053957201ee793bdd18
+state_head: 33f210f64c1d4ff5b15258e7976fb9e065177141
 progress:
   total_phases: 17
   completed_phases: 8
   total_plans: 88
-  completed_plans: 87
+  completed_plans: 88
   percent: 47
 ---
 
@@ -31,7 +31,7 @@ See: .planning/PROJECT.md (updated 2026-11-12)
 
 Phase: 10.1.3 (Shared installer for the pinned tools) — EXECUTING
 Plan: 8 of 8
-Status: Ready to execute
+Status: Phase complete — ready for verification
 Last activity: 2026-12-04 — Phase 10.1.3 execution started
 
 ## Performance Metrics
@@ -249,6 +249,7 @@ Last activity: 2026-12-04 — Phase 10.1.3 execution started
 | Phase 10.1.3 P05 | 25min | 2 tasks | 8 files |
 | Phase 10.1.3 P06 | 20min | 2 tasks | 3 files |
 | Phase 10.1.3 P07 | 20min | 2 tasks | 4 files |
+| Phase 10.1.3 P08 | 65min | 3 tasks | 2 files |
 
 ## Accumulated Context
 
@@ -495,6 +496,7 @@ Recent decisions affecting current work:
 - [Phase 10.1.3]: Maven has one MAVEN_SHA256; the other six tools have one sha256 pin per architecture
 - [Phase 10.1.3]: Plan 06: /usr/local/bin/gh stays a link to /opt/sbx/bin/gh because persisted sandbox git configs hold the old helper path; removing it needs a migration of those configs
 - [Phase 10.1.3]: Docs: the bump flow is change the version, build, paste the hash the mismatch prints; the README threat model row now names sbx-install and cursor/Dockerfile
+- [Phase 10.1.3]: 10.1.3-08: the retired-path sweep stays strict; the java-home test uses a neutral wrong JDK path
 
 ### Pending Todos
 
@@ -573,8 +575,8 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-12-04T15:01:59.467Z
-Stopped at: Completed 10.1.3-07-PLAN.md
+Last session: 2026-12-04T17:45:16.750Z
+Stopped at: Completed 10.1.3-08-PLAN.md
 Resume file: None
 
 ## Operator Next Steps
