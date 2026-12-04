@@ -408,6 +408,7 @@ Plans:
 ### Phase 10.1.4: One layout for image and user install (INSERTED)
 
 **Goal:** The image and a user install share one layout shape, described as data: `SBX_PREFIX` for the tools (`/opt/sbx` in the image, `~/.sbx` for a user install) and `SBX_STATE_DIR` for the persistent state. `PATH` and the tool environment derive from them in one place, the image moves its tools to `/opt/sbx`, and `sbx-init` runs on either layout. Both paths are configurable.
+**Carry-in from 10.1.3:** 10.1.3 leaves three pin readers for `versions.env` (`read_pins` in `sbx/build.py`, `base/selfcheck/pins.py`, the installer's own), kept in step by a parity test. This phase merges them into one reader and drops the parity test.
 **Requirements**: TBD
 **Depends on:** Phase 10.1.3
 **Plans:** 0 plans
@@ -418,6 +419,7 @@ Plans:
 ### Phase 10.1.5: Agents and GSD through the installer (INSERTED)
 
 **Goal:** Claude Code, ccusage, the Cursor agent and GSD install through the installer into the prefix, so the agent Dockerfiles call it too. A user install is one command that also runs `sbx-init`. Rerunning it on every workspace start restores what a restart wiped (system packages) and upgrades on new pins, while the state survives.
+**Carry-in from 10.1.3:** 10.1.3 sets `ENV NPM_CONFIG_PREFIX=/usr/local` in the base Dockerfile as a stopgap, because Node moved to `/opt/sbx/tools/node` and npm's global folder would move with it (breaking the CA `npmrc` step, `gsd-tools` on `PATH`, and `readlink -f /usr/local/bin/claude` in `claude/Dockerfile`). This phase decides where npm globals finally live and removes the stopgap.
 **Requirements**: TBD
 **Depends on:** Phase 10.1.4
 **Plans:** 0 plans
