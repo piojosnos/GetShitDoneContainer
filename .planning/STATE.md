@@ -2,20 +2,20 @@
 gsd_state_version: "1.0"
 milestone: v2.0
 milestone_name: Simple tooling
-current_phase: "10.2"
-current_phase_name: OpenCode agent image
+current_phase: "10.1.3"
+current_phase_name: Shared installer for the pinned tools
 status: planning
-stopped_at: Phase 10.1.2 complete, ready to plan Phase 10.2
-last_updated: "2026-12-03T05:36:15.246Z"
-last_activity: 2026-11-25
+stopped_at: User-install phases 10.1.3 to 10.1.7 inserted, ready to discuss Phase 10.1.3
+last_updated: "2026-12-04T01:42:00.055Z"
+last_activity: 2026-12-03
 last_activity_desc: Phase 10.1.2 complete, transitioned to Phase 10.2
-state_head: 59e5193517ea7caa516bd40634faaddb0e1b1cda
+state_head: ceb1d43d1d2ea6ac548b14747df913b492d1453d
 progress:
-  total_phases: 12
+  total_phases: 17
   completed_phases: 8
   total_plans: 80
   completed_plans: 80
-  percent: 70
+  percent: 47
 ---
 
 # Project State
@@ -29,7 +29,7 @@ See: .planning/PROJECT.md (updated 2026-11-12)
 
 ## Current Position
 
-Phase: 10.2 — OpenCode agent image
+Phase: 10.1.3 — Shared installer for the pinned tools
 Plan: Not started
 Status: Ready to plan
 Last activity: 2026-12-03 - Completed quick task 261203-7ks: Pin the Claude terminal renderer to default in the Claude image
@@ -530,6 +530,7 @@ None yet.
 - Phase 10.2 inserted after Phase 10.1: OpenCode agent image with full skills and best-practices support; may split into more phases
 - Phase 9.1 inserted after Phase 9: Align vocabulary: one set of terms (best-practices, not bundle) across code, tests and docs
 - Phase 10.1 split at discuss time: 10.1 becomes the practices generator (best-practices repo); new 10.1.1 links the generated practices into the sandboxes; the shared agent checks move from 10.1.1 to 10.1.2
+- Phase 10.1.3 inserted after Phase 10.1.2: user-install experiment on exp/user-install, phases 10.1.3 to 10.1.7 (installer, one layout, agents and GSD, proxy and selfcheck, vanilla Ubuntu proof); rollback tag v2.0-pre-installer
 
 ## Deferred Items
 
@@ -556,7 +557,7 @@ Items acknowledged and deferred at milestone close, most recent first:
 ## Session Continuity
 
 Last session: 2026-11-25T19:59:50.848Z
-Stopped at: Phase 10.1.2 complete, ready to plan Phase 10.2
+Stopped at: User-install phases 10.1.3 to 10.1.7 inserted, ready to discuss Phase 10.1.3
 Resume file: None
 
 ## Operator Next Steps

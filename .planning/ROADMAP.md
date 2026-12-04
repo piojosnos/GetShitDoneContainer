@@ -44,6 +44,11 @@ Each phase depends on the one before. Docker does not run in the dev sandbox, so
 - [x] **Phase 10.1: Practices generator** (INSERTED): the best-practices repo turns its agent-neutral masters into committed, per-agent output for Claude and Cursor (completed 2026-11-24)
 - [x] **Phase 10.1.1: Agents link the generated practices** (INSERTED): Claude and Cursor sandboxes link their agent's generated practices, and the selfcheck proves it (completed 2026-11-25)
 - [x] **Phase 10.1.2: Shared agent checks** (INSERTED): the Claude and Cursor selfcheck twins become one shared list of agent checks before the third agent arrives (completed 2026-11-25)
+- [ ] **Phase 10.1.3: Shared installer for the pinned tools** (INSERTED, experiment): one Python installer for the pinned tools, used by the image build and by a user install
+- [ ] **Phase 10.1.4: One layout for image and user install** (INSERTED, experiment): the image and a user install share one layout: `SBX_PREFIX` for the tools, `SBX_STATE_DIR` for the state
+- [ ] **Phase 10.1.5: Agents and GSD through the installer** (INSERTED, experiment): Claude, Cursor and GSD install through the installer; a user install is one command, rerun on every workspace start
+- [ ] **Phase 10.1.6: Proxy and the user-install selfcheck** (INSERTED, experiment): proxy and root certificate support in the installer; `SBX_MODE` selects the container-only selfchecks
+- [ ] **Phase 10.1.7: User install proven in a vanilla Ubuntu container** (INSERTED, experiment): `host-test.sh` proves a user install on a vanilla Ubuntu container through a recreate cycle; go or no-go for the experiment
 - [ ] **Phase 10.2: OpenCode agent image** (INSERTED): a third agent image with full skills and best-practices support; may split into more phases
 - [ ] **Phase 11: CI widened**: GitHub runs the guard, builds the test images and runs the Linux-runnable checks on every PR push
 
@@ -390,11 +395,61 @@ Plans:
 **Wave 4** *(blocked on Wave 3 completion)*
 - [x] 10.1.2-04-PLAN.md: dev-sandbox phase gate, local PR branches, then the host run of `./host-test.sh` (wave 4, checkpoint)
 
+### Phase 10.1.3: Shared installer for the pinned tools (INSERTED)
+
+**Goal:** One Python installer downloads, checksum-verifies and unpacks every pinned tool (Node, gh, JDK, Maven, uv, shellcheck, hadolint) into a prefix, and installs the system packages through apt. It is idempotent, and a rerun with new pins upgrades. The base Dockerfile calls it instead of its own `RUN` download steps, so the image and a user install share one install path. Image contents and versions stay the same.
+**Requirements**: TBD
+**Depends on:** Phase 10.1.2
+**Plans:** 0 plans
+
+Plans:
+- [ ] TBD (run /gsd-discuss-phase 10.1.3 to scope it)
+
+### Phase 10.1.4: One layout for image and user install (INSERTED)
+
+**Goal:** The image and a user install share one layout shape, described as data: `SBX_PREFIX` for the tools (`/opt/sbx` in the image, `~/.sbx` for a user install) and `SBX_STATE_DIR` for the persistent state. `PATH` and the tool environment derive from them in one place, the image moves its tools to `/opt/sbx`, and `sbx-init` runs on either layout. Both paths are configurable.
+**Requirements**: TBD
+**Depends on:** Phase 10.1.3
+**Plans:** 0 plans
+
+Plans:
+- [ ] TBD (run /gsd-discuss-phase 10.1.4 to scope it)
+
+### Phase 10.1.5: Agents and GSD through the installer (INSERTED)
+
+**Goal:** Claude Code, ccusage, the Cursor agent and GSD install through the installer into the prefix, so the agent Dockerfiles call it too. A user install is one command that also runs `sbx-init`. Rerunning it on every workspace start restores what a restart wiped (system packages) and upgrades on new pins, while the state survives.
+**Requirements**: TBD
+**Depends on:** Phase 10.1.4
+**Plans:** 0 plans
+
+Plans:
+- [ ] TBD (run /gsd-discuss-phase 10.1.5 to scope it)
+
+### Phase 10.1.6: Proxy and the user-install selfcheck (INSERTED)
+
+**Goal:** Behind a proxy, the installer honours `HTTPS_PROXY` and wires `SBX_CA_CERT` into the system store, Node, Java, pip and uv. `SBX_MODE` (`image` or `user`) selects the few container-only selfchecks (mount, image ownership, protected paths); a user install gets a prerequisites check instead, and the docs state that its tools are not root-owned.
+**Requirements**: TBD
+**Depends on:** Phase 10.1.5
+**Plans:** 0 plans
+
+Plans:
+- [ ] TBD (run /gsd-discuss-phase 10.1.6 to scope it)
+
+### Phase 10.1.7: User install proven in a vanilla Ubuntu container (INSERTED)
+
+**Goal:** `host-test.sh` gains a scenario on a vanilla Ubuntu container that stands in for a Coder workspace: a non-root user with sudo and home on a volume. It installs, recreates the container while keeping home, reruns the installer, and proves that state and tools survive; one run is on emulated amd64. The README documents the user install. The experiment ends here with a go or no-go for merging `exp/user-install` into main.
+**Requirements**: TBD
+**Depends on:** Phase 10.1.6
+**Plans:** 0 plans
+
+Plans:
+- [ ] TBD (run /gsd-discuss-phase 10.1.7 to scope it)
+
 ### Phase 10.2: OpenCode agent image with full skills and best-practices support (INSERTED)
 
 **Goal:** An OpenCode agent image next to Claude and Cursor, with the same skills and best-practices support from the start, and its own selfcheck files. Its practices come from new OpenCode templates in the best-practices repo, rendered into `generated/opencode/`. This may become more than one phase; that is decided at discuss time.
 **Requirements**: TBD
-**Depends on:** Phase 10.1.2
+**Depends on:** Phase 10.1.7
 **Plans:** 0 plans
 
 Plans:
@@ -428,6 +483,11 @@ Phases execute in numeric order: 6 → 7 → 8 → 9 → 10 → 11
 | 10.1. Practices generator | v2.0 | 5/5 | Complete    | 2026-11-24 |
 | 10.1.1. Agents link the generated practices | v2.0 | 5/5 | Complete    | 2026-11-25 |
 | 10.1.2. Shared agent checks | v2.0 | 4/4 | Complete    | 2026-11-25 |
+| 10.1.3. Shared installer for the pinned tools | v2.0 | 0/TBD | Not started | - |
+| 10.1.4. One layout for image and user install | v2.0 | 0/TBD | Not started | - |
+| 10.1.5. Agents and GSD through the installer | v2.0 | 0/TBD | Not started | - |
+| 10.1.6. Proxy and the user-install selfcheck | v2.0 | 0/TBD | Not started | - |
+| 10.1.7. User install proven in a vanilla Ubuntu container | v2.0 | 0/TBD | Not started | - |
 | 10.2. OpenCode agent image | v2.0 | 0/TBD | Not started | - |
 | 11. CI widened | v2.0 | 0/TBD | Not started | - |
 
