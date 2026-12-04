@@ -2,6 +2,7 @@
 # Guard rules on the supply chain: one GSD package, exact pins, no pipes
 # --------------------------------------------------------------------------------
 
+import json
 import re
 from pathlib import Path
 
@@ -345,8 +346,10 @@ def test_agent_images_have_one_from_line():
 # Rule every_dockerfile_arg_is_pinned: ARGs and versions.env pins match both ways
 # --------------------------------------------------------------------------------
 # EXTRA_CA_FINGERPRINTS is the one ARG that is not a pin: the build derives it
-# from SBX_CA_CERT, and empty means no extra root certificate. A pin that
-# sbx-install reads (its sha256 pins and the version next to them) needs no ARG.
+# from SBX_CA_CERT, and empty means no extra root certificate. Every other pin needs
+# its ARG, except a pin that sbx-install reads (its sha256 pins and the version next
+# to them): that one reaches the build only through the bind-mounted versions.env,
+# so a Dockerfile ARG for it is refused.
 # --------------------------------------------------------------------------------
 
 def test_every_dockerfile_arg_is_pinned():
@@ -366,11 +369,15 @@ def test_every_dockerfile_arg_is_pinned():
     for line in line_list(REPO_DIR / "versions.env"):
         versions_name_list.append(line.split("=", 1)[0] if "=" in line else "")
 
+    installer_pin_name_set = _installer_pin_name_set()
+
     for arg_name in arg_name_list:
         if arg_name not in versions_name_list:
             problem_list.append(f"a Dockerfile declares ARG {arg_name}, which versions.env does not set")
-
-    installer_pin_name_set = _installer_pin_name_set()
+        elif arg_name in installer_pin_name_set:
+            problem_list.append(
+                f"versions.env sets {arg_name}, which sbx-install reads; no Dockerfile may declare ARG {arg_name}"
+            )
 
     for line in _pin_line_list():
         if not re.match(r"^[A-Z][A-Z0-9_]*=", line):
@@ -383,5 +390,40 @@ def test_every_dockerfile_arg_is_pinned():
 
         if f"ARG {pin_name}" not in dockerfile_text_line_list:
             problem_list.append(f"versions.env sets {pin_name}, which no Dockerfile declares")
+
+    assert not problem_list, "\n".join(problem_list)
+
+
+# --------------------------------------------------------------------------------
+# Rule bootstrap_apt_packages_are_in_the_installer_list: one bootstrap apt line, inside the list
+# --------------------------------------------------------------------------------
+# The image installs apt packages in one bootstrap line only, and those packages are
+# in the installer's list, so a user install gets the same packages.
+# --------------------------------------------------------------------------------
+
+def test_bootstrap_apt_packages_are_in_the_installer_list():
+    problem_list = []
+    install_line_list = []
+
+    for line in line_list(REPO_DIR / "base" / "Dockerfile"):
+        if "apt-get install" in line:
+            install_line_list.append(line)
+
+    if len(install_line_list) != 1:
+        problem_list.append(f"base/Dockerfile must have exactly one apt-get install line, found {len(install_line_list)}")
+        problem_list += install_line_list
+
+    if len(install_line_list) == 1:
+        installer_file = REPO_DIR / "base" / "install" / "sbx_install" / "apt-packages.json"
+        installer_package_list = json.loads(installer_file.read_text(encoding="utf-8"))["package_list"]
+        word_list = install_line_list[0].rstrip("\\").split()
+        marker = "--no-install-recommends"
+
+        if marker not in word_list:
+            problem_list.append(f"the apt-get install line has no {marker}: {install_line_list[0]}")
+        else:
+            for package in word_list[word_list.index(marker) + 1:]:
+                if package not in installer_package_list:
+                    problem_list.append(f"bootstrap package {package} is not in base/install/sbx_install/apt-packages.json")
 
     assert not problem_list, "\n".join(problem_list)
