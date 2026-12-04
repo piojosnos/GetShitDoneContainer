@@ -9,6 +9,7 @@
 # --------------------------------------------------------------------------------
 
 import hashlib
+import os
 import tarfile
 import time
 import urllib.error
@@ -23,6 +24,7 @@ from sbx_install.cli import InstallError
 # --------------------------------------------------------------------------------
 
 RETRY_WAIT_SECONDS_LIST = [1, 2]
+_BINARY_MODE = 0o755
 _CHUNK_SIZE = 1024 * 1024
 _DOWNLOAD_TIMEOUT_SECONDS = 60
 _RETRY_FROM_HTTP_CODE = 500
@@ -149,3 +151,16 @@ def unpack_archive(archive_file: Path, target_dir: Path, strip_count: int) -> No
             archive.extractall(target_dir, filter=strip_filter)
     except tarfile.TarError as e:
         raise InstallError(f"cannot unpack {archive_file.name}: {e}") from None
+
+
+# --------------------------------------------------------------------------------
+# Placing a bare binary
+# --------------------------------------------------------------------------------
+# The download sits in a temp directory under tools/, so the move is a rename on
+# the same file system.
+# --------------------------------------------------------------------------------
+
+def place_binary(download_file: Path, target_dir: Path, file_name: str) -> None:
+    target_file = target_dir / file_name
+    os.replace(download_file, target_file)
+    target_file.chmod(_BINARY_MODE)

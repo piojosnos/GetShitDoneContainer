@@ -15,11 +15,11 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import TextIO
 
-from sbx_install.archives import RETRY_WAIT_SECONDS_LIST, download_file, unpack_archive
+from sbx_install.archives import RETRY_WAIT_SECONDS_LIST, download_file, place_binary, unpack_archive
 from sbx_install.cli import InstallError
 from sbx_install.manifest import read_tool_map, write_tool_map
 from sbx_install.pins import read_pins, required_pin, required_sha256_pin
-from sbx_install.tool_specs import ARCH_BY_MACHINE_MAP, ToolSpec
+from sbx_install.tool_specs import ARCH_BY_MACHINE_MAP, ToolKind, ToolSpec
 
 
 # --------------------------------------------------------------------------------
@@ -194,7 +194,11 @@ def _install_tool(
             )
 
         new_dir.mkdir(mode=_DIR_MODE)
-        unpack_archive(archive_file, new_dir, spec.strip_count)
+
+        if spec.kind is ToolKind.BINARY:
+            place_binary(archive_file, new_dir, spec.name)
+        else:
+            unpack_archive(archive_file, new_dir, spec.strip_count)
 
     if tool_dir.exists():
         os.rename(tool_dir, old_dir)
