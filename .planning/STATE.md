@@ -2,20 +2,20 @@
 gsd_state_version: "1.0"
 milestone: v2.0
 milestone_name: Simple tooling
-current_phase: 10.1.4
-current_phase_name: One layout for image and user install
-status: planning
+current_phase: 10.1.3.1
+current_phase_name: Installer diet
+status: executing
 stopped_at: Phase 10.1.3 complete, ready to plan Phase 10.1.4
-last_updated: "2026-12-04T20:20:13.986Z"
+last_updated: "2026-12-04T22:35:45.182Z"
 last_activity: 2026-12-04
 last_activity_desc: Phase 10.1.3 complete, transitioned to Phase 10.1.4
-state_head: 65d25b51a193a89e5ad5e2a6cc07acdb24fdb57e
+state_head: 1ff7438f31a482bf5de4280937b1826393dd41b4
 progress:
-  total_phases: 17
+  total_phases: 18
   completed_phases: 9
-  total_plans: 88
+  total_plans: 90
   completed_plans: 88
-  percent: 60
+  percent: 50
 ---
 
 # Project State
@@ -29,9 +29,9 @@ See: .planning/PROJECT.md (updated 2026-11-12)
 
 ## Current Position
 
-Phase: 10.1.4 — One layout for image and user install
+Phase: 10.1.3.1 (Installer diet) — READY TO EXECUTE
 Plan: Not started
-Status: Ready to plan
+Status: Ready to execute
 Last activity: 2026-12-04 — Phase 10.1.3 complete, transitioned to Phase 10.1.4
 
 ## Performance Metrics

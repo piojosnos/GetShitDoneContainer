@@ -431,10 +431,14 @@ Plans:
 **Scope:** see `10.1.3.1-CONTEXT.md` (pre-seeded; the discussion stays short). The `cli.py` merge and the pin readers stay in 10.1.4.
 **Requirements**: TBD
 **Depends on:** Phase 10.1.3
-**Plans:** 0 plans
+**Plans:** 2 plans
 
 Plans:
-- [ ] TBD (run /gsd-discuss-phase 10.1.3.1 to confirm the scope)
+**Wave 1**
+- [ ] 10.1.3.1-01-PLAN.md: tracer; a rerun keeps a tool whose version command prints its pin (links first), the record file goes, the JDK version text holds its build; each download is tried once (wave 1)
+
+**Wave 2** *(blocked on Wave 1 completion)*
+- [ ] 10.1.3.1-02-PLAN.md: the test short list (50 to 44 tests), the docs, and the dev-sandbox gate: seven installed, one moved pin reinstalls one tool, seven kept, line counts (wave 2)
 
 ### Phase 10.1.4: One layout for image and user install (INSERTED)
 
