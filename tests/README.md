@@ -10,6 +10,7 @@ A new check needs a real failure it would have caught, not a hypothetical one.
 | `tests/unit/sbx/` | `uv run pytest tests/unit/sbx` | the dev sandbox, and `./host-test.sh` on the host; no Docker |
 | `tests/unit/init/` | `uv run pytest tests/unit/init` | the dev sandbox only (Linux, with uv); `./host-test.sh` does not run it |
 | `tests/unit/selfcheck/` | `uv run pytest tests/unit/selfcheck` | the dev sandbox only (Linux, with uv); `./host-test.sh` does not run it |
+| `tests/unit/install/` | `uv run pytest tests/unit/install` | the dev sandbox only (Linux, with uv); `./host-test.sh` does not run it |
 | `tests/integration/` | `./host-test.sh` | the host only, with Docker |
 | `tests/host-checklist.md` | read it | the host, by hand |
 
@@ -48,7 +49,7 @@ The integration suite is written as scenarios. A test function is one scenario, 
 |---|---|
 | Runs | Rules that read the files only: pins and supply chain, the one-FROM agent images (Claude and Cursor), no entrypoint in the images or compose, the agents off the PATH, the compose image line and the `SBX_AGENT` and `SBX_IMAGE_TAG` hand-offs, the managed deny entries, isolation greps, the selfcheck's host owner fix naming the container that `compose.yml` makes, every host launcher being two lines into an existing module with git mode 755, no host logic in shell, host modules other than `sbx/rm.py` and `sbx/clean.py` that never delete data, integration test files that never name a `:local` image, shellcheck and hadolint |
 | Where | The dev sandbox on the current images: every rule passes, because `sbx-base` holds both linters. A shell without them runs the linters from `sbx-base:test` when it exists, else the two linter rules FAIL as "not installed"; every other rule must pass. `./host-test.sh` runs it after the integration suite built that image |
-| Catches | An unpinned or floating version, a pipe-to-shell install, the compromised GSD package, a mounted Docker socket or privileged mode, a second FROM in an agent image, a lost skill deny entry in the managed settings, a selfcheck fix that names another container than `compose.yml`, a launcher with logic in it or a lost exec bit, a bash host script, bash test or stand-in tool tracked under `tests/`, a host module other than `sbx/rm.py` and `sbx/clean.py` that deletes a file or takes a sandbox down, an entrypoint in an image or in compose, an agent linked into `/usr/local/bin` or without its smoke test by full path, a compose image line or `SBX_AGENT` hand-off that no longer follows the agent, an integration test file that names a `:local` image, a shell or Dockerfile lint error |
+| Catches | An unpinned or floating version, a tool pin that is not a version plus a 64-character sha256, an ARG for a pin `sbx-install` reads, an apt package installed outside the bootstrap line or missing from the installer's list, a pipe-to-shell install, the compromised GSD package, a mounted Docker socket or privileged mode, a second FROM in an agent image, a lost skill deny entry in the managed settings, a selfcheck fix that names another container than `compose.yml`, a launcher with logic in it or a lost exec bit, a bash host script, bash test or stand-in tool tracked under `tests/`, a host module other than `sbx/rm.py` and `sbx/clean.py` that deletes a file or takes a sandbox down, an entrypoint in an image or in compose, an agent linked into `/usr/local/bin` or without its smoke test by full path, a compose image line or `SBX_AGENT` hand-off that no longer follows the agent, an integration test file that names a `:local` image, a shell or Dockerfile lint error |
 | Does not catch | Whether an image builds or behaves (`tests/integration/` does), or what `sbx-rm` removes (the rm scenario covers it) |
 
 ## tests/unit/init/
@@ -79,6 +80,15 @@ The integration suite is written as scenarios. A test function is one scenario, 
 | Where | The dev sandbox (Linux, with uv). `./host-test.sh` does not run it |
 | Catches | A check line too many or too few, a FAIL without a fix, a broken or missing checks file, the parsers (`versions.env`, `keytool`, the certificate bundle, mountinfo), the best-practices links, the directory walk (one walker for the image ownership, the protected paths and the root-owned state scan), version and fingerprint matching, the certificate checks against the recorded fingerprints, and check counts that drift from `selfcheck_count` in `agent_specs.py`, an agent check file that does not load with the `sbx-selfcheck` import path |
 | Does not catch | Whether the checks pass in a real image (the init and selfcheck scenario does) |
+
+## tests/unit/install/
+
+| | |
+|---|---|
+| Runs | pytest on `sbx-install` and its package `base/install/sbx_install/`: release archives built in a temp directory and served by a real HTTP server on 127.0.0.1, the apt command lines recorded instead of run, the launcher run as a real process, the seven tool specs against `versions.env`, and the three `versions.env` readers against each other |
+| Where | The dev sandbox (Linux, with uv). `./host-test.sh` does not run it |
+| Catches | A download that does not match its pin, a cut or failed download that leaves a half tool or a manifest entry, a rerun that downloads again, an upgrade that leaves old files, a hostile archive member, a directory the sandbox user cannot enter, apt run without sudo as a user, a tool spec without its pins or a pin without its spec, readers that disagree |
+| Does not catch | The real downloads and the image build, which the base build and `./host-test.sh` prove |
 
 ## tests/integration/
 
