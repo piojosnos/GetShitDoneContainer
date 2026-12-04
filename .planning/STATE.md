@@ -2,20 +2,20 @@
 gsd_state_version: "1.0"
 milestone: v2.0
 milestone_name: Simple tooling
-current_phase: 10.1.3.1
-current_phase_name: Installer diet
-status: executing
-stopped_at: Phase 10.1.3 complete, ready to plan Phase 10.1.4
-last_updated: "2026-12-04T22:35:45.182Z"
+current_phase: 10.1.4
+current_phase_name: One layout for image and user install
+status: planning
+stopped_at: Phase 10.1.3.1 complete, ready to plan Phase 10.1.4
+last_updated: "2026-12-04T23:00:43.190Z"
 last_activity: 2026-12-04
-last_activity_desc: Phase 10.1.3 complete, transitioned to Phase 10.1.4
-state_head: 1ff7438f31a482bf5de4280937b1826393dd41b4
+last_activity_desc: Phase 10.1.3.1 complete, transitioned to Phase 10.1.4
+state_head: dcaa5190fd24d4a70fcc9ffdb8de37276e841427
 progress:
   total_phases: 18
-  completed_phases: 9
+  completed_phases: 10
   total_plans: 90
-  completed_plans: 88
-  percent: 50
+  completed_plans: 90
+  percent: 63
 ---
 
 # Project State
@@ -25,19 +25,19 @@ progress:
 See: .planning/PROJECT.md (updated 2026-11-12)
 
 **Core value:** Rebuilding the image must reliably deliver new or updated tools into a project sandbox without losing the agent's login, settings, or history, and without the host mount hiding anything the image provides.
-**Current focus:** Phase 10.1.3 — Shared installer for the pinned tools
+**Current focus:** Phase 10.1.3.1 — Installer diet
 
 ## Current Position
 
-Phase: 10.1.3.1 (Installer diet) — READY TO EXECUTE
+Phase: 10.1.4 — One layout for image and user install
 Plan: Not started
-Status: Ready to execute
-Last activity: 2026-12-04 — Phase 10.1.3 complete, transitioned to Phase 10.1.4
+Status: Ready to plan
+Last activity: 2026-12-04 — Phase 10.1.3.1 complete, transitioned to Phase 10.1.4
 
 ## Performance Metrics
 
 **Velocity:**
-- Total plans completed: 177
+- Total plans completed: 179
 - Average duration: -
 - Total execution time: 0 hours
 
@@ -69,6 +69,7 @@ Last activity: 2026-12-04 — Phase 10.1.3 complete, transitioned to Phase 10.1.
 | 10.1.1 | 5 | - | - |
 | 10.1.2 | 4 | - | - |
 | 10.1.3 | 8 | - | - |
+| 10.1.3.1 | 2 | - | - |
 
 **Recent Trend:**
 - Last 5 plans: -
@@ -577,7 +578,7 @@ Items acknowledged and deferred at milestone close, most recent first:
 ## Session Continuity
 
 Last session: 2026-12-04T17:45:16.750Z
-Stopped at: Phase 10.1.3 complete, ready to plan Phase 10.1.4
+Stopped at: Phase 10.1.3.1 complete, ready to plan Phase 10.1.4
 Resume file: None
 
 ## Operator Next Steps

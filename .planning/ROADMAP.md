@@ -45,7 +45,7 @@ Each phase depends on the one before. Docker does not run in the dev sandbox, so
 - [x] **Phase 10.1.1: Agents link the generated practices** (INSERTED): Claude and Cursor sandboxes link their agent's generated practices, and the selfcheck proves it (completed 2026-11-25)
 - [x] **Phase 10.1.2: Shared agent checks** (INSERTED): the Claude and Cursor selfcheck twins become one shared list of agent checks before the third agent arrives (completed 2026-11-25)
 - [x] **Phase 10.1.3: Shared installer for the pinned tools** (INSERTED, experiment): one Python installer for the pinned tools, used by the image build and by a user install (completed 2026-12-04)
-- [ ] **Phase 10.1.3.1: Installer diet** (INSERTED, experiment): the installer keeps its behavior with less code: no retry, no manifest, a smaller test suite
+- [x] **Phase 10.1.3.1: Installer diet** (INSERTED, experiment): the installer keeps its behavior with less code: no retry, no manifest, a smaller test suite (completed 2026-12-04)
 - [ ] **Phase 10.1.4: One layout for image and user install** (INSERTED, experiment): the image and a user install share one layout: `SBX_PREFIX` for the tools, `SBX_STATE_DIR` for the state
 - [ ] **Phase 10.1.5: Agents and GSD through the installer** (INSERTED, experiment): Claude, Cursor and GSD install through the installer; a user install is one command, rerun on every workspace start
 - [ ] **Phase 10.1.6: Proxy and the user-install selfcheck** (INSERTED, experiment): proxy and root certificate support in the installer; `SBX_MODE` selects the container-only selfchecks
@@ -431,14 +431,14 @@ Plans:
 **Scope:** see `10.1.3.1-CONTEXT.md` (pre-seeded; the discussion stays short). The `cli.py` merge and the pin readers stay in 10.1.4.
 **Requirements**: TBD
 **Depends on:** Phase 10.1.3
-**Plans:** 2 plans
+**Plans:** 2/2 plans complete
 
 Plans:
 **Wave 1**
-- [ ] 10.1.3.1-01-PLAN.md: tracer; a rerun keeps a tool whose version command prints its pin (links first), the record file goes, the JDK version text holds its build; each download is tried once (wave 1)
+- [x] 10.1.3.1-01-PLAN.md: tracer; a rerun keeps a tool whose version command prints its pin (links first), the record file goes, the JDK version text holds its build; each download is tried once (wave 1)
 
 **Wave 2** *(blocked on Wave 1 completion)*
-- [ ] 10.1.3.1-02-PLAN.md: the test short list (50 to 44 tests), the docs, and the dev-sandbox gate: seven installed, one moved pin reinstalls one tool, seven kept, line counts (wave 2)
+- [x] 10.1.3.1-02-PLAN.md: the test short list (50 to 44 tests), the docs, and the dev-sandbox gate: seven installed, one moved pin reinstalls one tool, seven kept, line counts (wave 2)
 
 ### Phase 10.1.4: One layout for image and user install (INSERTED)
 
@@ -522,7 +522,7 @@ Phases execute in numeric order: 6 → 7 → 8 → 9 → 10 → 11
 | 10.1.1. Agents link the generated practices | v2.0 | 5/5 | Complete    | 2026-11-25 |
 | 10.1.2. Shared agent checks | v2.0 | 4/4 | Complete    | 2026-11-25 |
 | 10.1.3. Shared installer for the pinned tools | v2.0 | 8/8 | Complete    | 2026-12-04 |
-| 10.1.3.1. Installer diet | v2.0 | 0/TBD | Not started | - |
+| 10.1.3.1. Installer diet | v2.0 | 2/2 | Complete    | 2026-12-04 |
 | 10.1.4. One layout for image and user install | v2.0 | 0/TBD | Not started | - |
 | 10.1.5. Agents and GSD through the installer | v2.0 | 0/TBD | Not started | - |
 | 10.1.6. Proxy and the user-install selfcheck | v2.0 | 0/TBD | Not started | - |
