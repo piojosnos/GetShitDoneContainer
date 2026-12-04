@@ -15,7 +15,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import TextIO
 
-from sbx_install.archives import download_file, unpack_archive
+from sbx_install.archives import RETRY_WAIT_SECONDS_LIST, download_file, unpack_archive
 from sbx_install.cli import InstallError
 from sbx_install.manifest import read_tool_map, write_tool_map
 from sbx_install.pins import read_pins, required_pin
@@ -54,6 +54,7 @@ def install_tools(
     tool_spec_list: list[ToolSpec],
     machine: str,
     output: TextIO,
+    retry_wait_seconds_list: list[float] = RETRY_WAIT_SECONDS_LIST,
 ) -> None:
     arch = _arch_of(machine)
     tool_pin_list = _tool_pin_list(versions_file, tool_spec_list, arch)
@@ -67,7 +68,9 @@ def install_tools(
         if _is_installed(tool_pin, tools_dir / tool_pin.spec.name, tool_map):
             _keep_tool(tool_pin, tools_dir, bin_dir, output)
         else:
-            _install_and_record_tool(tool_pin, arch, prefix_dir, tool_map, output)
+            _install_and_record_tool(
+                tool_pin, arch, prefix_dir, tool_map, output, retry_wait_seconds_list
+            )
 
 
 # --------------------------------------------------------------------------------
@@ -126,10 +129,11 @@ def _install_and_record_tool(
     prefix_dir: Path,
     tool_map: dict[str, dict[str, str]],
     output: TextIO,
+    retry_wait_seconds_list: list[float],
 ) -> None:
     tools_dir = prefix_dir / TOOLS_DIR_NAME
     bin_dir = prefix_dir / BIN_DIR_NAME
-    _install_tool(tool_pin, arch, tools_dir)
+    _install_tool(tool_pin, arch, tools_dir, retry_wait_seconds_list)
     _link_tool(tool_pin.spec, tools_dir, bin_dir)
     _verify_tool(tool_pin, bin_dir)
     tool_map[tool_pin.spec.name] = {"version": tool_pin.version, "sha256": tool_pin.sha256}
@@ -144,7 +148,9 @@ def _install_and_record_tool(
 # is renamed aside first and removed once the new one is in place.
 # --------------------------------------------------------------------------------
 
-def _install_tool(tool_pin: ToolPin, arch: str, tools_dir: Path) -> None:
+def _install_tool(
+    tool_pin: ToolPin, arch: str, tools_dir: Path, retry_wait_seconds_list: list[float]
+) -> None:
     spec = tool_pin.spec
     url = spec.url(tool_pin.version, arch)
     new_dir = tools_dir / f"{spec.name}.new"
@@ -155,7 +161,7 @@ def _install_tool(tool_pin: ToolPin, arch: str, tools_dir: Path) -> None:
 
     with tempfile.TemporaryDirectory(dir=tools_dir, prefix=".download-") as download_dir:
         archive_file = Path(download_dir) / url.rsplit("/", 1)[-1]
-        actual_sha256 = download_file(url, archive_file)
+        actual_sha256 = download_file(url, archive_file, retry_wait_seconds_list)
 
         if actual_sha256 != tool_pin.sha256:
             raise InstallError(

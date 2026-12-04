@@ -5,12 +5,16 @@
 # tools are shell scripts made at run time.
 # --------------------------------------------------------------------------------
 
+import hashlib
 import io
 import json
 import os
 import subprocess
 
+import pytest
+
 from install_helpers import MACHINE1, sha256_of, tool_spec1, write_tool_archive, write_versions
+from sbx_install.cli import InstallError
 from sbx_install.tools import install_tools
 
 
@@ -145,3 +149,112 @@ def test_a_cut_run_is_redone_by_the_next_run(tmp_path, prefix1, file_server):
     assert (prefix1 / "tools" / "tool1" / "bin" / "tool1").is_file()
     assert not (prefix1 / "tools" / "tool1.new").exists()
     assert not (prefix1 / "tools" / "tool1.old").exists()
+
+
+# --------------------------------------------------------------------------------
+
+def test_a_download_that_does_not_match_its_pin_names_both_hashes_and_leaves_nothing(
+    tmp_path, prefix1, file_server
+):
+    write_tool_archive(file_server.www_dir / "tool1-1.0.0-arm64.tar.gz", "tool1-1.0.0", "1.0.0")
+    archive_hash1 = sha256_of(file_server.www_dir / "tool1-1.0.0-arm64.tar.gz")
+    other_hash1 = hashlib.sha256(b"other1").hexdigest()
+    versions1 = write_versions(
+        tmp_path / "versions1.env",
+        ["TOOL1_VERSION=1.0.0", f"TOOL1_SHA256_ARM64={other_hash1}"],
+    )
+
+    with pytest.raises(InstallError) as error1:
+        install_tools(prefix1, versions1, [tool_spec1(file_server.base_url)], MACHINE1, io.StringIO())
+
+    message1 = str(error1.value)
+
+    assert f"{file_server.base_url}/tool1-1.0.0-arm64.tar.gz" in message1
+    assert "sha256 mismatch" in message1
+    assert "TOOL1_SHA256_ARM64" in message1
+    assert other_hash1 in message1
+    assert archive_hash1 in message1
+    assert_nothing_installed(prefix1)
+
+
+# --------------------------------------------------------------------------------
+
+def test_a_cut_download_leaves_nothing_and_the_next_run_installs(tmp_path, prefix1, file_server):
+    archive1 = write_tool_archive(file_server.www_dir / "tool1-1.0.0-arm64.tar.gz", "tool1-1.0.0", "1.0.0")
+    archive_size1 = archive1.stat().st_size
+    versions1 = write_versions(
+        tmp_path / "versions1.env",
+        ["TOOL1_VERSION=1.0.0", f"TOOL1_SHA256_ARM64={sha256_of(archive1)}"],
+    )
+    spec_list1 = [tool_spec1(file_server.base_url)]
+    file_server.cut_path_set.add("/tool1-1.0.0-arm64.tar.gz")
+
+    with pytest.raises(InstallError) as error1:
+        install_tools(prefix1, versions1, spec_list1, MACHINE1, io.StringIO(), retry_wait_seconds_list=[0, 0])
+
+    message1 = str(error1.value)
+
+    assert "stopped after" in message1
+    assert f"{archive_size1 // 2} of {archive_size1} bytes" in message1
+    assert "sha256 mismatch" not in message1
+    assert len(file_server.request_path_list) == 3
+    assert_nothing_installed(prefix1)
+
+    file_server.cut_path_set.clear()
+    install_tools(prefix1, versions1, spec_list1, MACHINE1, io.StringIO(), retry_wait_seconds_list=[0, 0])
+
+    assert (prefix1 / "tools" / "tool1" / "bin" / "tool1").is_file()
+
+
+# --------------------------------------------------------------------------------
+
+def test_a_server_error_is_retried(tmp_path, prefix1, file_server):
+    archive1 = write_tool_archive(file_server.www_dir / "tool1-1.0.0-arm64.tar.gz", "tool1-1.0.0", "1.0.0")
+    versions1 = write_versions(
+        tmp_path / "versions1.env",
+        ["TOOL1_VERSION=1.0.0", f"TOOL1_SHA256_ARM64={sha256_of(archive1)}"],
+    )
+    file_server.fail_once_path_set.add("/tool1-1.0.0-arm64.tar.gz")
+
+    install_tools(
+        prefix1,
+        versions1,
+        [tool_spec1(file_server.base_url)],
+        MACHINE1,
+        io.StringIO(),
+        retry_wait_seconds_list=[0, 0],
+    )
+
+    assert file_server.request_path_list == ["/tool1-1.0.0-arm64.tar.gz"] * 2
+    assert (prefix1 / "tools" / "tool1" / "bin" / "tool1").is_file()
+
+
+# --------------------------------------------------------------------------------
+
+def test_a_tool_that_prints_another_version_is_not_recorded(tmp_path, prefix1, file_server):
+    archive1 = write_tool_archive(
+        file_server.www_dir / "tool1-1.0.0-arm64.tar.gz", "tool1-1.0.0", "1.0.0", printed_version="9.9.9"
+    )
+    versions1 = write_versions(
+        tmp_path / "versions1.env",
+        ["TOOL1_VERSION=1.0.0", f"TOOL1_SHA256_ARM64={sha256_of(archive1)}"],
+    )
+
+    with pytest.raises(InstallError) as error1:
+        install_tools(prefix1, versions1, [tool_spec1(file_server.base_url)], MACHINE1, io.StringIO())
+
+    assert "tool1 1.0.0" in str(error1.value)
+    assert not (prefix1 / "manifest.json").exists()
+
+
+# --------------------------------------------------------------------------------
+# TDL
+# --------------------------------------------------------------------------------
+
+def assert_nothing_installed(prefix_dir) -> None:
+    tools_dir = prefix_dir / "tools"
+
+    assert not (tools_dir / "tool1").exists()
+    assert not (tools_dir / "tool1.new").exists()
+    assert list(tools_dir.glob(".download-*")) == []
+    assert not (prefix_dir / "manifest.json").exists()

@@ -10,6 +10,7 @@
 
 import hashlib
 import tarfile
+import time
 import urllib.error
 import urllib.request
 from pathlib import Path
@@ -21,19 +22,51 @@ from sbx_install.cli import InstallError
 # Constants
 # --------------------------------------------------------------------------------
 
+RETRY_WAIT_SECONDS_LIST = [1, 2]
 _CHUNK_SIZE = 1024 * 1024
 _DOWNLOAD_TIMEOUT_SECONDS = 60
+_RETRY_FROM_HTTP_CODE = 500
+_TOO_MANY_REQUESTS_HTTP_CODE = 429
 
 
 # --------------------------------------------------------------------------------
 # Downloading
 # --------------------------------------------------------------------------------
+# The retry sits here, in the transport, so a caller never sees a transient error:
+# a short body, a 429 or 5xx answer, a timeout or a dropped connection is tried
+# again after each wait of the list; any other error fails at once. The sha256 is
+# not checked here, so a wrong hash is never retried.
+# --------------------------------------------------------------------------------
 
-def download_file(url: str, target_file: Path) -> str:
+class _TransientDownloadError(Exception):
+    pass
+
+
+# --------------------------------------------------------------------------------
+
+def download_file(url: str, target_file: Path, retry_wait_seconds_list: list[float]) -> str:
+    pending_wait_list = list(retry_wait_seconds_list)
+
+    while True:
+        try:
+            return _download_attempt(url, target_file)
+        except _TransientDownloadError as e:
+            if not pending_wait_list:
+                raise InstallError(str(e)) from None
+
+            time.sleep(pending_wait_list.pop(0))
+
+
+# --------------------------------------------------------------------------------
+
+def _download_attempt(url: str, target_file: Path) -> str:
     digest = hashlib.sha256()
+    byte_count = 0
 
     try:
         with urllib.request.urlopen(url, timeout=_DOWNLOAD_TIMEOUT_SECONDS) as response:
+            expected_length = _content_length_of(response)
+
             with target_file.open("wb") as handle:
                 while True:
                     chunk = response.read(_CHUNK_SIZE)
@@ -43,12 +76,53 @@ def download_file(url: str, target_file: Path) -> str:
 
                     digest.update(chunk)
                     handle.write(chunk)
+                    byte_count += len(chunk)
     except urllib.error.HTTPError as e:
-        raise InstallError(f"cannot download {url}: HTTP {e.code}") from None
-    except (urllib.error.URLError, OSError) as e:
-        raise InstallError(f"cannot download {url}: {e}") from None
+        _raise_for_http_error(url, e)
+    except urllib.error.URLError as e:
+        _raise_for_transport_error(url, e, e.reason)
+    except OSError as e:
+        _raise_for_transport_error(url, e, e)
+
+    if expected_length is not None and byte_count < expected_length:
+        raise _TransientDownloadError(
+            f"the download of {url} stopped after {byte_count} of {expected_length} bytes"
+        )
 
     return digest.hexdigest()
+
+
+# --------------------------------------------------------------------------------
+
+def _content_length_of(response) -> int | None:
+    length_text = response.headers.get("Content-Length", "")
+
+    if not length_text.isdigit():
+        return None
+
+    return int(length_text)
+
+
+# --------------------------------------------------------------------------------
+
+def _raise_for_http_error(url: str, error: urllib.error.HTTPError) -> None:
+    message = f"cannot download {url}: HTTP {error.code}"
+
+    if error.code == _TOO_MANY_REQUESTS_HTTP_CODE or error.code >= _RETRY_FROM_HTTP_CODE:
+        raise _TransientDownloadError(message) from None
+
+    raise InstallError(message) from None
+
+
+# --------------------------------------------------------------------------------
+
+def _raise_for_transport_error(url: str, error: OSError, cause: object) -> None:
+    message = f"cannot download {url}: {error}"
+
+    if isinstance(cause, (TimeoutError, ConnectionError)):
+        raise _TransientDownloadError(message) from None
+
+    raise InstallError(message) from None
 
 
 # --------------------------------------------------------------------------------

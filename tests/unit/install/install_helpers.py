@@ -30,16 +30,43 @@ class FileServer:
     www_dir: Path
     base_url: str
     request_path_list: list[str]
+    fail_once_path_set: set[str]
+    cut_path_set: set[str]
 
 
 # --------------------------------------------------------------------------------
 
 class CountingHandler(http.server.SimpleHTTPRequestHandler):
     request_path_list: list[str] = []
+    fail_once_path_set: set[str] = set()
+    cut_path_set: set[str] = set()
 
     def do_GET(self) -> None:
         self.request_path_list.append(self.path)
+
+        if self.path in self.fail_once_path_set:
+            self.fail_once_path_set.discard(self.path)
+            self.send_error(503)
+
+            return
+
+        if self.path in self.cut_path_set:
+            self._send_half_of_the_file()
+
+            return
+
         super().do_GET()
+
+
+    # ----------------------------------------------------------------------------
+
+    def _send_half_of_the_file(self) -> None:
+        file_bytes = Path(self.translate_path(self.path)).read_bytes()
+        self.send_response(200)
+        self.send_header("Content-Length", str(len(file_bytes)))
+        self.end_headers()
+        self.wfile.write(file_bytes[: len(file_bytes) // 2])
+        self.close_connection = True
 
 
     # ----------------------------------------------------------------------------
@@ -57,8 +84,10 @@ def write_tool_archive(
     top_dir_name: str,
     version: str,
     extra_file_map: dict[str, str] | None = None,
+    printed_version: str | None = None,
 ) -> Path:
-    script_bytes = f'#!/bin/sh\necho "tool1 {version}"\n'.encode("ascii")
+    shown_version = printed_version or version
+    script_bytes = f'#!/bin/sh\necho "tool1 {shown_version}"\n'.encode("ascii")
     data_bytes = b"data1\n"
 
     with tarfile.open(archive_file, "w:gz") as archive:

@@ -31,7 +31,11 @@ def prefix1(tmp_path) -> Path:
 def file_server(tmp_path) -> Iterator[FileServer]:
     www_dir = tmp_path / "www1"
     www_dir.mkdir()
-    handler_class = type("Handler1", (CountingHandler,), {"request_path_list": []})
+    handler_class = type(
+        "Handler1",
+        (CountingHandler,),
+        {"request_path_list": [], "fail_once_path_set": set(), "cut_path_set": set()},
+    )
     server = ThreadingHTTPServer(
         ("127.0.0.1", 0),
         functools.partial(handler_class, directory=str(www_dir)),
@@ -43,6 +47,8 @@ def file_server(tmp_path) -> Iterator[FileServer]:
         www_dir=www_dir,
         base_url=f"http://127.0.0.1:{server.server_address[1]}",
         request_path_list=handler_class.request_path_list,
+        fail_once_path_set=handler_class.fail_once_path_set,
+        cut_path_set=handler_class.cut_path_set,
     )
 
     server.shutdown()
