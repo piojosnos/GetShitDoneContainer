@@ -2,20 +2,20 @@
 gsd_state_version: "1.0"
 milestone: v2.0
 milestone_name: Simple tooling
-current_phase: "10.1.3"
-current_phase_name: Shared installer for the pinned tools
+current_phase: 10.1.4
+current_phase_name: One layout for image and user install
 status: planning
-stopped_at: User-install phases 10.1.3 to 10.1.7 inserted, ready to discuss Phase 10.1.3
-last_updated: "2026-12-04T01:42:00.055Z"
-last_activity: 2026-12-03
-last_activity_desc: Phase 10.1.2 complete, transitioned to Phase 10.2
-state_head: ceb1d43d1d2ea6ac548b14747df913b492d1453d
+stopped_at: Phase 10.1.3 complete, ready to plan Phase 10.1.4
+last_updated: "2026-12-04T20:20:13.986Z"
+last_activity: 2026-12-04
+last_activity_desc: Phase 10.1.3 complete, transitioned to Phase 10.1.4
+state_head: 65d25b51a193a89e5ad5e2a6cc07acdb24fdb57e
 progress:
   total_phases: 17
-  completed_phases: 8
-  total_plans: 80
-  completed_plans: 80
-  percent: 47
+  completed_phases: 9
+  total_plans: 88
+  completed_plans: 88
+  percent: 60
 ---
 
 # Project State
@@ -25,19 +25,19 @@ progress:
 See: .planning/PROJECT.md (updated 2026-11-12)
 
 **Core value:** Rebuilding the image must reliably deliver new or updated tools into a project sandbox without losing the agent's login, settings, or history, and without the host mount hiding anything the image provides.
-**Current focus:** Phase 10.1.2 — Shared agent checks before the third agent
+**Current focus:** Phase 10.1.3 — Shared installer for the pinned tools
 
 ## Current Position
 
-Phase: 10.1.3 — Shared installer for the pinned tools
+Phase: 10.1.4 — One layout for image and user install
 Plan: Not started
 Status: Ready to plan
-Last activity: 2026-12-03 - Completed quick task 261203-7ks: Pin the Claude terminal renderer to default in the Claude image
+Last activity: 2026-12-04 — Phase 10.1.3 complete, transitioned to Phase 10.1.4
 
 ## Performance Metrics
 
 **Velocity:**
-- Total plans completed: 169
+- Total plans completed: 177
 - Average duration: -
 - Total execution time: 0 hours
 
@@ -68,6 +68,7 @@ Last activity: 2026-12-03 - Completed quick task 261203-7ks: Pin the Claude term
 | 10.1 | 5 | - | - |
 | 10.1.1 | 5 | - | - |
 | 10.1.2 | 4 | - | - |
+| 10.1.3 | 8 | - | - |
 
 **Recent Trend:**
 - Last 5 plans: -
@@ -242,6 +243,14 @@ Last activity: 2026-12-03 - Completed quick task 261203-7ks: Pin the Claude term
 | Phase 10.1.2 P01 | 25min | 2 tasks | 39 files |
 | Phase 10.1.2 P02 | 15min | 2 tasks | 9 files |
 | Phase 10.1.2 P03 | 10min | 2 tasks | 3 files |
+| Phase 10.1.3 P01 | 25min | 2 tasks | 16 files |
+| Phase 10.1.3 P02 | 20min | 3 tasks | 7 files |
+| Phase 10.1.3 P03 | 15min | 2 tasks | 7 files |
+| Phase 10.1.3 P04 | 10min | 2 tasks | 16 files |
+| Phase 10.1.3 P05 | 25min | 2 tasks | 8 files |
+| Phase 10.1.3 P06 | 20min | 2 tasks | 3 files |
+| Phase 10.1.3 P07 | 20min | 2 tasks | 4 files |
+| Phase 10.1.3 P08 | 65min | 3 tasks | 2 files |
 
 ## Accumulated Context
 
@@ -478,6 +487,17 @@ Recent decisions affecting current work:
 - [Phase 10.1.2]: Plan 01: AgentDescription plus agent_check_list builder replace the per-agent selfcheck twins; builder imports nothing from base/init
 - [Phase 10.1.2]: Two step builders (GSD sync, best-practices links) in base/init/agent_steps.py; two thin step files per agent keep the shared 800 step between them
 - [Phase 10.1.2]: Glossary keeps 'shared checks' for the base image's checks; the agent builders are shared between agents, not between images
+- [Phase 10.1.3]: sbx-install is a package (base/install/sbx_install/) beside its launcher so apt.py and tools.py cannot clash with base/selfcheck on the pytest import path
+- [Phase 10.1.3]: The guard derives the no-ARG exemption from the sha256 pin names in versions.env and the version next to each
+- [Phase 10.1.3]: Transport retry covers 429, 5xx, short body, timeout and connection errors only; the sha256 comparison stays outside download_file so a mismatch is never retried
+- [Phase 10.1.3]: install_tools runs under umask 022 and restores the caller's umask, so extracted directories keep mode 755
+- [Phase 10.1.3]: Plan 03: the installer never deletes /var/lib/apt/lists; the Dockerfile RUN does that for the image
+- [Phase 10.1.3]: Selfcheck walks the whole /opt/sbx prefix as a base root; the agents directory path is unchanged
+- [Phase 10.1.3]: uv comes from the musl release archive: version-equal, not byte-equal, to the image's uv
+- [Phase 10.1.3]: Maven has one MAVEN_SHA256; the other six tools have one sha256 pin per architecture
+- [Phase 10.1.3]: Plan 06: /usr/local/bin/gh stays a link to /opt/sbx/bin/gh because persisted sandbox git configs hold the old helper path; removing it needs a migration of those configs
+- [Phase 10.1.3]: Docs: the bump flow is change the version, build, paste the hash the mismatch prints; the README threat model row now names sbx-install and cursor/Dockerfile
+- [Phase 10.1.3]: 10.1.3-08: the retired-path sweep stays strict; the java-home test uses a neutral wrong JDK path
 
 ### Pending Todos
 
@@ -556,8 +576,8 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-11-25T19:59:50.848Z
-Stopped at: User-install phases 10.1.3 to 10.1.7 inserted, ready to discuss Phase 10.1.3
+Last session: 2026-12-04T17:45:16.750Z
+Stopped at: Phase 10.1.3 complete, ready to plan Phase 10.1.4
 Resume file: None
 
 ## Operator Next Steps
