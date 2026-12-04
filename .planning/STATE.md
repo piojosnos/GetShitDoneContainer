@@ -2,20 +2,20 @@
 gsd_state_version: "1.0"
 milestone: v2.0
 milestone_name: Simple tooling
-current_phase: 10.1.3
-current_phase_name: Shared installer for the pinned tools
-status: verifying
-stopped_at: Completed 10.1.3-08-PLAN.md
-last_updated: "2026-12-04T17:45:16.926Z"
+current_phase: 10.1.4
+current_phase_name: One layout for image and user install
+status: planning
+stopped_at: Phase 10.1.3 complete, ready to plan Phase 10.1.4
+last_updated: "2026-12-04T20:20:13.986Z"
 last_activity: 2026-12-04
-last_activity_desc: Phase 10.1.3 execution started
-state_head: 33f210f64c1d4ff5b15258e7976fb9e065177141
+last_activity_desc: Phase 10.1.3 complete, transitioned to Phase 10.1.4
+state_head: 65d25b51a193a89e5ad5e2a6cc07acdb24fdb57e
 progress:
   total_phases: 17
-  completed_phases: 8
+  completed_phases: 9
   total_plans: 88
   completed_plans: 88
-  percent: 47
+  percent: 60
 ---
 
 # Project State
@@ -29,15 +29,15 @@ See: .planning/PROJECT.md (updated 2026-11-12)
 
 ## Current Position
 
-Phase: 10.1.3 (Shared installer for the pinned tools) — EXECUTING
-Plan: 8 of 8
-Status: Phase complete — ready for verification
-Last activity: 2026-12-04 — Phase 10.1.3 execution started
+Phase: 10.1.4 — One layout for image and user install
+Plan: Not started
+Status: Ready to plan
+Last activity: 2026-12-04 — Phase 10.1.3 complete, transitioned to Phase 10.1.4
 
 ## Performance Metrics
 
 **Velocity:**
-- Total plans completed: 169
+- Total plans completed: 177
 - Average duration: -
 - Total execution time: 0 hours
 
@@ -68,6 +68,7 @@ Last activity: 2026-12-04 — Phase 10.1.3 execution started
 | 10.1 | 5 | - | - |
 | 10.1.1 | 5 | - | - |
 | 10.1.2 | 4 | - | - |
+| 10.1.3 | 8 | - | - |
 
 **Recent Trend:**
 - Last 5 plans: -
@@ -576,7 +577,7 @@ Items acknowledged and deferred at milestone close, most recent first:
 ## Session Continuity
 
 Last session: 2026-12-04T17:45:16.750Z
-Stopped at: Completed 10.1.3-08-PLAN.md
+Stopped at: Phase 10.1.3 complete, ready to plan Phase 10.1.4
 Resume file: None
 
 ## Operator Next Steps

@@ -44,7 +44,7 @@ Each phase depends on the one before. Docker does not run in the dev sandbox, so
 - [x] **Phase 10.1: Practices generator** (INSERTED): the best-practices repo turns its agent-neutral masters into committed, per-agent output for Claude and Cursor (completed 2026-11-24)
 - [x] **Phase 10.1.1: Agents link the generated practices** (INSERTED): Claude and Cursor sandboxes link their agent's generated practices, and the selfcheck proves it (completed 2026-11-25)
 - [x] **Phase 10.1.2: Shared agent checks** (INSERTED): the Claude and Cursor selfcheck twins become one shared list of agent checks before the third agent arrives (completed 2026-11-25)
-- [ ] **Phase 10.1.3: Shared installer for the pinned tools** (INSERTED, experiment): one Python installer for the pinned tools, used by the image build and by a user install
+- [x] **Phase 10.1.3: Shared installer for the pinned tools** (INSERTED, experiment): one Python installer for the pinned tools, used by the image build and by a user install (completed 2026-12-04)
 - [ ] **Phase 10.1.4: One layout for image and user install** (INSERTED, experiment): the image and a user install share one layout: `SBX_PREFIX` for the tools, `SBX_STATE_DIR` for the state
 - [ ] **Phase 10.1.5: Agents and GSD through the installer** (INSERTED, experiment): Claude, Cursor and GSD install through the installer; a user install is one command, rerun on every workspace start
 - [ ] **Phase 10.1.6: Proxy and the user-install selfcheck** (INSERTED, experiment): proxy and root certificate support in the installer; `SBX_MODE` selects the container-only selfchecks
@@ -400,7 +400,7 @@ Plans:
 **Goal:** One Python installer downloads, checksum-verifies and unpacks every pinned tool (Node, gh, JDK, Maven, uv, shellcheck, hadolint) into a prefix, and installs the system packages through apt. It is idempotent, and a rerun with new pins upgrades. The base Dockerfile calls it instead of its own `RUN` download steps, so the image and a user install share one install path. Image contents and versions stay the same.
 **Requirements**: TBD
 **Depends on:** Phase 10.1.2
-**Plans:** 8/8 plans executed
+**Plans:** 8/8 plans complete
 
 Plans:
 **Wave 1**
@@ -503,7 +503,7 @@ Phases execute in numeric order: 6 → 7 → 8 → 9 → 10 → 11
 | 10.1. Practices generator | v2.0 | 5/5 | Complete    | 2026-11-24 |
 | 10.1.1. Agents link the generated practices | v2.0 | 5/5 | Complete    | 2026-11-25 |
 | 10.1.2. Shared agent checks | v2.0 | 4/4 | Complete    | 2026-11-25 |
-| 10.1.3. Shared installer for the pinned tools | v2.0 | 8/8 | In Progress|  |
+| 10.1.3. Shared installer for the pinned tools | v2.0 | 8/8 | Complete    | 2026-12-04 |
 | 10.1.4. One layout for image and user install | v2.0 | 0/TBD | Not started | - |
 | 10.1.5. Agents and GSD through the installer | v2.0 | 0/TBD | Not started | - |
 | 10.1.6. Proxy and the user-install selfcheck | v2.0 | 0/TBD | Not started | - |
