@@ -30,7 +30,6 @@ class FileServer:
     www_dir: Path
     base_url: str
     request_path_list: list[str]
-    fail_once_path_set: set[str]
     cut_path_set: set[str]
     cut_chunked_path_set: set[str]
 
@@ -39,18 +38,11 @@ class FileServer:
 
 class CountingHandler(http.server.SimpleHTTPRequestHandler):
     request_path_list: list[str] = []
-    fail_once_path_set: set[str] = set()
     cut_path_set: set[str] = set()
     cut_chunked_path_set: set[str] = set()
 
     def do_GET(self) -> None:
         self.request_path_list.append(self.path)
-
-        if self.path in self.fail_once_path_set:
-            self.fail_once_path_set.discard(self.path)
-            self.send_error(503)
-
-            return
 
         if self.path in self.cut_path_set:
             self._send_half_of_the_file()

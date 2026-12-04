@@ -195,81 +195,31 @@ def test_a_download_that_does_not_match_its_pin_names_both_hashes_and_leaves_not
 
 # --------------------------------------------------------------------------------
 
-def test_a_cut_download_leaves_nothing_and_the_next_run_installs(tmp_path, prefix1, file_server):
-    archive1 = write_tool_archive(file_server.www_dir / "tool1-1.0.0-arm64.tar.gz", "tool1-1.0.0", "1.0.0")
-    archive_size1 = archive1.stat().st_size
-    versions1 = write_versions(
-        tmp_path / "versions1.env",
-        ["TOOL1_VERSION=1.0.0", f"TOOL1_SHA256_ARM64={sha256_of(archive1)}"],
-    )
-    spec_list1 = [tool_spec1(file_server.base_url)]
-    file_server.cut_path_set.add("/tool1-1.0.0-arm64.tar.gz")
-
-    with pytest.raises(InstallError) as error1:
-        install_tools(prefix1, versions1, spec_list1, MACHINE1, io.StringIO(), retry_wait_seconds_list=[0, 0])
-
-    message1 = str(error1.value)
-
-    assert "stopped after" in message1
-    assert f"{archive_size1 // 2} of {archive_size1} bytes" in message1
-    assert "sha256 mismatch" not in message1
-    assert len(file_server.request_path_list) == 3
-    assert_nothing_installed(prefix1)
-
-    file_server.cut_path_set.clear()
-    install_tools(prefix1, versions1, spec_list1, MACHINE1, io.StringIO(), retry_wait_seconds_list=[0, 0])
-
-    assert (prefix1 / "tools" / "tool1" / "bin" / "tool1").is_file()
-
-
-# --------------------------------------------------------------------------------
-
-def test_a_chunked_download_that_is_cut_is_retried_and_then_refused_cleanly(
-    tmp_path, prefix1, file_server
+@pytest.mark.parametrize(
+    "cut_set_name, message_part",
+    [("cut_path_set", "stopped after"), ("cut_chunked_path_set", "IncompleteRead")],
+    ids=["content_length", "chunked"],
+)
+def test_a_cut_download_fails_with_one_line_and_leaves_nothing(
+    tmp_path, prefix1, file_server, cut_set_name, message_part
 ):
     archive1 = write_tool_archive(file_server.www_dir / "tool1-1.0.0-arm64.tar.gz", "tool1-1.0.0", "1.0.0")
     versions1 = write_versions(
         tmp_path / "versions1.env",
         ["TOOL1_VERSION=1.0.0", f"TOOL1_SHA256_ARM64={sha256_of(archive1)}"],
     )
-    file_server.cut_chunked_path_set.add("/tool1-1.0.0-arm64.tar.gz")
+    getattr(file_server, cut_set_name).add("/tool1-1.0.0-arm64.tar.gz")
 
     with pytest.raises(InstallError) as error1:
-        install_tools(
-            prefix1,
-            versions1,
-            [tool_spec1(file_server.base_url)],
-            MACHINE1,
-            io.StringIO(),
-            retry_wait_seconds_list=[0, 0],
-        )
+        install_tools(prefix1, versions1, [tool_spec1(file_server.base_url)], MACHINE1, io.StringIO())
 
-    assert f"{file_server.base_url}/tool1-1.0.0-arm64.tar.gz" in str(error1.value)
-    assert len(file_server.request_path_list) == 3
+    message1 = str(error1.value)
+
+    assert f"{file_server.base_url}/tool1-1.0.0-arm64.tar.gz" in message1
+    assert message_part in message1
+    assert "sha256 mismatch" not in message1
+    assert file_server.request_path_list == ["/tool1-1.0.0-arm64.tar.gz"]
     assert_nothing_installed(prefix1)
-
-
-# --------------------------------------------------------------------------------
-
-def test_a_server_error_is_retried(tmp_path, prefix1, file_server):
-    archive1 = write_tool_archive(file_server.www_dir / "tool1-1.0.0-arm64.tar.gz", "tool1-1.0.0", "1.0.0")
-    versions1 = write_versions(
-        tmp_path / "versions1.env",
-        ["TOOL1_VERSION=1.0.0", f"TOOL1_SHA256_ARM64={sha256_of(archive1)}"],
-    )
-    file_server.fail_once_path_set.add("/tool1-1.0.0-arm64.tar.gz")
-
-    install_tools(
-        prefix1,
-        versions1,
-        [tool_spec1(file_server.base_url)],
-        MACHINE1,
-        io.StringIO(),
-        retry_wait_seconds_list=[0, 0],
-    )
-
-    assert file_server.request_path_list == ["/tool1-1.0.0-arm64.tar.gz"] * 2
-    assert (prefix1 / "tools" / "tool1" / "bin" / "tool1").is_file()
 
 
 # --------------------------------------------------------------------------------

@@ -34,7 +34,7 @@ def file_server(tmp_path) -> Iterator[FileServer]:
     handler_class = type(
         "Handler1",
         (CountingHandler,),
-        {"request_path_list": [], "fail_once_path_set": set(), "cut_path_set": set(), "cut_chunked_path_set": set()},
+        {"request_path_list": [], "cut_path_set": set(), "cut_chunked_path_set": set()},
     )
     server = ThreadingHTTPServer(
         ("127.0.0.1", 0),
@@ -47,7 +47,6 @@ def file_server(tmp_path) -> Iterator[FileServer]:
         www_dir=www_dir,
         base_url=f"http://127.0.0.1:{server.server_address[1]}",
         request_path_list=handler_class.request_path_list,
-        fail_once_path_set=handler_class.fail_once_path_set,
         cut_path_set=handler_class.cut_path_set,
         cut_chunked_path_set=handler_class.cut_chunked_path_set,
     )
