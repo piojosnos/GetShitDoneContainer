@@ -400,10 +400,28 @@ Plans:
 **Goal:** One Python installer downloads, checksum-verifies and unpacks every pinned tool (Node, gh, JDK, Maven, uv, shellcheck, hadolint) into a prefix, and installs the system packages through apt. It is idempotent, and a rerun with new pins upgrades. The base Dockerfile calls it instead of its own `RUN` download steps, so the image and a user install share one install path. Image contents and versions stay the same.
 **Requirements**: TBD
 **Depends on:** Phase 10.1.2
-**Plans:** 0 plans
+**Plans:** 8 plans
 
 Plans:
-- [ ] TBD (run /gsd-discuss-phase 10.1.3 to scope it)
+**Wave 1**
+- [ ] 10.1.3-01-PLAN.md: tracer; `sbx-install tools` installs the pinned Node from versions.env into a prefix end to end (package `sbx_install`, layout, manifest, Node sha256 pins, guard accepts the pin format) (wave 1)
+
+**Wave 2** *(blocked on Wave 1 completion)*
+- [ ] 10.1.3-02-PLAN.md: rerun skips, new pin upgrades in place, cut runs redone; mismatch, cut download, retry, bad input, hostile archive, umask (wave 2)
+- [ ] 10.1.3-03-PLAN.md: `sbx-install apt` from `apt-packages.json`, as root or through sudo; the three command forms (wave 2)
+- [ ] 10.1.3-04-PLAN.md: selfcheck reads the version pins and finds JAVA_HOME and the image roots under `/opt/sbx` (wave 2)
+
+**Wave 3** *(blocked on Wave 2 completion)*
+- [ ] 10.1.3-05-PLAN.md: bare binary and one-file shapes; the six other tools and their pins; spec, pin and reader parity; real install of all seven (wave 3)
+
+**Wave 4** *(blocked on Wave 3 completion)*
+- [ ] 10.1.3-06-PLAN.md: base Dockerfile cutover (bootstrap, `sbx-install apt`, one `sbx-install tools` RUN, PATH, JAVA_HOME, npm prefix, gh link); image pins gone; guard bans installer-pin ARGs (wave 4)
+
+**Wave 5** *(blocked on Wave 4 completion)*
+- [ ] 10.1.3-07-PLAN.md: README, ZSCALER.md, tests README and GLOSSARY follow the installer (wave 5)
+
+**Wave 6** *(blocked on Wave 5 completion)*
+- [ ] 10.1.3-08-PLAN.md: dev-sandbox phase gate, local PR branches against `exp/user-install`, then the host run of `./host-test.sh` (wave 6, checkpoint)
 
 ### Phase 10.1.4: One layout for image and user install (INSERTED)
 
@@ -485,7 +503,7 @@ Phases execute in numeric order: 6 → 7 → 8 → 9 → 10 → 11
 | 10.1. Practices generator | v2.0 | 5/5 | Complete    | 2026-11-24 |
 | 10.1.1. Agents link the generated practices | v2.0 | 5/5 | Complete    | 2026-11-25 |
 | 10.1.2. Shared agent checks | v2.0 | 4/4 | Complete    | 2026-11-25 |
-| 10.1.3. Shared installer for the pinned tools | v2.0 | 0/TBD | Not started | - |
+| 10.1.3. Shared installer for the pinned tools | v2.0 | 0/8 | Not started | - |
 | 10.1.4. One layout for image and user install | v2.0 | 0/TBD | Not started | - |
 | 10.1.5. Agents and GSD through the installer | v2.0 | 0/TBD | Not started | - |
 | 10.1.6. Proxy and the user-install selfcheck | v2.0 | 0/TBD | Not started | - |

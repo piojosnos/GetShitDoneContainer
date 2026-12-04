@@ -4,16 +4,16 @@ milestone: v2.0
 milestone_name: Simple tooling
 current_phase: 10.1.3
 current_phase_name: Shared installer for the pinned tools
-status: planning
+status: executing
 stopped_at: Phase 10.1.3 context gathered
-last_updated: "2026-12-04T01:58:46.103Z"
+last_updated: "2026-12-04T04:12:21.783Z"
 last_activity: 2026-12-03
 last_activity_desc: Phase 10.1.2 complete, transitioned to Phase 10.2
-state_head: 3d2049d36b76ccaf839a107abb949298cc2f0272
+state_head: f14a384c841f794657cdf16e6609fb8d0cdb94b4
 progress:
   total_phases: 17
   completed_phases: 8
-  total_plans: 80
+  total_plans: 88
   completed_plans: 80
   percent: 47
 ---
@@ -29,9 +29,9 @@ See: .planning/PROJECT.md (updated 2026-11-12)
 
 ## Current Position
 
-Phase: 10.1.3 — Shared installer for the pinned tools
+Phase: 10.1.3 (Shared installer for the pinned tools) — READY TO EXECUTE
 Plan: Not started
-Status: Ready to plan
+Status: Ready to execute
 Last activity: 2026-12-03 - Completed quick task 261203-7ks: Pin the Claude terminal renderer to default in the Claude image
 
 ## Performance Metrics
