@@ -25,20 +25,20 @@ def expected_base_versions_text(versions_file: Path = VERSIONS_FILE, python_vers
 
     gsd_version = pin_value("GSD_CORE_VERSION", versions_file)
     node_version = pin_value("NODE_VERSION", versions_file)
-    temurin_image = pin_value("TEMURIN_IMAGE", versions_file)
+    temurin_version = pin_value("TEMURIN_VERSION", versions_file)
     maven_version = pin_value("MAVEN_VERSION", versions_file)
 
     for name, value in [
         ("GSD_CORE_VERSION", gsd_version),
         ("NODE_VERSION", node_version),
-        ("TEMURIN_IMAGE", temurin_image),
+        ("TEMURIN_VERSION", temurin_version),
         ("MAVEN_VERSION", maven_version),
     ]:
         if not value:
             raise KeyError(name)
 
     return (
-        f"gsd {gsd_version} | node {node_version} | jdk {jdk_version(temurin_image)}"
+        f"gsd {gsd_version} | node {node_version} | jdk {jdk_version(temurin_version)}"
         f" | mvn {maven_version} | python {python_version}"
     )
 

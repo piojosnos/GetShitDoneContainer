@@ -17,13 +17,13 @@ from tools import tool_result
 # --------------------------------------------------------------------------------
 
 def tool_java_result(versions_file: Path = VERSIONS_FILE) -> CheckResult:
-    pin_map, missing_result = pin_map_or_missing(["TEMURIN_IMAGE"], versions_file)
+    pin_map, missing_result = pin_map_or_missing(["TEMURIN_VERSION"], versions_file)
 
     if missing_result:
         return missing_result
 
     return tool_result(
-        "java", ["-version"], f'openjdk version "{jdk_version(pin_map["TEMURIN_IMAGE"])}"', required_text="Temurin"
+        "java", ["-version"], f'openjdk version "{jdk_version(pin_map["TEMURIN_VERSION"])}"', required_text="Temurin"
     )
 
 

@@ -35,7 +35,7 @@ Each step is explained below in "Commands", "Register a sandbox", "Set up a sand
 
 | Image | Holds |
 |---|---|
-| `sbx-base:local` | Ubuntu 24.04, git, gh, Node.js 24, Python 3 (pip, venv) and uv, the Temurin JDK 21, Maven, jq, ripgrep, zip and unzip, the ssh client, make and a C compiler, shellcheck and hadolint, GSD, the `sbx-gh-login` and `sbx-best-practices-clone` helpers, `sbx-run-agent` (the init check and agents PATH both agent wrappers run), `sbx-init` with the shared steps, and `sbx-selfcheck` with the shared checks |
+| `sbx-base:local` | Ubuntu 24.04, git, Python 3 (pip, venv), jq, ripgrep, zip and unzip, the ssh client, make and a C compiler, `sbx-install` (the installer of the apt packages and the pinned tools), the pinned tools (Node.js 24, gh, the Temurin JDK 21, Maven, uv, shellcheck and hadolint, each in `/opt/sbx/tools/<name>`, on the PATH through `/opt/sbx/bin`), GSD, the `sbx-gh-login` and `sbx-best-practices-clone` helpers, `sbx-run-agent` (the init check and agents PATH both agent wrappers run), `sbx-init` with the shared steps, and `sbx-selfcheck` with the shared checks |
 | `sbx-claude:local` | `sbx-base` plus Claude Code, ccusage, the Claude steps of `sbx-init`, the `sbx-claude` agent wrapper, the managed settings and the Claude checks of `sbx-selfcheck`. `claude` sits in `/opt/sbx/agents/bin`, off the PATH, and only `sbx-claude` starts it. |
 | `sbx-cursor:local` | `sbx-base` plus the Cursor CLI, the Cursor steps of `sbx-init`, the `sbx-cursor` agent wrapper and the Cursor checks of `sbx-selfcheck`. `cursor-agent` sits in `/opt/sbx/agents/bin`, off the PATH, and only `sbx-cursor` starts it. |
 
@@ -55,6 +55,11 @@ Each step is explained below in "Commands", "Register a sandbox", "Set up a sand
 - `SBX_IMAGE_TAG` picks the tag of all three images. Unset or empty means `local`, the images your sandboxes run; `test` gives `sbx-base:test`, `sbx-claude:test` and `sbx-cursor:test` for `./host-test.sh`, which sets it itself. Any other value is refused. The `sbx-*` commands read it too, so leave it unset in your shell. When it is `test`, `build.sh` and the `sbx-*` commands name it in a line on stderr.
 - Every version (base OS image, toolchains, GSD, Claude Code, the Cursor CLI) lives in `versions.env`. The Dockerfiles have no default versions, so a plain `docker build` stops and names the missing pin.
 - Plain apt packages are not pinned. They follow the pinned Ubuntu release and pick up its security fixes at each rebuild.
+- The base build runs the installer twice:
+  - `sbx-install apt` installs the packages listed in `base/install/sbx_install/apt-packages.json`.
+  - `sbx-install tools` downloads the seven tools that `versions.env` names (Node.js, gh, Temurin, Maven, uv, shellcheck, hadolint), checks each file against its sha256 pin, and unpacks it into `/opt/sbx/tools/<name>`, with a link in `/opt/sbx/bin`.
+- Any change to `versions.env` downloads all seven tools again; the apt layer stays.
+- npm's global packages (GSD, Claude Code, ccusage) stay in `/usr/local`, apart from the Node.js that a pin bump replaces.
 - In a sandbox shell, `cat /etc/sbx/versions.env` shows the pins the image was built with. `sbx-selfcheck` compares the installed tools with them.
 - A `.dockerignore` lets only `base/`, `claude/`, `cursor/` and `versions.env` into the build. The root of `SBX_CA_CERT` comes in as its own named build context, `cacert`, from a temporary directory, never through the tools clone.
 - `SBX_CA_CERT`, when set, makes `./build.sh` add that root certificate to every image (see "Behind a company HTTPS proxy"). Unset or empty changes nothing.
@@ -62,7 +67,7 @@ Each step is explained below in "Commands", "Register a sandbox", "Set up a sand
 
 ## Behind a company HTTPS proxy
 
-A proxy such as Zscaler opens HTTPS and signs it again with its own root certificate. It does so for `release-assets.githubusercontent.com`, where the `gh` release download lives, and IT does not allow turning it off. A macOS host trusts that root through the Keychain; the images do not. So the base build stops at the `gh` download with `curl: (60) SSL certificate problem`.
+A proxy such as Zscaler opens HTTPS and signs it again with its own root certificate. It does so for `release-assets.githubusercontent.com`, where the `gh` release download lives, and IT does not allow turning it off. A macOS host trusts that root through the Keychain; the images do not. So the base build stops at the first download the proxy signs, where `sbx-install tools` reports `CERTIFICATE_VERIFY_FAILED` with the URL. The Cursor build still stops with `curl: (60) SSL certificate problem`, at the Cursor CLI download.
 
 `SBX_CA_CERT` names a PEM file on the host. When it is set, `./build.sh` adds every certificate in it to every image. Unset or empty, the images are built exactly as without it.
 
@@ -72,7 +77,7 @@ A proxy such as Zscaler opens HTTPS and signs it again with its own root certifi
 | 2 | Host | `echo 'export SBX_CA_CERT="$HOME/zscaler-root-ca.pem"' >> ~/.zshrc` | Must be exported, and an absolute path. Open a new terminal. |
 | 3 | Host | `sbx-upgrade NAME` | Builds with the root and recreates the sandbox. A banner of `*` lines before and after names the file, subject and fingerprint. |
 
-- A shell without the variable builds images without the root, and behind the proxy that build stops with `curl: (60)`. Keep the `export` in `~/.zshrc`.
+- A shell without the variable builds images without the root, and behind the proxy that build stops with `CERTIFICATE_VERIFY_FAILED` (or `curl: (60)` for Cursor). Keep the `export` in `~/.zshrc`.
 - The host's own uv needs the same trust once: the first command that runs through uv fetches Python 3.12, so set `UV_SYSTEM_CERTS=true` for that first run. uv then trusts the macOS Keychain, which already holds the root.
 - The first build with a root, or after it changes or goes away, rebuilds every layer after the apt step once.
 
@@ -80,7 +85,7 @@ What trusts the root, and how:
 
 | Tool | How it trusts the root |
 |---|---|
-| curl, git, gh, Python, system pip, Claude Code, the Cursor CLI | The system store (`update-ca-certificates`) |
+| curl, git, gh, Python and `sbx-install`, system pip, Claude Code, the Cursor CLI | The system store (`update-ca-certificates`) |
 | Java and Maven | The JDK `cacerts`, one `sbx-extra-ca-N` alias per certificate |
 | npm and GSD | `cafile` in `/usr/local/etc/npmrc` |
 | pip in a venv | `cert` in `/etc/pip.conf` |
@@ -188,6 +193,7 @@ The files stay either way. The login of the other agent starts empty, in its own
 
 - Run `sbx-gh-login` once in the sandbox; it persists. It runs `gh auth login` and `gh auth setup-git`, so git pushes and pulls over HTTPS with that login.
 - It then asks for `user.name` and `user.email` if they are empty; set ones are left alone. `git config --global` persists in `state/git/config` too. The host's own `~/.gitconfig` is never read or touched.
+- `gh auth setup-git` writes gh's path into `state/git/config`. New logins write `/opt/sbx/bin/gh`; the image keeps `/usr/local/bin/gh` as a link, so logins made before still work.
 - There is no keyring in the container, so gh stores its token as plain text in `state/gh/hosts.yml`. `state/` sits next to your project directory, so the token never ends up in a git repo.
 
 ## Start, enter, stop
@@ -288,7 +294,7 @@ sbx-init: stopped at claude-best-practices-links
 2. Run `sbx-upgrade NAME`, for example `sbx-upgrade demo`. Add `--no-cache` for a clean build.
 
 - `sbx-upgrade` builds every image with `./build.sh` from the tools clone, so it reads the tools clone's `versions.env`.
-- `sbx-upgrade` passes on `SBX_CA_CERT` from the shell it runs in. Without it the images lose the extra root, and behind a company proxy the build stops with `curl: (60)`. Keep the `export` in `~/.zshrc` (see "Behind a company HTTPS proxy").
+- `sbx-upgrade` passes on `SBX_CA_CERT` from the shell it runs in. Without it the images lose the extra root, and behind a company proxy the build stops with `CERTIFICATE_VERIFY_FAILED` or `curl: (60)`. Keep the `export` in `~/.zshrc` (see "Behind a company HTTPS proxy").
 - The build runs while the sandbox keeps running. A failed build leaves it as it was.
 - On success the sandbox is recreated without asking, after one line warning that its open shells and Claude sessions close. It ends running, even when it was stopped.
 - The login and history live in `state/` on the host, so they stay.
@@ -299,7 +305,17 @@ sbx-init: stopped at claude-best-practices-links
 
 ### Bump a version or add a tool
 
-- Change the value in `versions.env`, then run `sbx-upgrade NAME`. For a new tool, add one `NAME=value` line there, and in the Dockerfile that installs it an `ARG NAME` right above the `RUN` that uses it. `build.sh` needs no change.
+There are two kinds of pin in `versions.env`.
+
+| Kind | Pins | Dockerfile |
+|---|---|---|
+| A tool that `sbx-install` installs (Node.js, gh, Temurin, Maven, uv, shellcheck, hadolint) | `NAME_VERSION`, and our own sha256 of the release file per architecture: `NAME_SHA256_AMD64` and `NAME_SHA256_ARM64`. Maven has one `MAVEN_SHA256`, because its archive is the same file on both. | No `ARG`; the guard refuses one |
+| Every other pin | `NAME=value` | An `ARG NAME` right above the `RUN` that uses it |
+
+- Bump a tool: change its `NAME_VERSION`, then run `sbx-upgrade NAME` (or `./build.sh`). The build stops with `sha256 mismatch` and prints `NAME_SHA256_<ARCH>=<hash>` for the file it downloaded. Compare that hash with the vendor's published checksum where one exists, paste it into `versions.env`, and build again.
+- The build prints only the hash of its own architecture. For the other one, run `curl -fsSL URL | shasum -a 256` with the URL from the message, switching the architecture name in it.
+- A new tool for `sbx-install` is an entry in `TOOL_SPEC_LIST` (`base/install/sbx_install/tool_specs.py`) plus its pins.
+- Every other pin: change the value, then run `sbx-upgrade NAME`. For a new one, add one `NAME=value` line, and in the Dockerfile that installs it an `ARG NAME` right above the `RUN` that uses it. `build.sh` needs no change.
 - A new or bumped pin gets the same review as any new dependency: exact version, publish date, provenance, and the digest or checksum.
 - GSD is installed in `sbx-base`, so a GSD bump rebuilds both agent images.
 - To bump the Cursor CLI, read the newest version from the vendor installer without running it, then put it in `CURSOR_AGENT_VERSION`:
@@ -424,7 +440,7 @@ sbx-selfcheck: 55 checks, 1 failed
 - Each FAIL line has a `fix:` line under it. When the fix is on the host, it says so and gives the command, such as `sbx-upgrade NAME`.
 - Exit status 0 means every check passed.
 - It changes nothing, apart from a test file it makes and removes in `state/`.
-- The base image holds the runner and the shared checks (tools and pins, the init marker, user and home, git, environment, state directory, image paths, extra root certificates), one file per concern in `/usr/local/lib/sbx-selfcheck/checks/`; the runner loads the files in name order. Adding a check is adding a file. The Claude and Cursor images add their own checks in `/etc/sbx/selfcheck.d/claude/` and `/etc/sbx/selfcheck.d/cursor/`. The checks every agent has (environment, home links, login file, GSD sync, best-practices links, image ownership, protected paths, versions line) come from one builder, `agent_check_list` in `agent_checks.py`, which turns the agent description into those eight checks; each agent image loads them through one file, `030_agent_checks.py`. Each agent keeps a file per concern only for its own checks: the CLI version and that the agent is off the PATH, and for Claude ccusage, no home copy and the managed settings, for Cursor self-update off. The agent description, `AGENT` (an `AgentDescription`: name, agent config directory, home links, login file and hint, environment values, image roots, versions line fields, GSD agent option), sits in one library file per agent, `claude_shared.py` or `cursor_shared.py`, in `/usr/local/lib/sbx-selfcheck/agents/`; the launcher puts that directory on the import path, and the runner never loads it as a check. `sbx-init` builds each agent's GSD sync and best-practices links steps from the same description (`agent_steps.py`), one file each, `050_gsd_sync.py` and `900_best_practices_links.py`, so the shared `800_state_owner` step runs between them. A new agent writes its description and its own checks. The checks that walk directories (the image ownership and protected-paths checks and the root-owned state scan) share one walker, `tree_walk.py`, and keep their rule in a hook. `sbx-init` and `sbx-selfcheck` share one module, `step_files.py`, that loads a numbered file's list, runs each entry so an error becomes a FAIL line, and prints the lines; only the words differ (`STEP_LIST` and `OK` for `sbx-init`, `CHECK_LIST` and `PASS` for `sbx-selfcheck`). The image checks walk root directories (base: `/usr/local/lib/sbx-init`, `/usr/local/lib/sbx-selfcheck`, `/etc/sbx`, `/opt/sbx/agents` and the `sbx-*` commands; Claude: `/etc/claude-code`; Cursor: `/usr/local/lib/cursor-agent`) and require root ownership, no group or other write, and an executable bit on directories, `sbx-*` commands and the two launchers (`sbx-selfcheck` and `sbx-init`), so a new file is covered with no list to update.
+- The base image holds the runner and the shared checks (tools and pins, the init marker, user and home, git, environment, state directory, image paths, extra root certificates), one file per concern in `/usr/local/lib/sbx-selfcheck/checks/`; the runner loads the files in name order. Adding a check is adding a file. The Claude and Cursor images add their own checks in `/etc/sbx/selfcheck.d/claude/` and `/etc/sbx/selfcheck.d/cursor/`. The checks every agent has (environment, home links, login file, GSD sync, best-practices links, image ownership, protected paths, versions line) come from one builder, `agent_check_list` in `agent_checks.py`, which turns the agent description into those eight checks; each agent image loads them through one file, `030_agent_checks.py`. Each agent keeps a file per concern only for its own checks: the CLI version and that the agent is off the PATH, and for Claude ccusage, no home copy and the managed settings, for Cursor self-update off. The agent description, `AGENT` (an `AgentDescription`: name, agent config directory, home links, login file and hint, environment values, image roots, versions line fields, GSD agent option), sits in one library file per agent, `claude_shared.py` or `cursor_shared.py`, in `/usr/local/lib/sbx-selfcheck/agents/`; the launcher puts that directory on the import path, and the runner never loads it as a check. `sbx-init` builds each agent's GSD sync and best-practices links steps from the same description (`agent_steps.py`), one file each, `050_gsd_sync.py` and `900_best_practices_links.py`, so the shared `800_state_owner` step runs between them. A new agent writes its description and its own checks. The checks that walk directories (the image ownership and protected-paths checks and the root-owned state scan) share one walker, `tree_walk.py`, and keep their rule in a hook. `sbx-init` and `sbx-selfcheck` share one module, `step_files.py`, that loads a numbered file's list, runs each entry so an error becomes a FAIL line, and prints the lines; only the words differ (`STEP_LIST` and `OK` for `sbx-init`, `CHECK_LIST` and `PASS` for `sbx-selfcheck`). The image checks walk root directories (base: `/usr/local/lib/sbx-install`, `/usr/local/lib/sbx-init`, `/usr/local/lib/sbx-selfcheck`, `/etc/sbx`, `/opt/sbx` (the tools, their links, the manifest and the agents directory) and the `sbx-*` commands; Claude: `/etc/claude-code`; Cursor: `/usr/local/lib/cursor-agent`) and require root ownership, no group or other write, and an executable bit on directories, `sbx-*` commands and the three launchers (`sbx-selfcheck`, `sbx-init` and `sbx-install`), so a new file is covered with no list to update.
 - A fresh sandbox fails the init marker check until you run `sbx-init`, and the login and git identity checks until you log in and run `sbx-gh-login`.
 - In a container made by hand with `docker run`, the checks that need the sandbox's mounts fail and say to start it with `sbx-start`.
 
@@ -435,7 +451,7 @@ sbx-selfcheck: 55 checks, 1 failed
 | One bind mount: `$SBX_DIR` at `/home/sandbox/workspace`. No host home, no `~/.ssh`, no Docker socket. | Outbound network: normal, with no allowlist. |
 | User `sandbox` (uid 1000), not root. | The tokens in `state/` (`state/claude/.credentials.json`, `state/cursor/auth.json`, `state/gh/hosts.yml` in plain text, `state/git/config`). The agent (Claude or Cursor) can read and send them out; Claude can do it without a prompt when it runs with permissions bypassed (`--dangerously-skip-permissions`). |
 | All capabilities dropped (`cap_drop: ALL`) and `no-new-privileges`. | Files the agent writes in `$SBX_DIR/<name>` that a host tool later runs. |
-| The registry and the tools clone whose `bin/` the host runs cannot sit inside a sandbox directory (`sbx-add` refuses). | With `SBX_CA_CERT` set, the images trust anything the proxy signs. Its operator can read and change the sandbox's HTTPS traffic, Claude API requests included, and the release downloads and checksum files that `base/Dockerfile` fetches through it. Pinned image digests still hold. |
+| The registry and the tools clone whose `bin/` the host runs cannot sit inside a sandbox directory (`sbx-add` refuses). | With `SBX_CA_CERT` set, the images trust anything the proxy signs. Its operator can read and change the sandbox's HTTPS traffic, Claude API requests included, and the downloads that `sbx-install` and `cursor/Dockerfile` fetch through it. A file `sbx-install` fetches must match its sha256 pin, so a swapped one stops the build; the Cursor CLI's checksum file comes through the proxy too. Pinned image digests still hold. |
 
 Files the agent can plant that the host runs:
 
@@ -555,8 +571,9 @@ docker run --rm sbx-claude:local /opt/sbx/agents/bin/claude --version
 | `docker compose down failed for sbx-NAME; the registry entry stays` | Read the Compose output above it, then run `sbx-rm NAME` again. |
 | `cannot read the containers from Docker` or `cannot reach Docker; is Docker running?` | Start Docker Desktop. |
 | `the build failed; sbx-NAME was left as it was` | Read the build output above it. The sandbox still runs on the old image. |
-| `curl: (60) SSL certificate problem` during the build | Behind a company proxy, set `SBX_CA_CERT` (see "Behind a company HTTPS proxy"). If it is set, run `echo "$SBX_CA_CERT"` in the shell that ran the build: a missing `export`, or another terminal, loses it. |
+| `CERTIFICATE_VERIFY_FAILED` from `sbx-install`, or `curl: (60) SSL certificate problem`, during the build | Behind a company proxy, set `SBX_CA_CERT` (see "Behind a company HTTPS proxy"). If it is set, run `echo "$SBX_CA_CERT"` in the shell that ran the build: a missing `export`, or another terminal, loses it. |
 | `build.sh: SBX_CA_CERT ...` | The rest of the line says what is wrong with the variable or the file. It must be an absolute path to a readable PEM file. Nothing was built. |
+| `sha256 mismatch` from `sbx-install` during the build | A version pin was changed without its hashes, or the download is not the file the pin names. See "Bump a version or add a tool". |
 | `UNABLE_TO_VERIFY_LEAF_SIGNATURE` from a Node program run with `docker exec` | Run it from `sbx-shell`, or pass `-e NODE_EXTRA_CA_CERTS=/etc/sbx/extra-ca.pem` to `docker exec`. |
 | `ccusage` cannot fetch its price table behind a company proxy | Add `--offline`. |
 | `overlaps the registry directory`, `overlaps the tools clone` or `overlaps the directory of sandbox` | Pick a directory of its own for the sandbox. |

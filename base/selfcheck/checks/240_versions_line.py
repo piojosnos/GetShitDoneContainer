@@ -34,25 +34,6 @@ def _first_lines(text: str) -> str:
 
 
 # --------------------------------------------------------------------------------
-
-def versions_record_result(versions_file: Path = VERSIONS_FILE) -> CheckResult:
-    if not versions_file.is_file():
-        return failed(f"{versions_file} is missing", rebuild_hint())
-
-    value_by_name_map = parse_versions_text(versions_file.read_text())
-    missing_list = []
-
-    for name in _SHARED_PIN_NAME_LIST:
-        if not value_by_name_map.get(name):
-            missing_list.append(name)
-
-    if missing_list:
-        return failed(f"{', '.join(missing_list)} missing or empty in {versions_file}", rebuild_hint())
-
-    return passed(f"{len(value_by_name_map)} pins in {versions_file}")
-
-
-# --------------------------------------------------------------------------------
 # Versions line file
 # --------------------------------------------------------------------------------
 

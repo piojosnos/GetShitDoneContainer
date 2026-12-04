@@ -3,32 +3,43 @@
 # Shared base for every sbx agent image: Linux tools, toolchains and GSD
 # --------------------------------------------------------------------------------
 # Build with ./build.sh. No ARG has a default, so a bare build names the pin.
-# The stages copy only files from official images pinned in versions.env.
+# sbx-install installs the apt packages and the pinned tools from versions.env.
 # --------------------------------------------------------------------------------
-ARG TEMURIN_IMAGE
-ARG UV_IMAGE
 ARG UBUNTU_IMAGE
-ARG SHELLCHECK_IMAGE
-ARG HADOLINT_IMAGE
-FROM ${TEMURIN_IMAGE} AS jdk
-FROM ${UV_IMAGE} AS uv
-FROM ${SHELLCHECK_IMAGE} AS shellcheck
-FROM ${HADOLINT_IMAGE} AS hadolint
 FROM scratch AS cacert
 FROM ${UBUNTU_IMAGE}
 
 SHELL ["/bin/bash", "-o", "pipefail", "-c"]
 
 # --------------------------------------------------------------------------------
-# OS packages: apt tools and Python
+# Python and the certificate store for sbx-install
 # --------------------------------------------------------------------------------
-# Apt lists go in the same layer. No ARG above this RUN, so a pin bump keeps it.
+# The only apt line outside the installer. No ARG above it, so a pin bump keeps it.
 # --------------------------------------------------------------------------------
 RUN apt-get update \
-    && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
-       ca-certificates curl git less procps xz-utils \
-       jq ripgrep unzip zip openssh-client make build-essential tzdata \
-       python3 python3-venv python3-pip \
+    && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends ca-certificates python3 \
+    && rm -rf /var/lib/apt/lists/*
+
+# --------------------------------------------------------------------------------
+# sbx-install: the installer of the apt packages and the pinned tools
+# --------------------------------------------------------------------------------
+# Root-owned and read-only to the sandbox user. A syntax error in any file stops
+# the build here.
+# --------------------------------------------------------------------------------
+RUN mkdir -p /usr/local/lib/sbx-install/sbx_install
+COPY --chmod=755 base/install/sbx-install /usr/local/lib/sbx-install/sbx-install
+COPY --chmod=644 base/install/sbx_install/*.py base/install/sbx_install/apt-packages.json /usr/local/lib/sbx-install/sbx_install/
+RUN ln -s /usr/local/lib/sbx-install/sbx-install /usr/local/bin/sbx-install \
+    && PYTHONPYCACHEPREFIX=/tmp/sbx-pycache python3 -m py_compile /usr/local/lib/sbx-install/sbx-install /usr/local/lib/sbx-install/sbx_install/*.py \
+    && rm -rf /tmp/sbx-pycache
+
+# --------------------------------------------------------------------------------
+# OS packages: the installer's apt list
+# --------------------------------------------------------------------------------
+# The list is apt-packages.json, shared with a user install. versions.env is not in
+# reach of this RUN, so a pin bump keeps it.
+# --------------------------------------------------------------------------------
+RUN sbx-install apt \
     && rm -rf /var/lib/apt/lists/*
 
 # --------------------------------------------------------------------------------
@@ -62,58 +73,31 @@ RUN if [ -n "$EXTRA_CA_FINGERPRINTS" ]; then \
     fi
 
 # --------------------------------------------------------------------------------
-# Node.js from the official tarball
+# The pinned tools, from versions.env
 # --------------------------------------------------------------------------------
-# Checked against nodejs.org SHASUMS256.txt; builds natively on arm64.
+# sbx-install checks every download against its sha256 pin and puts each tool in
+# /opt/sbx/tools/NAME with links in /opt/sbx/bin. Any change to versions.env
+# downloads all of them again.
 # --------------------------------------------------------------------------------
-ARG NODE_VERSION
-RUN : "${NODE_VERSION:?NODE_VERSION is not set; build with ./build.sh}" \
-    && arch="$(dpkg --print-architecture)" \
-    && case "$arch" in amd64) nodeArch=x64 ;; arm64) nodeArch=arm64 ;; *) echo "unsupported arch: $arch" >&2; exit 1 ;; esac \
-    && nodeArchive="node-v${NODE_VERSION}-linux-${nodeArch}.tar.xz" \
-    && curl -fsSLO "https://nodejs.org/dist/v${NODE_VERSION}/${nodeArchive}" \
-    && curl -fsSL "https://nodejs.org/dist/v${NODE_VERSION}/SHASUMS256.txt" | grep " ${nodeArchive}\$" | sha256sum -c - \
-    && tar -xJf "$nodeArchive" -C /usr/local --strip-components=1 --no-same-owner \
-    && rm "$nodeArchive"
+RUN --mount=type=bind,source=versions.env,target=/tmp/versions.env \
+    sbx-install tools --prefix /opt/sbx --versions /tmp/versions.env
 
 # --------------------------------------------------------------------------------
-# GitHub CLI from the release tarball, checked against its checksums
+# The tools on the PATH
 # --------------------------------------------------------------------------------
-# The cli.github.com apt repo cannot pin a version.
+# npm keeps its global packages in /usr/local, apart from the Node that a pin bump
+# replaces.
 # --------------------------------------------------------------------------------
-ARG GH_VERSION
-RUN : "${GH_VERSION:?GH_VERSION is not set; build with ./build.sh}" \
-    && arch="$(dpkg --print-architecture)" \
-    && ghArchiveDir="gh_${GH_VERSION}_linux_${arch}" \
-    && ghArchive="${ghArchiveDir}.tar.gz" \
-    && curl -fsSLO "https://github.com/cli/cli/releases/download/v${GH_VERSION}/${ghArchive}" \
-    && curl -fsSL "https://github.com/cli/cli/releases/download/v${GH_VERSION}/gh_${GH_VERSION}_checksums.txt" | grep " ${ghArchive}\$" | sha256sum -c - \
-    && tar -xzf "$ghArchive" -C /usr/local/bin --strip-components=2 --no-same-owner "${ghArchiveDir}/bin/gh" \
-    && rm "$ghArchive"
+ENV PATH=/opt/sbx/bin:${PATH} \
+    JAVA_HOME=/opt/sbx/tools/jdk \
+    NPM_CONFIG_PREFIX=/usr/local
 
 # --------------------------------------------------------------------------------
-# JDK (Temurin) copied from the official image
+# gh at its old path, for git configs written before
 # --------------------------------------------------------------------------------
-# Linked into /usr/local/bin because a login shell may reset PATH.
+# gh auth setup-git wrote /usr/local/bin/gh into each sandbox's persisted git config.
 # --------------------------------------------------------------------------------
-COPY --from=jdk /opt/java/openjdk /opt/java/openjdk
-RUN for tool in /opt/java/openjdk/bin/*; do ln -s "$tool" "/usr/local/bin/$(basename "$tool")"; done
-
-# --------------------------------------------------------------------------------
-# Maven from Maven Central
-# --------------------------------------------------------------------------------
-# Maven Central keeps every release, so an old pin stays buildable.
-# --------------------------------------------------------------------------------
-ARG MAVEN_VERSION
-RUN : "${MAVEN_VERSION:?MAVEN_VERSION is not set; build with ./build.sh}" \
-    && mavenArchive="apache-maven-${MAVEN_VERSION}-bin.tar.gz" \
-    && mavenUrl="https://repo.maven.apache.org/maven2/org/apache/maven/apache-maven/${MAVEN_VERSION}" \
-    && curl -fsSLO "${mavenUrl}/${mavenArchive}" \
-    && echo "$(curl -fsSL "${mavenUrl}/${mavenArchive}.sha512")  ${mavenArchive}" | sha512sum -c - \
-    && mkdir -p /opt/maven \
-    && tar -xzf "$mavenArchive" -C /opt/maven --strip-components=1 --no-same-owner \
-    && rm "$mavenArchive" \
-    && ln -s /opt/maven/bin/mvn /usr/local/bin/mvn
+RUN ln -s /opt/sbx/bin/gh /usr/local/bin/gh
 
 # --------------------------------------------------------------------------------
 # Optional extra root certificate: the tools that keep their own store
@@ -132,19 +116,6 @@ RUN if [ -f /etc/sbx/extra-ca.pem ]; then \
       && echo 'system-certs = true' > /etc/uv/uv.toml \
       && echo 'export NODE_EXTRA_CA_CERTS=/etc/sbx/extra-ca.pem' >> /etc/bash.bashrc; \
     fi
-
-# --------------------------------------------------------------------------------
-# uv from the pinned image
-# --------------------------------------------------------------------------------
-COPY --from=uv /uv /uvx /usr/local/bin/
-
-# --------------------------------------------------------------------------------
-# shellcheck and hadolint: one static binary from each pinned image
-# --------------------------------------------------------------------------------
-# So the checks run the same in every sandbox.
-# --------------------------------------------------------------------------------
-COPY --from=shellcheck --chmod=755 /bin/shellcheck /usr/local/bin/shellcheck
-COPY --from=hadolint --chmod=755 /bin/hadolint /usr/local/bin/hadolint
 
 # --------------------------------------------------------------------------------
 # The sandbox user, replacing the ubuntu user at 1000:1000
@@ -172,7 +143,6 @@ ENV HISTFILE=/home/sandbox/workspace/state/shell/bash_history \
     PROMPT_COMMAND="history -a" \
     GH_CONFIG_DIR=/home/sandbox/workspace/state/gh \
     GIT_CONFIG_GLOBAL=/home/sandbox/workspace/state/git/config \
-    JAVA_HOME=/opt/java/openjdk \
     NPM_CONFIG_CACHE=/home/sandbox/workspace/state/cache/npm \
     UV_CACHE_DIR=/home/sandbox/workspace/state/cache/uv \
     UV_LINK_MODE=copy \
@@ -214,15 +184,16 @@ COPY --chmod=755 base/bin/ /usr/local/bin/
 # --------------------------------------------------------------------------------
 # The tool versions line, printed by every interactive shell
 # --------------------------------------------------------------------------------
-# Written once here, so a shell never waits for java or mvn. The agent images
-# add their own fields in front.
+# Written once here, so a shell never waits for java or mvn. The versions come from
+# the tools sbx-install checked against their pins. The agent images add their own
+# fields in front.
 # --------------------------------------------------------------------------------
 RUN mkdir -p /etc/sbx \
     && printf 'gsd %s | node %s | jdk %s | mvn %s | python %s\n' \
        "${GSD_CORE_VERSION}" \
-       "${NODE_VERSION}" \
+       "$(node -v | sed 's/^v//')" \
        "$(java -version 2>&1 | sed -n '1s/.*"\(.*\)".*/\1/p')" \
-       "${MAVEN_VERSION}" \
+       "$(mvn -v | sed -n '1s/^Apache Maven \([^ ]*\) .*/\1/p')" \
        "$(python3 --version | sed 's/^Python //')" \
        > /etc/sbx/tool-versions \
     && chmod 644 /etc/sbx/tool-versions \
@@ -268,19 +239,22 @@ RUN mkdir -p /home/sandbox/workspace /home/sandbox/.local/state \
     && ln -s /home/sandbox/workspace/state/m2 /home/sandbox/.m2
 
 # --------------------------------------------------------------------------------
-# Build-time smoke test: each version must match its pin
+# Build-time smoke test: every tool runs for the sandbox user
 # --------------------------------------------------------------------------------
-# Last RUN: the mount point must stay empty; a mount hides what the image holds.
+# sbx-install compared each version with its pin as root. Last RUN: the mount point
+# must stay empty; a mount hides what the image holds.
 # --------------------------------------------------------------------------------
-RUN test "$(node -v)" = "v${NODE_VERSION}" \
+RUN node -v >/dev/null \
     && test "$(gsd-tools runtime-identity --raw)" = "{\"packageName\":\"@opengsd/gsd-core\",\"version\":\"${GSD_CORE_VERSION}\"}" \
-    && gh --version | grep -F "gh version ${GH_VERSION} " >/dev/null \
-    && mvn -v | grep -F "Apache Maven ${MAVEN_VERSION} " >/dev/null \
+    && gh --version >/dev/null \
+    && /usr/local/bin/gh --version >/dev/null \
     && java -version 2>&1 | grep -F "Temurin" >/dev/null \
+    && mvn -v >/dev/null \
     && uv --version \
     && python3 --version \
     && shellcheck --version >/dev/null \
     && hadolint --version >/dev/null \
+    && test "$(bash -lc 'command -v java')" = /opt/sbx/bin/java \
     && { test -z "$(ls -A /home/sandbox/workspace)" || { echo "Files under the mount point:"; find /home/sandbox/workspace; exit 1; }; }
 
 WORKDIR /home/sandbox/workspace

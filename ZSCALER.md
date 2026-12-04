@@ -1,6 +1,6 @@
 # Set up a sandbox on a computer behind Zscaler
 
-- Zscaler opens HTTPS and signs it again with its own root certificate. macOS trusts that root (it is in the Keychain); the images do not, so a plain build stops with `curl: (60) SSL certificate problem`.
+- Zscaler opens HTTPS and signs it again with its own root certificate. macOS trusts that root (it is in the Keychain); the images do not, so a plain build stops with `CERTIFICATE_VERIFY_FAILED` from `sbx-install`, or with `curl: (60) SSL certificate problem` at the Cursor CLI download.
 - The fix is to hand the root to `./build.sh` through `SBX_CA_CERT`. How it works and what trusts the root: "Behind a company HTTPS proxy" in [`README.md`](README.md).
 - Keep Zscaler on for every step. Each step is a copy/paste block with what to expect under it.
 
@@ -70,7 +70,7 @@ sbx-upgrade NAME
 Expect:
 
 - a banner of `*` lines with the Zscaler subject and fingerprint, before the build and after it;
-- no `curl: (60)` at the `gh` download or at the Cursor CLI download from `downloads.cursor.com`;
+- no `CERTIFICATE_VERIFY_FAILED` from `sbx-install` and no `curl: (60)` at the Cursor CLI download from `downloads.cursor.com`;
 - the tool versions line last.
 
 ## 5. Check the tools
@@ -154,7 +154,7 @@ None may print `curl: (60)`, `UNABLE_TO_VERIFY_LEAF_SIGNATURE`, `CERTIFICATE_VER
 | Symptom | Fix |
 |---|---|
 | uv fails with a certificate error on its first run | Run it once with `UV_SYSTEM_CERTS=true` (step 2). |
-| `curl: (60)` during the build | The variable is missing in that terminal. Run `echo "$SBX_CA_CERT"`; open a new terminal if it is empty. |
+| `CERTIFICATE_VERIFY_FAILED` or `curl: (60)` during the build | The variable is missing in that terminal. Run `echo "$SBX_CA_CERT"`; open a new terminal if it is empty. |
 | `build.sh: SBX_CA_CERT ...` | The rest of the line says what is wrong. It must be an absolute path to a readable PEM file. Nothing was built. |
 | `the build failed; sbx-NAME was left as it was` | Read the build output above it. The sandbox still runs on the old image. |
 | `FAIL: ...-gsd-sync` with `EACCES ... gsd-core/commands/gsd` in the log | Switch Docker Desktop to Docker VMM (step 1), then `sbx-start NAME` and `sbx-init`. |

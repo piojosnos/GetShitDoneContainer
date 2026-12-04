@@ -17,7 +17,7 @@ from tools import tool_result
 # --------------------------------------------------------------------------------
 
 def tool_maven_result(versions_file: Path = VERSIONS_FILE) -> CheckResult:
-    pin_map, missing_result = pin_map_or_missing(["MAVEN_VERSION", "TEMURIN_IMAGE"], versions_file)
+    pin_map, missing_result = pin_map_or_missing(["MAVEN_VERSION", "TEMURIN_VERSION"], versions_file)
 
     if missing_result:
         return missing_result
@@ -26,7 +26,7 @@ def tool_maven_result(versions_file: Path = VERSIONS_FILE) -> CheckResult:
         "mvn",
         ["-v"],
         f"Apache Maven {pin_map['MAVEN_VERSION']}",
-        required_text=f"Java version: {jdk_version(pin_map['TEMURIN_IMAGE'])},",
+        required_text=f"Java version: {jdk_version(pin_map['TEMURIN_VERSION'])},",
     )
 
 

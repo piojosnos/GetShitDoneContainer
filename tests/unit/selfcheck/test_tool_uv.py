@@ -19,4 +19,4 @@ def test_tool_uv_without_its_pin_reports_the_missing_pin(tmp_path):
     result = tool_uv.tool_uv_result(empty_versions)
 
     assert not result.passed
-    assert result.detail == f"UV_IMAGE is not in {paths.VERSIONS_FILE}"
+    assert result.detail == f"UV_VERSION is not in {paths.VERSIONS_FILE}"
