@@ -51,9 +51,9 @@ ENV CLAUDE_CONFIG_DIR=/home/sandbox/workspace/state/claude \
 # --------------------------------------------------------------------------------
 # sbx-init steps, sbx-claude and managed settings
 # --------------------------------------------------------------------------------
-# Managed settings let Claude edit the clone and deny its Edit tool on every path
-# under state/claude/skills. Not a security boundary. A syntax error in a step
-# file stops the build here.
+# Managed settings let Claude edit the clone, deny its Edit tool on every path
+# under state/claude/skills (not a security boundary) and pin the default
+# terminal renderer. A syntax error in a step file stops the build here.
 # --------------------------------------------------------------------------------
 RUN mkdir -p /etc/sbx/init.d/claude
 COPY --chmod=644 claude/init/*.py /etc/sbx/init.d/claude/

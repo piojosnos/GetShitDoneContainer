@@ -40,6 +40,7 @@ Each step is explained below in "Commands", "Register a sandbox", "Set up a sand
 | `sbx-cursor:local` | `sbx-base` plus the Cursor CLI, the Cursor steps of `sbx-init`, the `sbx-cursor` agent wrapper and the Cursor checks of `sbx-selfcheck`. `cursor-agent` sits in `/opt/sbx/agents/bin`, off the PATH, and only `sbx-cursor` starts it. |
 
 - Python projects use uv or a venv, because Ubuntu blocks plain pip installs into the system Python. Every version is in `versions.env` (see "Build the images").
+- The Claude image's managed settings (`/etc/claude-code/managed-settings.json`) let Claude edit the best-practices clone, refuse its Edit tool under `state/claude/skills/` (see "Best-practices clone") and pin the terminal renderer to `default` (`"tui": "default"`). Managed settings win over the settings in `state/claude`, so no sandbox moves to the fullscreen renderer: it takes the mouse, and in macOS Terminal selecting text then copies nothing.
 
 ## Requirements
 
@@ -541,6 +542,7 @@ docker run --rm sbx-claude:local /opt/sbx/agents/bin/claude --version
 | `FAIL: claude-best-practices-links: ... exists but has no generated/claude/rules/ directory` or `... has no rule in generated/claude/rules/` (or `skills/` and `skill`, or `cursor-...` with `generated/cursor/`) | The clone predates the generated practices, its generated directory is empty, or it is not a clone. If it is a clone, run `git -C /home/sandbox/workspace/best-practices pull` in the sandbox shell, then `sbx-init`. If not, move it aside, then run `sbx-gh-login` and `sbx-best-practices-clone`. |
 | `FAIL: state-owner:` | Run the host command of its `fix:` line, then run `sbx-init` again. |
 | Claude hangs at start after an unclean stop | Check no claude is running (`docker exec sbx-demo pgrep -a claude` prints nothing), then delete `$SBX_DIR/state/claude/.claude.json.lock`. Everything else in `state/claude` is safe on the host. |
+| Selecting text with the mouse in Claude copies nothing (only a drag with Fn held does) | Claude Code runs its fullscreen renderer, which takes the mouse and copies through OSC 52; macOS Terminal ignores that. The Claude image pins the default renderer in its managed settings: run `sbx-upgrade NAME` on the host. On an older image, `/tui default` in Claude switches back. |
 | Console keyless sign-in is lost on recreate | It is stored outside `CLAUDE_CONFIG_DIR`. Log in with a claude.ai account instead. |
 | A check fails only because of the capability drop | Remove the `cap_drop` block from `compose.yml`, keep `no-new-privileges`, and report it. |
 | "Mounts denied" or "path is not shared" | Add the parent of `SBX_DIR` in Docker Desktop, Settings, Resources, File sharing. |
