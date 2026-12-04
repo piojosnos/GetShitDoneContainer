@@ -5,16 +5,16 @@ milestone_name: Simple tooling
 current_phase: 10.1.3
 current_phase_name: Shared installer for the pinned tools
 status: executing
-stopped_at: Phase 10.1.3 context gathered
-last_updated: "2026-12-04T04:12:21.783Z"
-last_activity: 2026-12-03
-last_activity_desc: Phase 10.1.2 complete, transitioned to Phase 10.2
-state_head: f14a384c841f794657cdf16e6609fb8d0cdb94b4
+stopped_at: Completed 10.1.3-01-PLAN.md
+last_updated: "2026-12-04T05:49:08.390Z"
+last_activity: 2026-12-04
+last_activity_desc: Phase 10.1.3 execution started
+state_head: 9eb90c675452d4aa504a830a2ee51f9eb601de0c
 progress:
   total_phases: 17
   completed_phases: 8
   total_plans: 88
-  completed_plans: 80
+  completed_plans: 81
   percent: 47
 ---
 
@@ -25,14 +25,14 @@ progress:
 See: .planning/PROJECT.md (updated 2026-11-12)
 
 **Core value:** Rebuilding the image must reliably deliver new or updated tools into a project sandbox without losing the agent's login, settings, or history, and without the host mount hiding anything the image provides.
-**Current focus:** Phase 10.1.2 — Shared agent checks before the third agent
+**Current focus:** Phase 10.1.3 — Shared installer for the pinned tools
 
 ## Current Position
 
-Phase: 10.1.3 (Shared installer for the pinned tools) — READY TO EXECUTE
-Plan: Not started
+Phase: 10.1.3 (Shared installer for the pinned tools) — EXECUTING
+Plan: 2 of 8
 Status: Ready to execute
-Last activity: 2026-12-03 - Completed quick task 261203-7ks: Pin the Claude terminal renderer to default in the Claude image
+Last activity: 2026-12-04 — Phase 10.1.3 execution started
 
 ## Performance Metrics
 
@@ -242,6 +242,7 @@ Last activity: 2026-12-03 - Completed quick task 261203-7ks: Pin the Claude term
 | Phase 10.1.2 P01 | 25min | 2 tasks | 39 files |
 | Phase 10.1.2 P02 | 15min | 2 tasks | 9 files |
 | Phase 10.1.2 P03 | 10min | 2 tasks | 3 files |
+| Phase 10.1.3 P01 | 25min | 2 tasks | 16 files |
 
 ## Accumulated Context
 
@@ -478,6 +479,8 @@ Recent decisions affecting current work:
 - [Phase 10.1.2]: Plan 01: AgentDescription plus agent_check_list builder replace the per-agent selfcheck twins; builder imports nothing from base/init
 - [Phase 10.1.2]: Two step builders (GSD sync, best-practices links) in base/init/agent_steps.py; two thin step files per agent keep the shared 800 step between them
 - [Phase 10.1.2]: Glossary keeps 'shared checks' for the base image's checks; the agent builders are shared between agents, not between images
+- [Phase 10.1.3]: sbx-install is a package (base/install/sbx_install/) beside its launcher so apt.py and tools.py cannot clash with base/selfcheck on the pytest import path
+- [Phase 10.1.3]: The guard derives the no-ARG exemption from the sha256 pin names in versions.env and the version next to each
 
 ### Pending Todos
 
@@ -556,9 +559,9 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-12-04T01:58:45.932Z
-Stopped at: Phase 10.1.3 context gathered
-Resume file: .planning/phases/10.1.3-shared-installer-for-the-pinned-tools/10.1.3-CONTEXT.md
+Last session: 2026-12-04T05:49:08.224Z
+Stopped at: Completed 10.1.3-01-PLAN.md
+Resume file: None
 
 ## Operator Next Steps
 
