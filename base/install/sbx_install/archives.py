@@ -12,7 +12,6 @@ import hashlib
 import http.client
 import os
 import tarfile
-import time
 import urllib.error
 import urllib.request
 from pathlib import Path
@@ -24,45 +23,21 @@ from sbx_install.cli import InstallError
 # Constants
 # --------------------------------------------------------------------------------
 
-RETRY_WAIT_SECONDS_LIST = [1, 2]
 _BINARY_MODE = 0o755
 _CHUNK_SIZE = 1024 * 1024
 _DOWNLOAD_TIMEOUT_SECONDS = 60
-_RETRY_FROM_HTTP_CODE = 500
-_TOO_MANY_REQUESTS_HTTP_CODE = 429
 
 
 # --------------------------------------------------------------------------------
 # Downloading
 # --------------------------------------------------------------------------------
-# The retry sits here, in the transport, so a caller never sees a transient error:
-# a short body, a 429 or 5xx answer, a timeout or a dropped connection is tried
-# again after each wait of the list; any other error fails at once. The sha256 is
-# not checked here, so a wrong hash is never retried.
+# A failed download fails the run with one line and the user runs it again. urllib
+# returns a short body without an error, so the bytes are counted against the
+# Content-Length and a cut body never reads as a sha256 mismatch. The caller
+# compares the sha256.
 # --------------------------------------------------------------------------------
 
-class _TransientDownloadError(Exception):
-    pass
-
-
-# --------------------------------------------------------------------------------
-
-def download_file(url: str, target_file: Path, retry_wait_seconds_list: list[float]) -> str:
-    pending_wait_list = list(retry_wait_seconds_list)
-
-    while True:
-        try:
-            return _download_attempt(url, target_file)
-        except _TransientDownloadError as e:
-            if not pending_wait_list:
-                raise InstallError(str(e)) from None
-
-            time.sleep(pending_wait_list.pop(0))
-
-
-# --------------------------------------------------------------------------------
-
-def _download_attempt(url: str, target_file: Path) -> str:
+def download_file(url: str, target_file: Path) -> str:
     digest = hashlib.sha256()
     byte_count = 0
 
@@ -81,18 +56,16 @@ def _download_attempt(url: str, target_file: Path) -> str:
                     handle.write(chunk)
                     byte_count += len(chunk)
     except urllib.error.HTTPError as e:
-        _raise_for_http_error(url, e)
+        raise InstallError(f"cannot download {url}: HTTP {e.code}") from None
     except urllib.error.URLError as e:
-        _raise_for_transport_error(url, e, e.reason)
+        raise InstallError(f"cannot download {url}: {e}") from None
     except http.client.HTTPException as e:
-        raise _TransientDownloadError(f"cannot download {url}: {e!r}") from None
+        raise InstallError(f"cannot download {url}: {e!r}") from None
     except OSError as e:
-        _raise_for_transport_error(url, e, e)
+        raise InstallError(f"cannot download {url}: {e}") from None
 
     if expected_length is not None and byte_count < expected_length:
-        raise _TransientDownloadError(
-            f"the download of {url} stopped after {byte_count} of {expected_length} bytes"
-        )
+        raise InstallError(f"the download of {url} stopped after {byte_count} of {expected_length} bytes")
 
     return digest.hexdigest()
 
@@ -106,28 +79,6 @@ def _content_length_of(response) -> int | None:
         return None
 
     return int(length_text)
-
-
-# --------------------------------------------------------------------------------
-
-def _raise_for_http_error(url: str, error: urllib.error.HTTPError) -> None:
-    message = f"cannot download {url}: HTTP {error.code}"
-
-    if error.code == _TOO_MANY_REQUESTS_HTTP_CODE or error.code >= _RETRY_FROM_HTTP_CODE:
-        raise _TransientDownloadError(message) from None
-
-    raise InstallError(message) from None
-
-
-# --------------------------------------------------------------------------------
-
-def _raise_for_transport_error(url: str, error: OSError, cause: object) -> None:
-    message = f"cannot download {url}: {error}"
-
-    if isinstance(cause, (TimeoutError, ConnectionError)):
-        raise _TransientDownloadError(message) from None
-
-    raise InstallError(message) from None
 
 
 # --------------------------------------------------------------------------------
@@ -169,7 +120,7 @@ def unpack_archive(archive_file: Path, target_dir: Path, strip_count: int) -> No
 # the same file system.
 # --------------------------------------------------------------------------------
 
-def place_binary(download_file: Path, target_dir: Path, file_name: str) -> None:
+def place_binary(binary_file: Path, target_dir: Path, file_name: str) -> None:
     target_file = target_dir / file_name
-    os.replace(download_file, target_file)
+    os.replace(binary_file, target_file)
     target_file.chmod(_BINARY_MODE)

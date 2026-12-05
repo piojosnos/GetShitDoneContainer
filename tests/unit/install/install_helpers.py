@@ -30,7 +30,6 @@ class FileServer:
     www_dir: Path
     base_url: str
     request_path_list: list[str]
-    fail_once_path_set: set[str]
     cut_path_set: set[str]
     cut_chunked_path_set: set[str]
 
@@ -39,18 +38,11 @@ class FileServer:
 
 class CountingHandler(http.server.SimpleHTTPRequestHandler):
     request_path_list: list[str] = []
-    fail_once_path_set: set[str] = set()
     cut_path_set: set[str] = set()
     cut_chunked_path_set: set[str] = set()
 
     def do_GET(self) -> None:
         self.request_path_list.append(self.path)
-
-        if self.path in self.fail_once_path_set:
-            self.fail_once_path_set.discard(self.path)
-            self.send_error(503)
-
-            return
 
         if self.path in self.cut_path_set:
             self._send_half_of_the_file()
@@ -103,23 +95,22 @@ def write_tool_archive(
     version: str,
     extra_file_map: dict[str, str] | None = None,
     printed_version: str | None = None,
-    tool_name: str = "tool1",
 ) -> Path:
     shown_version = printed_version or version
-    script_bytes = f'#!/bin/sh\necho "{tool_name} {shown_version}"\n'.encode("ascii")
+    script_bytes = f'#!/bin/sh\necho "tool1 {shown_version}"\n'.encode("ascii")
     data_bytes = b"data1\n"
 
     with tarfile.open(archive_file, "w:gz") as archive:
         _add_member(archive, tarfile.DIRTYPE, top_dir_name, _DIR_MODE)
         _add_member(archive, tarfile.DIRTYPE, f"{top_dir_name}/bin", _DIR_MODE)
         _add_member(archive, tarfile.DIRTYPE, f"{top_dir_name}/lib", _DIR_MODE)
-        _add_member(archive, tarfile.REGTYPE, f"{top_dir_name}/bin/{tool_name}", _SCRIPT_MODE, script_bytes)
+        _add_member(archive, tarfile.REGTYPE, f"{top_dir_name}/bin/tool1", _SCRIPT_MODE, script_bytes)
         _add_member(
             archive,
             tarfile.SYMTYPE,
-            f"{top_dir_name}/bin/{tool_name}-alias",
+            f"{top_dir_name}/bin/tool1-alias",
             _SCRIPT_MODE,
-            linkname=tool_name,
+            linkname="tool1",
         )
         _add_member(archive, tarfile.REGTYPE, f"{top_dir_name}/lib/data1.txt", _FILE_MODE, data_bytes)
 
@@ -203,22 +194,6 @@ def tool_spec2(base_url: str) -> ToolSpec:
         link_pattern_list=["tool2"],
         verify_argument_list=["tool2"],
         verify_text_template="tool2 {version}",
-    )
-
-
-# --------------------------------------------------------------------------------
-
-def tool_spec3(base_url: str) -> ToolSpec:
-    return ToolSpec(
-        name="tool3",
-        pin_prefix="TOOL3",
-        kind=ToolKind.ARCHIVE,
-        url_template=base_url + "/tool3-{version}.tar.gz",
-        arch_name_by_arch_map={},
-        strip_count=1,
-        link_pattern_list=["bin/tool3"],
-        verify_argument_list=["tool3"],
-        verify_text_template="tool3 {version}",
     )
 
 

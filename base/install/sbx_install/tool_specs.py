@@ -33,10 +33,11 @@ class ToolKind(Enum):
 # --------------------------------------------------------------------------------
 # One tool
 # --------------------------------------------------------------------------------
-# name is the tool directory and the manifest key. Each link pattern is a glob
-# relative to the tool directory; each match is linked into the bin directory under
-# its own file name. A spec whose architecture map is empty has one release file for
-# every architecture, so it has one sha256 pin and no arch_name in its URL.
+# name is the tool directory. Each link pattern is a glob relative to the tool
+# directory; each match is linked into the bin directory under its own file name. A
+# spec whose architecture map is empty has one release file for every architecture,
+# so it has one sha256 pin and no arch_name in its URL. The version text must hold
+# the whole version, because a rerun keeps a tool whose version command prints it.
 # --------------------------------------------------------------------------------
 
 @dataclass(frozen=True)
@@ -130,6 +131,7 @@ TOOL_SPEC_LIST = [
         verify_argument_list=["gh", "--version"],
         verify_text_template="gh version {version} ",
     ),
+    # Temurin prints its build after a plus.
     ToolSpec(
         name="jdk",
         pin_prefix="TEMURIN",
@@ -143,7 +145,7 @@ TOOL_SPEC_LIST = [
         strip_count=1,
         link_pattern_list=["bin/*"],
         verify_argument_list=["java", "-version"],
-        verify_text_template='openjdk version "{version_base}"',
+        verify_text_template="Temurin-{version_base}+{version_build}",
     ),
     ToolSpec(
         name="maven",

@@ -87,7 +87,7 @@ The integration suite is written as scenarios. A test function is one scenario, 
 |---|---|
 | Runs | pytest on `sbx-install` and its package `base/install/sbx_install/`: release archives built in a temp directory and served by a real HTTP server on 127.0.0.1, the apt command lines recorded instead of run, the launcher run as a real process, the seven tool specs against `versions.env`, and the three `versions.env` readers against each other |
 | Where | The dev sandbox (Linux, with uv). `./host-test.sh` does not run it |
-| Catches | A download that does not match its pin, a cut or failed download that leaves a half tool or a manifest entry, a rerun that downloads again, an upgrade that leaves old files, a hostile archive member, a directory the sandbox user cannot enter, apt run without sudo as a user, a tool spec without its pins or a pin without its spec, readers that disagree |
+| Catches | A download that does not match its pin, a cut download that leaves a half tool or reads as a hash mismatch, a rerun that downloads a tool that is in place or keeps one that prints another version, an upgrade that leaves old files, a hostile archive member, a directory the sandbox user cannot enter, apt run without sudo as a user, a tool spec without its pins or a pin without its spec, readers that disagree |
 | Does not catch | The real downloads and the image build, which the base build and `./host-test.sh` prove |
 
 ## tests/integration/
