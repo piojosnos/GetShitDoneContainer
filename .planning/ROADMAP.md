@@ -45,6 +45,7 @@ Each phase depends on the one before. Docker does not run in the dev sandbox, so
 - [x] **Phase 10.1.1: Agents link the generated practices** (INSERTED): Claude and Cursor sandboxes link their agent's generated practices, and the selfcheck proves it (completed 2026-11-25)
 - [x] **Phase 10.1.2: Shared agent checks** (INSERTED): the Claude and Cursor selfcheck twins become one shared list of agent checks before the third agent arrives (completed 2026-11-25)
 - [x] **Phase 10.1.3: Shared installer for the pinned tools** (INSERTED, experiment): one Python installer for the pinned tools, used by the image build and by a user install (completed 2026-12-04)
+- [x] **Phase 10.1.3.1: Installer diet** (INSERTED, experiment): the installer keeps its behavior with less code: no retry, no manifest, a smaller test suite (completed 2026-12-04)
 - [ ] **Phase 10.1.4: One layout for image and user install** (INSERTED, experiment): the image and a user install share one layout: `SBX_PREFIX` for the tools, `SBX_STATE_DIR` for the state
 - [ ] **Phase 10.1.5: Agents and GSD through the installer** (INSERTED, experiment): Claude, Cursor and GSD install through the installer; a user install is one command, rerun on every workspace start
 - [ ] **Phase 10.1.6: Proxy and the user-install selfcheck** (INSERTED, experiment): proxy and root certificate support in the installer; `SBX_MODE` selects the container-only selfchecks
@@ -423,12 +424,29 @@ Plans:
 **Wave 6** *(blocked on Wave 5 completion)*
 - [x] 10.1.3-08-PLAN.md: dev-sandbox phase gate, local PR branches against `exp/user-install`, then the host run of `./host-test.sh` (wave 6, checkpoint)
 
+### Phase 10.1.3.1: Installer diet (INSERTED)
+
+**Goal:** `sbx-install` does the same job for the image and a user install with clearly less code: the download retry goes, the manifest gives way to a version check, and the near-duplicate tests go. No behavior the image or the user install relies on changes.
+**Why:** 10.1.3 added about 600 lines of real Python and as many test lines against about 80 Dockerfile lines removed. Most of it replaces what Docker gave for free (layer cache, atomic build, `COPY --from`), but a review found parts no decision asked for.
+**Scope:** see `10.1.3.1-CONTEXT.md` (pre-seeded; the discussion stays short). The `cli.py` merge and the pin readers stay in 10.1.4.
+**Requirements**: TBD
+**Depends on:** Phase 10.1.3
+**Plans:** 2/2 plans complete
+
+Plans:
+**Wave 1**
+- [x] 10.1.3.1-01-PLAN.md: tracer; a rerun keeps a tool whose version command prints its pin (links first), the record file goes, the JDK version text holds its build; each download is tried once (wave 1)
+
+**Wave 2** *(blocked on Wave 1 completion)*
+- [x] 10.1.3.1-02-PLAN.md: the test short list (50 to 44 tests), the docs, and the dev-sandbox gate: seven installed, one moved pin reinstalls one tool, seven kept, line counts (wave 2)
+
 ### Phase 10.1.4: One layout for image and user install (INSERTED)
 
 **Goal:** The image and a user install share one layout shape, described as data: `SBX_PREFIX` for the tools (`/opt/sbx` in the image, `~/.sbx` for a user install) and `SBX_STATE_DIR` for the persistent state. `PATH` and the tool environment derive from them in one place, the image moves its tools to `/opt/sbx`, and `sbx-init` runs on either layout. Both paths are configurable.
 **Carry-in from 10.1.3:** 10.1.3 leaves three pin readers for `versions.env` (`read_pins` in `sbx/build.py`, `base/selfcheck/pins.py`, the installer's own), kept in step by a parity test. This phase merges them into one reader and drops the parity test.
+**Carry-in from 10.1.3.1:** `base/install/sbx_install/cli.py` copies `sbx/cli.py` (the error classes and `run_command`), because the image cannot import the host's `sbx` package. Once the layout says where shared code lives, merge them.
 **Requirements**: TBD
-**Depends on:** Phase 10.1.3
+**Depends on:** Phase 10.1.3.1
 **Plans:** 0 plans
 
 Plans:
@@ -504,6 +522,7 @@ Phases execute in numeric order: 6 → 7 → 8 → 9 → 10 → 11
 | 10.1.1. Agents link the generated practices | v2.0 | 5/5 | Complete    | 2026-11-25 |
 | 10.1.2. Shared agent checks | v2.0 | 4/4 | Complete    | 2026-11-25 |
 | 10.1.3. Shared installer for the pinned tools | v2.0 | 8/8 | Complete    | 2026-12-04 |
+| 10.1.3.1. Installer diet | v2.0 | 2/2 | Complete    | 2026-12-04 |
 | 10.1.4. One layout for image and user install | v2.0 | 0/TBD | Not started | - |
 | 10.1.5. Agents and GSD through the installer | v2.0 | 0/TBD | Not started | - |
 | 10.1.6. Proxy and the user-install selfcheck | v2.0 | 0/TBD | Not started | - |
