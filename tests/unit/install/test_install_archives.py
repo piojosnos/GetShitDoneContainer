@@ -12,8 +12,8 @@ from pathlib import Path
 
 import pytest
 
+from sbx_core.cli import SbxError
 from sbx_install.archives import unpack_archive
-from sbx_install.cli import InstallError
 
 
 # --------------------------------------------------------------------------------
@@ -23,7 +23,7 @@ def test_a_member_that_would_leave_the_target_is_refused(tmp_path):
     target_dir1.mkdir(parents=True)
     escape_archive1 = write_archive(tmp_path / "escape1.tar", "top1/../../escape1")
 
-    with pytest.raises(InstallError):
+    with pytest.raises(SbxError):
         unpack_archive(escape_archive1, target_dir1, 1)
 
     assert list(tmp_path.rglob("escape1")) == []
@@ -50,10 +50,10 @@ def test_a_hardlink_that_leaves_the_target_or_names_nothing_is_refused(tmp_path)
     escape_archive1 = write_hardlink_archive(tmp_path / "escape1.tar", "top1/../../escape1")
     empty_archive1 = write_hardlink_archive(tmp_path / "empty1.tar", "top1")
 
-    with pytest.raises(InstallError):
+    with pytest.raises(SbxError):
         unpack_archive(escape_archive1, target_dir1, 1)
 
-    with pytest.raises(InstallError):
+    with pytest.raises(SbxError):
         unpack_archive(empty_archive1, target_dir1, 1)
 
     assert not (target_dir1 / "link1").exists()

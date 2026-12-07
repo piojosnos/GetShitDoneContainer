@@ -12,7 +12,7 @@ import subprocess
 from pathlib import Path
 from typing import Callable
 
-from sbx_install.cli import InstallError
+from sbx_core.cli import SbxError
 
 
 # --------------------------------------------------------------------------------
@@ -32,19 +32,19 @@ def read_package_list(packages_file: Path) -> list[str]:
     try:
         data = json.loads(packages_file.read_text(encoding="utf-8"))
     except (OSError, ValueError) as e:
-        raise InstallError(problem) from e
+        raise SbxError(problem) from e
 
     if not isinstance(data, dict):
-        raise InstallError(problem)
+        raise SbxError(problem)
 
     package_list = data.get("package_list")
 
     if not isinstance(package_list, list) or not package_list:
-        raise InstallError(problem)
+        raise SbxError(problem)
 
     for package in package_list:
         if not isinstance(package, str) or not package:
-            raise InstallError(problem)
+            raise SbxError(problem)
 
     return package_list
 
@@ -85,7 +85,7 @@ def install_apt_packages(
     package_list = read_package_list(packages_file)
 
     if not is_root and which_function("sudo") is None:
-        raise InstallError("sudo is not installed; run sbx-install apt as root")
+        raise SbxError("sudo is not installed; run sbx-install apt as root")
 
     action_list = ["update", "install"]
     command_list = apt_command_list(package_list, is_root)
@@ -94,5 +94,5 @@ def install_apt_packages(
         exit_code = run_function(command)
 
         if exit_code != 0:
-            raise InstallError(f"apt-get {action} exited {exit_code}")
+            raise SbxError(f"apt-get {action} exited {exit_code}")
 

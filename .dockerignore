@@ -1,7 +1,8 @@
-# Every image builds from the repo root; only base, claude, cursor and versions.env enter the build.
+# Every image builds from the repo root; only base, claude, cursor, sbx_core and versions.env enter the build.
 *
 !base
 !claude
 !cursor
+!sbx_core
 !versions.env
 **/.DS_Store

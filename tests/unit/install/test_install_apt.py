@@ -8,8 +8,8 @@ import json
 
 import pytest
 
+from sbx_core.cli import SbxError
 from sbx_install.apt import install_apt_packages
-from sbx_install.cli import InstallError
 
 _UPDATE_LINE = ["apt-get", "update"]
 _INSTALL_LINE = [
@@ -52,7 +52,7 @@ def test_a_non_root_user_without_sudo_is_refused_before_apt_runs(tmp_path):
     packages1 = write_packages_file(tmp_path / "packages1.json", ["package1", "package2"])
     recorder = RecordingRunner()
 
-    with pytest.raises(InstallError, match="sudo"):
+    with pytest.raises(SbxError, match="sudo"):
         install_apt_packages(packages1, is_root=False, run_function=recorder, which_function=lambda name: None)
 
     assert recorder.command_list == []
@@ -64,7 +64,7 @@ def test_a_failing_apt_get_stops_and_names_its_step(tmp_path):
     packages1 = write_packages_file(tmp_path / "packages1.json", ["package1", "package2"])
     recorder = RecordingRunner(exit_code_by_action_map={"update": 100})
 
-    with pytest.raises(InstallError, match="apt-get update exited 100"):
+    with pytest.raises(SbxError, match="apt-get update exited 100"):
         install_apt_packages(packages1, is_root=True, run_function=recorder)
 
     assert recorder.command_list == [_UPDATE_LINE]

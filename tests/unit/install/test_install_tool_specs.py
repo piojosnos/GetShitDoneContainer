@@ -9,7 +9,7 @@ import re
 import pytest
 
 from install_helpers import REPO_DIR
-from sbx_install.pins import read_pins
+from sbx_core.pins import read_pins
 from sbx_install.tool_specs import ARCH_LIST, TOOL_SPEC_LIST
 
 _SHA256_PATTERN = re.compile(r"[0-9a-f]{64}", re.ASCII)

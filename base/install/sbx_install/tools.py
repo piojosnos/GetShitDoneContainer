@@ -16,9 +16,10 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import TextIO
 
+from sbx_core.cli import SbxError
+from sbx_core.pins import read_pins
 from sbx_install.archives import download_file, place_binary, unpack_archive
-from sbx_install.cli import InstallError
-from sbx_install.pins import read_pins, required_pin, required_sha256_pin
+from sbx_install.pins import required_pin, required_sha256_pin
 from sbx_install.tool_specs import ARCH_BY_MACHINE_MAP, ToolKind, ToolSpec
 
 
@@ -100,7 +101,7 @@ def _arch_of(machine: str) -> str:
     arch = ARCH_BY_MACHINE_MAP.get(machine)
 
     if arch is None:
-        raise InstallError(f"unsupported machine {machine}; sbx-install knows x86_64 and aarch64")
+        raise SbxError(f"unsupported machine {machine}; sbx-install knows x86_64 and aarch64")
 
     return arch
 
@@ -146,12 +147,12 @@ def _install_tool(tool_pin: ToolPin, arch: str, tools_dir: Path, bin_dir: Path) 
     problem = _link_problem(tool_pin.spec, tools_dir, bin_dir)
 
     if problem is not None:
-        raise InstallError(problem)
+        raise SbxError(problem)
 
     problem = _version_problem(tool_pin, bin_dir)
 
     if problem is not None:
-        raise InstallError(problem)
+        raise SbxError(problem)
 
 
 # --------------------------------------------------------------------------------
@@ -172,7 +173,7 @@ def _stage_tool(tool_pin: ToolPin, arch: str, tools_dir: Path) -> None:
         actual_sha256 = download_file(url, archive_file)
 
         if actual_sha256 != tool_pin.sha256:
-            raise InstallError(
+            raise SbxError(
                 f"{url}: sha256 mismatch: pinned {tool_pin.sha256_pin_name}={tool_pin.sha256}, "
                 f"downloaded {tool_pin.sha256_pin_name}={actual_sha256}"
             )
