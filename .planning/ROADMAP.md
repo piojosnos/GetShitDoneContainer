@@ -449,10 +449,18 @@ Plans:
 **Scope:** see `10.1.4-CONTEXT.md`. The layout itself is 10.1.4.1.
 **Requirements**: TBD
 **Depends on:** Phase 10.1.3.1
-**Plans:** 0 plans
+**Plans:** 4 plans
 
 Plans:
-- [ ] TBD (run /gsd-plan-phase 10.1.4)
+**Wave 1**
+- [ ] 10.1.4-01-PLAN.md: tracer; `sbx_core` (cli, pins) and `sbx-install` on it end to end: its launcher finds the core in the image layout, the base image copies it in, same lines and exit codes, no catch-all; the core's own tests (wave 1)
+
+**Wave 2** *(blocked on Wave 1 completion)*
+- [ ] 10.1.4-02-PLAN.md: `sbx-selfcheck` reads the pins through `sbx_core` (missing file still means no pins), its launcher finds the core, `/usr/local/lib/sbx-core` is a base root (wave 2)
+- [ ] 10.1.4-03-PLAN.md: the host commands run on `sbx_core`; `REPO_DIR` moves to `sbx/repo.py`, `sbx/cli.py` and `build.sh`'s reader go; the guard reads the core (wave 2)
+
+**Wave 3** *(blocked on Wave 2 completion)*
+- [ ] 10.1.4-04-PLAN.md: docs (and `.claude/CLAUDE.md` on its own branch), the dev-sandbox gate (no second copy), then `./host-test.sh` on the host (wave 3, checkpoint)
 
 ### Phase 10.1.4.1: One layout for image and user install (INSERTED)
 
