@@ -29,7 +29,7 @@ See: .planning/PROJECT.md (updated 2026-11-12)
 
 ## Current Position
 
-Phase: 10.1.4 — One layout for image and user install
+Phase: 10.1.4 — Shared core for host and image
 Plan: Not started
 Status: Ready to plan
 Last activity: 2026-12-04 — Phase 10.1.3.1 complete, transitioned to Phase 10.1.4

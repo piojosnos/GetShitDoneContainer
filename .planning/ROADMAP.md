@@ -46,7 +46,8 @@ Each phase depends on the one before. Docker does not run in the dev sandbox, so
 - [x] **Phase 10.1.2: Shared agent checks** (INSERTED): the Claude and Cursor selfcheck twins become one shared list of agent checks before the third agent arrives (completed 2026-11-25)
 - [x] **Phase 10.1.3: Shared installer for the pinned tools** (INSERTED, experiment): one Python installer for the pinned tools, used by the image build and by a user install (completed 2026-12-04)
 - [x] **Phase 10.1.3.1: Installer diet** (INSERTED, experiment): the installer keeps its behavior with less code: no retry, no manifest, a smaller test suite (completed 2026-12-04)
-- [ ] **Phase 10.1.4: One layout for image and user install** (INSERTED, experiment): the image and a user install share one layout: `SBX_PREFIX` for the tools, `SBX_STATE_DIR` for the state
+- [ ] **Phase 10.1.4: Shared core for host and image** (INSERTED, experiment): one `sbx_core` package holds the code the host commands and the image programs share: one `versions.env` reader, one command plumbing
+- [ ] **Phase 10.1.4.1: One layout for image and user install** (INSERTED, experiment): the image and a user install share one layout: three roots, one environment list, everything sbx owns under the prefix
 - [ ] **Phase 10.1.5: Agents and GSD through the installer** (INSERTED, experiment): Claude, Cursor and GSD install through the installer; a user install is one command, rerun on every workspace start
 - [ ] **Phase 10.1.6: Proxy and the user-install selfcheck** (INSERTED, experiment): proxy and root certificate support in the installer; `SBX_MODE` selects the container-only selfchecks
 - [ ] **Phase 10.1.7: User install proven in a vanilla Ubuntu container** (INSERTED, experiment): `host-test.sh` proves a user install on a vanilla Ubuntu container through a recreate cycle; go or no-go for the experiment
@@ -440,24 +441,36 @@ Plans:
 **Wave 2** *(blocked on Wave 1 completion)*
 - [x] 10.1.3.1-02-PLAN.md: the test short list (50 to 44 tests), the docs, and the dev-sandbox gate: seven installed, one moved pin reinstalls one tool, seven kept, line counts (wave 2)
 
-### Phase 10.1.4: One layout for image and user install (INSERTED)
+### Phase 10.1.4: Shared core for host and image (INSERTED)
 
-**Goal:** The image and a user install share one layout shape, described as data: `SBX_PREFIX` for the tools (`/opt/sbx` in the image, `~/.sbx` for a user install) and `SBX_STATE_DIR` for the persistent state. `PATH` and the tool environment derive from them in one place, the image moves its tools to `/opt/sbx`, and `sbx-init` runs on either layout. Both paths are configurable.
-**Carry-in from 10.1.3:** 10.1.3 leaves three pin readers for `versions.env` (`read_pins` in `sbx/build.py`, `base/selfcheck/pins.py`, the installer's own), kept in step by a parity test. This phase merges them into one reader and drops the parity test.
-**Carry-in from 10.1.3.1:** `base/install/sbx_install/cli.py` copies `sbx/cli.py` (the error classes and `run_command`), because the image cannot import the host's `sbx` package. Once the layout says where shared code lives, merge them.
+**Goal:** One package, `sbx_core`, at the repo root holds the code every sbx program needs, so the host commands in `sbx/` and the programs in the image (installer, `sbx-init`, selfcheck) stop keeping copies. `sbx_core/cli.py` holds the error classes, exit codes and `run_command`; `sbx_core/pins.py` holds the one `versions.env` reader. The host imports it from the checkout; the image copies it in.
+**Carry-in from 10.1.3:** the three pin readers (`read_pins` in `sbx/build.py`, `base/selfcheck/pins.py`, the installer's own) and their parity test. This phase merges them into `sbx_core/pins.py` and drops the parity test.
+**Carry-in from 10.1.3.1:** `base/install/sbx_install/cli.py` copies `sbx/cli.py`. This phase merges them into `sbx_core/cli.py`.
+**Scope:** see `10.1.4-CONTEXT.md`. The layout itself is 10.1.4.1.
 **Requirements**: TBD
 **Depends on:** Phase 10.1.3.1
 **Plans:** 0 plans
 
 Plans:
-- [ ] TBD (run /gsd-discuss-phase 10.1.4 to scope it)
+- [ ] TBD (run /gsd-plan-phase 10.1.4)
+
+### Phase 10.1.4.1: One layout for image and user install (INSERTED)
+
+**Goal:** The image and a user install share one layout with three configurable roots: `SBX_PREFIX` (tools and our own code; `/opt/sbx` in the image, `~/.sbx` for a user install), `SBX_STATE_DIR` (what the agents write) and `SBX_BEST_PRACTICES_DIR` (the practices clone). `sbx_core/layout.py` is the one list of paths and environment variables; the installer writes it as `<prefix>/etc/sbx-env.sh`, which the shells, the agent launcher and the Dockerfile `RUN` steps load. Everything sbx owns moves under the prefix, and `sbx-init` runs on either layout.
+**Scope:** see `10.1.4.1-CONTEXT.md` (draft decisions from the 10.1.4 discussion).
+**Requirements**: TBD
+**Depends on:** Phase 10.1.4
+**Plans:** 0 plans
+
+Plans:
+- [ ] TBD (run /gsd-discuss-phase 10.1.4.1 to confirm the draft and scope it)
 
 ### Phase 10.1.5: Agents and GSD through the installer (INSERTED)
 
 **Goal:** Claude Code, ccusage, the Cursor agent and GSD install through the installer into the prefix, so the agent Dockerfiles call it too. A user install is one command that also runs `sbx-init`. Rerunning it on every workspace start restores what a restart wiped (system packages) and upgrades on new pins, while the state survives.
 **Carry-in from 10.1.3:** 10.1.3 sets `ENV NPM_CONFIG_PREFIX=/usr/local` in the base Dockerfile as a stopgap, because Node moved to `/opt/sbx/tools/node` and npm's global folder would move with it (breaking the CA `npmrc` step, `gsd-tools` on `PATH`, and `readlink -f /usr/local/bin/claude` in `claude/Dockerfile`). This phase decides where npm globals finally live and removes the stopgap.
 **Requirements**: TBD
-**Depends on:** Phase 10.1.4
+**Depends on:** Phase 10.1.4.1
 **Plans:** 0 plans
 
 Plans:
@@ -523,7 +536,8 @@ Phases execute in numeric order: 6 → 7 → 8 → 9 → 10 → 11
 | 10.1.2. Shared agent checks | v2.0 | 4/4 | Complete    | 2026-11-25 |
 | 10.1.3. Shared installer for the pinned tools | v2.0 | 8/8 | Complete    | 2026-12-04 |
 | 10.1.3.1. Installer diet | v2.0 | 2/2 | Complete    | 2026-12-04 |
-| 10.1.4. One layout for image and user install | v2.0 | 0/TBD | Not started | - |
+| 10.1.4. Shared core for host and image | v2.0 | 0/TBD | Not started | - |
+| 10.1.4.1. One layout for image and user install | v2.0 | 0/TBD | Not started | - |
 | 10.1.5. Agents and GSD through the installer | v2.0 | 0/TBD | Not started | - |
 | 10.1.6. Proxy and the user-install selfcheck | v2.0 | 0/TBD | Not started | - |
 | 10.1.7. User install proven in a vanilla Ubuntu container | v2.0 | 0/TBD | Not started | - |
