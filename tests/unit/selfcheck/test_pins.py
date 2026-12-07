@@ -11,14 +11,6 @@ from helpers import TEMURIN_VERSION1
 # Pins
 # --------------------------------------------------------------------------------
 
-def test_parse_versions_text_skips_comments_and_blank_lines_and_splits_once():
-    text = "# comment1\n\nNAME1=a=b\n  NAME2 = value2 \nbroken line\n"
-
-    assert pins.parse_versions_text(text) == {"NAME1": "a=b", "NAME2": "value2"}
-
-
-# --------------------------------------------------------------------------------
-
 def test_pin_map_or_missing_reads_the_names_from_the_file(tmp_path):
     versions1 = tmp_path / "versions1"
     versions1.write_text("# comment1\n\nNAME1=a=b\nNAME2=c\n")

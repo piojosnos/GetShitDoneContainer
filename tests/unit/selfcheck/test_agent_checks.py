@@ -36,6 +36,7 @@ from pathlib import Path
 sys.dont_write_bytecode = True
 sys.path.insert(0, sys.argv[1])
 sys.path.append(sys.argv[1] + "/agents")
+sys.path.append(str(Path(sys.argv[1]).parent / "sbx-core"))
 
 import runner
 
@@ -210,12 +211,17 @@ def check_named(check_list: list[Check], name: str) -> Check:
 def copy_selfcheck_layout(tmp_path: Path, agent_name: str) -> tuple[Path, Path]:
     lib_dir = tmp_path / "lib1" / "sbx-selfcheck"
     agents_dir = lib_dir / "agents"
+    core_dir = tmp_path / "lib1" / "sbx-core" / "sbx_core"
     agent_dir = tmp_path / "etc1" / agent_name
     agents_dir.mkdir(parents=True)
+    core_dir.mkdir(parents=True)
     agent_dir.mkdir(parents=True)
 
     for module_path in (REPO_DIR / "base" / "selfcheck").glob("*.py"):
         shutil.copy(module_path, lib_dir / module_path.name)
+
+    for module_path in (REPO_DIR / "sbx_core").glob("*.py"):
+        shutil.copy(module_path, core_dir / module_path.name)
 
     for module_path in agent_lib_dir(agent_name).glob("*.py"):
         shutil.copy(module_path, agents_dir / module_path.name)
