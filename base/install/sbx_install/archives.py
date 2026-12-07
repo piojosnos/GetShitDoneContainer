@@ -16,7 +16,7 @@ import urllib.error
 import urllib.request
 from pathlib import Path
 
-from sbx_install.cli import InstallError
+from sbx_core.cli import SbxError
 
 
 # --------------------------------------------------------------------------------
@@ -56,16 +56,16 @@ def download_file(url: str, target_file: Path) -> str:
                     handle.write(chunk)
                     byte_count += len(chunk)
     except urllib.error.HTTPError as e:
-        raise InstallError(f"cannot download {url}: HTTP {e.code}") from None
+        raise SbxError(f"cannot download {url}: HTTP {e.code}") from None
     except urllib.error.URLError as e:
-        raise InstallError(f"cannot download {url}: {e}") from None
+        raise SbxError(f"cannot download {url}: {e}") from None
     except http.client.HTTPException as e:
-        raise InstallError(f"cannot download {url}: {e!r}") from None
+        raise SbxError(f"cannot download {url}: {e!r}") from None
     except OSError as e:
-        raise InstallError(f"cannot download {url}: {e}") from None
+        raise SbxError(f"cannot download {url}: {e}") from None
 
     if expected_length is not None and byte_count < expected_length:
-        raise InstallError(f"the download of {url} stopped after {byte_count} of {expected_length} bytes")
+        raise SbxError(f"the download of {url} stopped after {byte_count} of {expected_length} bytes")
 
     return digest.hexdigest()
 
@@ -98,7 +98,7 @@ def unpack_archive(archive_file: Path, target_dir: Path, strip_count: int) -> No
             link_part_list = Path(member.linkname).parts[strip_count:]
 
             if not link_part_list:
-                raise InstallError(
+                raise SbxError(
                     f"cannot unpack {archive_file.name}: the link {member.name} points at no file"
                 )
 
@@ -110,7 +110,7 @@ def unpack_archive(archive_file: Path, target_dir: Path, strip_count: int) -> No
         with tarfile.open(archive_file) as archive:
             archive.extractall(target_dir, filter=strip_filter)
     except tarfile.TarError as e:
-        raise InstallError(f"cannot unpack {archive_file.name}: {e}") from None
+        raise SbxError(f"cannot unpack {archive_file.name}: {e}") from None
 
 
 # --------------------------------------------------------------------------------

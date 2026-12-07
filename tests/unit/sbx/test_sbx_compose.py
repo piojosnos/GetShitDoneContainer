@@ -9,7 +9,6 @@ from pathlib import Path
 
 import pytest
 
-from sbx.cli import SbxError
 from sbx.docker import (
     DockerResult,
     bring_up_sandbox,
@@ -21,6 +20,7 @@ from sbx.docker import (
     warn_sessions_close,
 )
 from sbx.registry import Entry
+from sbx_core.cli import SbxError
 from sbx_helpers import REPO_DIR
 
 AMBIENT_MAP = {

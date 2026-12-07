@@ -9,7 +9,7 @@
 
 import re
 
-from sbx.build import read_pins
+from sbx_core.pins import read_pins
 from scenario_helpers import REPO_DIR, progress, run_timeout, step
 
 _INSPECT_COMMAND = "docker buildx imagetools inspect"

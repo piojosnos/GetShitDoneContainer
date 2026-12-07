@@ -12,10 +12,18 @@ from dataclasses import dataclass
 from functools import partial
 from pathlib import Path
 
+from sbx_core.cli import UsageError, run_command
 from sbx_install.apt import APT_PACKAGES_FILE, install_apt_packages
-from sbx_install.cli import UsageError, run_command
 from sbx_install.tool_specs import TOOL_SPEC_LIST
 from sbx_install.tools import install_tools
+
+
+# --------------------------------------------------------------------------------
+# Constants
+# --------------------------------------------------------------------------------
+
+COMMAND_NAME = "sbx-install"
+_USAGE_TEXT = "apt | sbx-install [tools] --prefix DIR --versions FILE"
 
 
 # --------------------------------------------------------------------------------
@@ -37,7 +45,7 @@ class InstallRequest:
 
 def parse_arguments(argument_list: list[str]) -> InstallRequest:
     if not argument_list:
-        raise UsageError()
+        raise UsageError(_USAGE_TEXT)
 
     if argument_list[0] == "apt":
         return _parse_apt(argument_list)
@@ -52,14 +60,14 @@ def parse_arguments(argument_list: list[str]) -> InstallRequest:
 
         return InstallRequest(True, True, prefix_dir, versions_file)
 
-    raise UsageError()
+    raise UsageError(_USAGE_TEXT)
 
 
 # --------------------------------------------------------------------------------
 
 def _parse_apt(argument_list: list[str]) -> InstallRequest:
     if len(argument_list) != 1:
-        raise UsageError()
+        raise UsageError(_USAGE_TEXT)
 
     return InstallRequest(True, False, None, None)
 
@@ -74,16 +82,16 @@ def _read_options(option_list: list[str]) -> tuple[Path, Path]:
         option = option_list[index]
 
         if option not in ("--prefix", "--versions") or option in value_by_option_map:
-            raise UsageError()
+            raise UsageError(_USAGE_TEXT)
 
         if index + 1 >= len(option_list):
-            raise UsageError()
+            raise UsageError(_USAGE_TEXT)
 
         value_by_option_map[option] = option_list[index + 1]
         index += 2
 
     if len(value_by_option_map) != 2:
-        raise UsageError()
+        raise UsageError(_USAGE_TEXT)
 
     return Path(value_by_option_map["--prefix"]), Path(value_by_option_map["--versions"])
 
@@ -93,7 +101,7 @@ def _read_options(option_list: list[str]) -> tuple[Path, Path]:
 # --------------------------------------------------------------------------------
 
 def main(argument_list: list[str]) -> int:
-    return run_command(partial(_install, argument_list))
+    return run_command(COMMAND_NAME, partial(_install, argument_list))
 
 
 # --------------------------------------------------------------------------------

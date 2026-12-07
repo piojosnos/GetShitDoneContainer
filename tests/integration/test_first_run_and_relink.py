@@ -15,7 +15,7 @@ import time
 from pathlib import Path
 
 from agent_specs import AgentSpec
-from sbx.build import read_pins
+from sbx_core.pins import read_pins
 from scenario_helpers import (
     REPO_DIR,
     CommandResult,

@@ -131,33 +131,6 @@ def bundle(tmp_path) -> tuple[Path, list[Path]]:
 
 
 # --------------------------------------------------------------------------------
-# read_pins
-# --------------------------------------------------------------------------------
-
-def test_read_pins_returns_the_pairs_in_file_order_and_skips_comments_and_blank_lines(repo_dir):
-    pin_map = build_module.read_pins(repo_dir / "versions.env")
-
-    assert list(pin_map.items()) == [
-        ("UBUNTU_IMAGE", "ubuntu:24.04@sha256:abc"),
-        ("NODE_VERSION", "24.21.0"),
-        ("BEST_PRACTICES_REPO_URL", "https://example.com/one.git"),
-    ]
-
-
-# --------------------------------------------------------------------------------
-
-def test_read_pins_keeps_a_command_substitution_as_text_and_runs_nothing(tmp_path):
-    versions_file = tmp_path / "versions.env"
-    versions_file.write_text("NODE_VERSION=$(touch pwned)\nOTHER_VERSION=`touch pwned2`\n", encoding="utf-8")
-
-    pin_map = build_module.read_pins(versions_file)
-
-    assert pin_map == {"NODE_VERSION": "$(touch pwned)", "OTHER_VERSION": "`touch pwned2`"}
-    assert not (tmp_path / "pwned").exists()
-    assert not (Path.cwd() / "pwned").exists()
-
-
-# --------------------------------------------------------------------------------
 # The refusals before any build
 # --------------------------------------------------------------------------------
 

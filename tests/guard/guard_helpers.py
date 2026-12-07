@@ -89,7 +89,7 @@ def shell_file_list() -> list[Path]:
 # --------------------------------------------------------------------------------
 
 def host_python_list() -> list[Path]:
-    return _glob_list("sbx/*.py")
+    return _glob_list("sbx/*.py") + _glob_list("sbx_core/*.py")
 
 
 # --------------------------------------------------------------------------------

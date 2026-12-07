@@ -11,10 +11,10 @@ from collections.abc import Mapping
 from functools import partial
 from pathlib import Path
 
-from sbx.cli import SbxError, UsageError, run_command
 from sbx.docker import Docker, run_docker
 from sbx.names import KNOWN_AGENT_LIST, check_name, image_tag, is_known_agent
 from sbx.registry import Entry, config_dir, entry_file, registry_dir, write_entry
+from sbx_core.cli import SbxError, UsageError, run_command
 
 
 # --------------------------------------------------------------------------------

@@ -10,8 +10,8 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path
 
-from sbx.cli import SbxError
 from sbx.names import KNOWN_AGENT_LIST, is_known_agent
+from sbx_core.cli import SbxError
 
 
 # --------------------------------------------------------------------------------

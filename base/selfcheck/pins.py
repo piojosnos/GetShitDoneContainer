@@ -1,8 +1,9 @@
 # --------------------------------------------------------------------------------
 # The pins of the image
 # --------------------------------------------------------------------------------
-# /etc/sbx/versions.env holds one NAME=value pin per line. The image puts this
-# file in /usr/local/lib/sbx-selfcheck/.
+# /etc/sbx/versions.env holds one NAME=value pin per line, read by sbx_core.pins.
+# A missing file reads as no pins, so a check names the missing pin. The image puts
+# this file in /usr/local/lib/sbx-selfcheck/.
 # --------------------------------------------------------------------------------
 
 from pathlib import Path
@@ -10,38 +11,18 @@ from pathlib import Path
 from check_result import CheckResult, failed
 from hints import rebuild_hint
 from paths import VERSIONS_FILE
+from sbx_core.pins import read_pins
 
 
 # --------------------------------------------------------------------------------
 # Reading pins
 # --------------------------------------------------------------------------------
 
-def parse_versions_text(text: str) -> dict[str, str]:
-    value_by_name_map = {}
-
-    for line in text.splitlines():
-        stripped_line = line.strip()
-
-        if not stripped_line or stripped_line.startswith("#"):
-            continue
-
-        name, separator, value = stripped_line.partition("=")
-
-        if not separator:
-            continue
-
-        value_by_name_map[name.strip()] = value.strip()
-
-    return value_by_name_map
-
-
-# --------------------------------------------------------------------------------
-
 def pin_value(name: str, versions_file: Path = VERSIONS_FILE) -> str:
     if not versions_file.is_file():
         return ""
 
-    return parse_versions_text(versions_file.read_text()).get(name, "")
+    return read_pins(versions_file).get(name, "")
 
 
 # --------------------------------------------------------------------------------

@@ -1,10 +1,11 @@
 # --------------------------------------------------------------------------------
 # Tests of the sbx-install command line
 # --------------------------------------------------------------------------------
-# The argument contract, and the launcher run as a real process under the isolated
-# interpreter the image uses.
+# The argument contract, and the launcher run as a real process: staged in the image
+# layout in a temp directory, under the isolated interpreter the image uses.
 # --------------------------------------------------------------------------------
 
+import shutil
 import subprocess
 from pathlib import Path
 
@@ -12,7 +13,6 @@ import pytest
 
 from install_helpers import REPO_DIR
 from sbx_install import install
-from sbx_install.cli import run_command
 from sbx_install.install import InstallRequest
 
 _USAGE_LINE = "Usage: sbx-install apt | sbx-install [tools] --prefix DIR --versions FILE\n"
@@ -63,31 +63,17 @@ def test_each_command_form_gives_its_request(argument_list, expected_request):
 
 # --------------------------------------------------------------------------------
 
-def test_an_unexpected_error_prints_one_line_and_exits_1(capsys):
-    def action() -> None:
-        raise ValueError("boom1")
-
-    exit_code = run_command(action)
-
-    captured = capsys.readouterr()
-
-    assert exit_code == 1
-    assert captured.out == ""
-    assert captured.err == "sbx-install: unexpected error: ValueError('boom1')\n"
-
-
-# --------------------------------------------------------------------------------
-
-def test_the_launcher_imports_its_package_and_names_a_missing_pin(tmp_path):
+def test_the_launcher_in_the_image_layout_imports_the_core_and_names_a_missing_pin(tmp_path):
     empty_file1 = tmp_path / "empty1.env"
     empty_file1.write_text("", encoding="utf-8")
     prefix1 = tmp_path / "prefix1"
+    launcher_path = stage_installer_layout(tmp_path)
 
     result = subprocess.run(
         [
             "/usr/bin/python3",
             "-I",
-            str(REPO_DIR / "base" / "install" / "sbx-install"),
+            str(launcher_path),
             "tools",
             "--prefix",
             str(prefix1),
@@ -103,3 +89,27 @@ def test_the_launcher_imports_its_package_and_names_a_missing_pin(tmp_path):
     assert result.stderr == f"sbx-install: NODE_VERSION is not in {empty_file1}\n"
     assert "Traceback" not in result.stderr
     assert not prefix1.exists()
+
+
+# --------------------------------------------------------------------------------
+# TDL
+# --------------------------------------------------------------------------------
+
+def stage_installer_layout(tmp_path: Path) -> Path:
+    installer_dir = tmp_path / "lib1" / "sbx-install"
+    package_dir = installer_dir / "sbx_install"
+    core_dir = tmp_path / "lib1" / "sbx-core" / "sbx_core"
+    package_dir.mkdir(parents=True)
+    core_dir.mkdir(parents=True)
+    shutil.copy(REPO_DIR / "base" / "install" / "sbx-install", installer_dir)
+
+    for module_path in (REPO_DIR / "base" / "install" / "sbx_install").glob("*.py"):
+        shutil.copy(module_path, package_dir / module_path.name)
+
+    for data_path in (REPO_DIR / "base" / "install" / "sbx_install").glob("*.json"):
+        shutil.copy(data_path, package_dir / data_path.name)
+
+    for core_path in (REPO_DIR / "sbx_core").glob("*.py"):
+        shutil.copy(core_path, core_dir / core_path.name)
+
+    return installer_dir / "sbx-install"

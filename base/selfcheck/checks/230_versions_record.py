@@ -9,7 +9,7 @@ from pathlib import Path
 from check_result import Check, CheckResult, failed, passed
 from hints import rebuild_hint
 from paths import VERSIONS_FILE
-from pins import parse_versions_text
+from sbx_core.pins import read_pins
 
 _SHARED_PIN_NAME_LIST = [
     "GH_VERSION",
@@ -32,7 +32,7 @@ def versions_record_result(versions_file: Path = VERSIONS_FILE) -> CheckResult:
     if not versions_file.is_file():
         return failed(f"{versions_file} is missing", rebuild_hint())
 
-    value_by_name_map = parse_versions_text(versions_file.read_text())
+    value_by_name_map = read_pins(versions_file)
     missing_list = []
 
     for name in _SHARED_PIN_NAME_LIST:

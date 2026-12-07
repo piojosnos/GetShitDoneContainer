@@ -21,6 +21,17 @@ RUN apt-get update \
     && rm -rf /var/lib/apt/lists/*
 
 # --------------------------------------------------------------------------------
+# sbx_core: the code every sbx program needs
+# --------------------------------------------------------------------------------
+# Root-owned and read-only to the sandbox user. sbx-install, the first program that
+# runs, imports it; a syntax error in any file stops the build here.
+# --------------------------------------------------------------------------------
+RUN mkdir -p /usr/local/lib/sbx-core/sbx_core
+COPY --chmod=644 sbx_core/*.py /usr/local/lib/sbx-core/sbx_core/
+RUN PYTHONPYCACHEPREFIX=/tmp/sbx-pycache python3 -m py_compile /usr/local/lib/sbx-core/sbx_core/*.py \
+    && rm -rf /tmp/sbx-pycache
+
+# --------------------------------------------------------------------------------
 # sbx-install: the installer of the apt packages and the pinned tools
 # --------------------------------------------------------------------------------
 # Root-owned and read-only to the sandbox user. A syntax error in any file stops

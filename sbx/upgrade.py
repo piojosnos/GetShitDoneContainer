@@ -13,7 +13,6 @@ from functools import partial
 from pathlib import Path
 
 from sbx import build
-from sbx.cli import REPO_DIR, SbxError, UsageError, run_command
 from sbx.docker import (
     Docker,
     check_sandbox_dirs,
@@ -24,6 +23,8 @@ from sbx.docker import (
 )
 from sbx.names import check_name, container_name, image_tag
 from sbx.registry import Entry, config_dir, read_entry, registry_dir
+from sbx.repo import REPO_DIR
+from sbx_core.cli import SbxError, UsageError, run_command
 
 
 # --------------------------------------------------------------------------------

@@ -22,7 +22,7 @@ from install_helpers import (
     write_tool_archive,
     write_versions,
 )
-from sbx_install.cli import InstallError
+from sbx_core.cli import SbxError
 from sbx_install.tools import install_tools
 
 
@@ -179,7 +179,7 @@ def test_a_download_that_does_not_match_its_pin_names_both_hashes_and_leaves_not
         ["TOOL1_VERSION=1.0.0", f"TOOL1_SHA256_ARM64={other_hash1}"],
     )
 
-    with pytest.raises(InstallError) as error1:
+    with pytest.raises(SbxError) as error1:
         install_tools(prefix1, versions1, [tool_spec1(file_server.base_url)], MACHINE1, io.StringIO())
 
     message1 = str(error1.value)
@@ -209,7 +209,7 @@ def test_a_cut_download_fails_with_one_line_and_leaves_nothing(
     )
     getattr(file_server, cut_set_name).add("/tool1-1.0.0-arm64.tar.gz")
 
-    with pytest.raises(InstallError) as error1:
+    with pytest.raises(SbxError) as error1:
         install_tools(prefix1, versions1, [tool_spec1(file_server.base_url)], MACHINE1, io.StringIO())
 
     message1 = str(error1.value)
@@ -235,12 +235,12 @@ def test_a_tool_that_prints_a_longer_version_than_the_pin_fails_and_is_not_kept(
     )
     spec_list1 = [tool_spec1(file_server.base_url)]
 
-    with pytest.raises(InstallError) as error1:
+    with pytest.raises(SbxError) as error1:
         install_tools(prefix1, versions1, spec_list1, MACHINE1, io.StringIO())
 
     assert "printed 'tool1 1.0.10'" in str(error1.value)
 
-    with pytest.raises(InstallError):
+    with pytest.raises(SbxError):
         install_tools(prefix1, versions1, spec_list1, MACHINE1, io.StringIO())
 
     assert file_server.request_path_list == ["/tool1-1.0.1-arm64.tar.gz"] * 2
@@ -277,7 +277,7 @@ def test_bad_input_stops_before_any_download_and_names_what_is_wrong(
 ):
     versions1 = write_versions(tmp_path / "versions1.env", version_line_list)
 
-    with pytest.raises(InstallError) as error1:
+    with pytest.raises(SbxError) as error1:
         install_tools(prefix1, versions1, [tool_spec1(file_server.base_url)], machine, io.StringIO())
 
     for message_part in message_part_list:

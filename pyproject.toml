@@ -12,6 +12,6 @@ dependencies = []
 dev = ["pytest==9.2.0"]
 
 [tool.pytest.ini_options]
-testpaths = ["tests/unit/selfcheck", "tests/unit/init", "tests/unit/sbx", "tests/unit/install", "tests/guard"]
+testpaths = ["tests/unit/core", "tests/unit/selfcheck", "tests/unit/init", "tests/unit/sbx", "tests/unit/install", "tests/guard"]
 pythonpath = [".", "base/selfcheck", "base/init", "base/install", "claude/selfcheck/lib", "cursor/selfcheck/lib", "tests/integration"]
 addopts = "-p no:cacheprovider"
