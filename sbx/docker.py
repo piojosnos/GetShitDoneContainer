@@ -11,9 +11,9 @@ from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from pathlib import Path
 
-from sbx.cli import SbxError
 from sbx.names import agent_image, container_name
 from sbx.registry import Entry, entry_file
+from sbx_core.cli import SbxError
 
 
 # --------------------------------------------------------------------------------

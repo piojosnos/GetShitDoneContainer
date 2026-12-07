@@ -7,8 +7,8 @@
 
 import pytest
 
-from sbx.cli import SbxError
 from sbx.overlap import check_host_path, locate_dir, paths_overlap
+from sbx_core.cli import SbxError
 
 PATH_TEXT_REFUSAL_LIST = [
     ("", "the host path is empty"),

@@ -16,7 +16,6 @@ from collections.abc import Mapping
 from functools import partial
 from pathlib import Path
 
-from sbx.cli import SbxError, UsageError, run_command
 from sbx.docker import Docker, require_docker, run_docker
 from sbx.hosttest_names import (
     OLD_ROOT_CA_DIR_NAME,
@@ -26,6 +25,7 @@ from sbx.hosttest_names import (
     temp_base_dir,
 )
 from sbx.names import container_name
+from sbx_core.cli import SbxError, UsageError, run_command
 
 
 # --------------------------------------------------------------------------------

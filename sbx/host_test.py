@@ -16,9 +16,10 @@ from datetime import datetime
 from pathlib import Path
 from typing import TextIO
 
-from sbx.cli import REPO_DIR, UsageError
 from sbx.docker import Docker, run_docker
 from sbx.names import KNOWN_AGENT_LIST, agent_image, base_image
+from sbx.repo import REPO_DIR
+from sbx_core.cli import UsageError
 
 
 # --------------------------------------------------------------------------------

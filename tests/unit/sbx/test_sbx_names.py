@@ -6,8 +6,8 @@
 
 import pytest
 
-from sbx.cli import SbxError
 from sbx.names import NAME_RULE_TEXT, agent_image, base_image, check_name, container_name, image_tag, is_known_agent
+from sbx_core.cli import SbxError
 
 VALID_NAME_LIST = ["a", "my-project", "a" * 31, "a-1", "a1b2"]
 BROKEN_NAME_LIST = [

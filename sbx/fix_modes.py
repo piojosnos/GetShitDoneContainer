@@ -19,9 +19,9 @@ from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from functools import partial
 
-from sbx.cli import SbxError, UsageError, run_command
 from sbx.names import check_name, image_tag
 from sbx.registry import config_dir, read_entry, registry_dir
+from sbx_core.cli import SbxError, UsageError, run_command
 
 
 # --------------------------------------------------------------------------------

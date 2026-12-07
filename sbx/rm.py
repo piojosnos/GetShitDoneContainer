@@ -16,10 +16,11 @@ from dataclasses import dataclass
 from functools import partial
 from pathlib import Path
 
-from sbx.cli import REPO_DIR, SbxError, UsageError, print_notice, run_command
 from sbx.docker import Docker, container_state_map, require_docker, run_compose, run_docker, sandbox_is_running, warn_sessions_close
 from sbx.names import check_name, container_name, image_tag
 from sbx.registry import Entry, config_dir, entry_file, read_entry, registry_dir
+from sbx.repo import REPO_DIR
+from sbx_core.cli import SbxError, UsageError, print_notice, run_command
 
 
 # --------------------------------------------------------------------------------

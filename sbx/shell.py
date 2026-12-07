@@ -13,10 +13,11 @@ from collections.abc import Callable, Mapping
 from functools import partial
 from pathlib import Path
 
-from sbx.cli import REPO_DIR, UsageError, run_command
 from sbx.docker import Docker, bring_up_sandbox, run_docker, sandbox_is_running
 from sbx.names import check_name, container_name, image_tag
 from sbx.registry import config_dir, read_entry, registry_dir
+from sbx.repo import REPO_DIR
+from sbx_core.cli import UsageError, run_command
 
 
 # --------------------------------------------------------------------------------

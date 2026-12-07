@@ -11,10 +11,11 @@ from collections.abc import Mapping
 from functools import partial
 from pathlib import Path
 
-from sbx.cli import REPO_DIR, SbxError, UsageError, run_command
 from sbx.names import KNOWN_AGENT_LIST, check_name, image_tag, is_known_agent
 from sbx.overlap import check_host_path, paths_overlap
 from sbx.registry import Entry, config_dir, entry_file, list_entry_names, read_entry, registry_dir, write_entry
+from sbx.repo import REPO_DIR
+from sbx_core.cli import SbxError, UsageError, run_command
 
 
 # --------------------------------------------------------------------------------

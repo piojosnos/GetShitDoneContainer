@@ -8,7 +8,7 @@
 import re
 from collections.abc import Mapping
 
-from sbx.cli import SbxError, print_notice
+from sbx_core.cli import SbxError, print_notice
 
 
 # --------------------------------------------------------------------------------

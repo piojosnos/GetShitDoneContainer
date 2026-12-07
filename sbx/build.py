@@ -17,9 +17,10 @@ from collections.abc import Mapping
 from functools import partial
 from pathlib import Path
 
-from sbx.cli import REPO_DIR, SbxError, run_command
 from sbx.docker import Docker, run_docker
 from sbx.names import KNOWN_AGENT_LIST, agent_image, base_image, image_tag
+from sbx.repo import REPO_DIR
+from sbx_core.cli import SbxError, run_command
 
 
 # --------------------------------------------------------------------------------

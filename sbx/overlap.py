@@ -8,7 +8,7 @@
 
 import os
 
-from sbx.cli import SbxError
+from sbx_core.cli import SbxError
 
 
 # --------------------------------------------------------------------------------
