@@ -46,7 +46,7 @@ Each phase depends on the one before. Docker does not run in the dev sandbox, so
 - [x] **Phase 10.1.2: Shared agent checks** (INSERTED): the Claude and Cursor selfcheck twins become one shared list of agent checks before the third agent arrives (completed 2026-11-25)
 - [x] **Phase 10.1.3: Shared installer for the pinned tools** (INSERTED, experiment): one Python installer for the pinned tools, used by the image build and by a user install (completed 2026-12-04)
 - [x] **Phase 10.1.3.1: Installer diet** (INSERTED, experiment): the installer keeps its behavior with less code: no retry, no manifest, a smaller test suite (completed 2026-12-04)
-- [ ] **Phase 10.1.4: Shared core for host and image** (INSERTED, experiment): one `sbx_core` package holds the code the host commands and the image programs share: one `versions.env` reader, one command plumbing
+- [x] **Phase 10.1.4: Shared core for host and image** (INSERTED, experiment): one `sbx_core` package holds the code the host commands and the image programs share: one `versions.env` reader, one command plumbing (completed 2026-12-07)
 - [ ] **Phase 10.1.4.1: One layout for image and user install** (INSERTED, experiment): the image and a user install share one layout: three roots, one environment list, everything sbx owns under the prefix
 - [ ] **Phase 10.1.5: Agents and GSD through the installer** (INSERTED, experiment): Claude, Cursor and GSD install through the installer; a user install is one command, rerun on every workspace start
 - [ ] **Phase 10.1.6: Proxy and the user-install selfcheck** (INSERTED, experiment): proxy and root certificate support in the installer; `SBX_MODE` selects the container-only selfchecks
@@ -449,18 +449,18 @@ Plans:
 **Scope:** see `10.1.4-CONTEXT.md`. The layout itself is 10.1.4.1.
 **Requirements**: TBD
 **Depends on:** Phase 10.1.3.1
-**Plans:** 4 plans
+**Plans:** 4/4 plans complete
 
 Plans:
 **Wave 1**
-- [ ] 10.1.4-01-PLAN.md: tracer; `sbx_core` (cli, pins) and `sbx-install` on it end to end: its launcher finds the core in the image layout, the base image copies it in, same lines and exit codes, no catch-all; the core's own tests (wave 1)
+- [x] 10.1.4-01-PLAN.md: tracer; `sbx_core` (cli, pins) and `sbx-install` on it end to end: its launcher finds the core in the image layout, the base image copies it in, same lines and exit codes, no catch-all; the core's own tests (wave 1)
 
 **Wave 2** *(blocked on Wave 1 completion)*
-- [ ] 10.1.4-02-PLAN.md: `sbx-selfcheck` reads the pins through `sbx_core` (missing file still means no pins), its launcher finds the core, `/usr/local/lib/sbx-core` is a base root (wave 2)
-- [ ] 10.1.4-03-PLAN.md: the host commands run on `sbx_core`; `REPO_DIR` moves to `sbx/repo.py`, `sbx/cli.py` and `build.sh`'s reader go; the guard reads the core (wave 2)
+- [x] 10.1.4-02-PLAN.md: `sbx-selfcheck` reads the pins through `sbx_core` (missing file still means no pins), its launcher finds the core, `/usr/local/lib/sbx-core` is a base root (wave 2)
+- [x] 10.1.4-03-PLAN.md: the host commands run on `sbx_core`; `REPO_DIR` moves to `sbx/repo.py`, `sbx/cli.py` and `build.sh`'s reader go; the guard reads the core (wave 2)
 
 **Wave 3** *(blocked on Wave 2 completion)*
-- [ ] 10.1.4-04-PLAN.md: docs (and `.claude/CLAUDE.md` on its own branch), the dev-sandbox gate (no second copy), then `./host-test.sh` on the host (wave 3, checkpoint)
+- [x] 10.1.4-04-PLAN.md: docs (and `.claude/CLAUDE.md` on its own branch), the dev-sandbox gate (no second copy), then `./host-test.sh` on the host (wave 3, checkpoint)
 
 ### Phase 10.1.4.1: One layout for image and user install (INSERTED)
 
@@ -544,7 +544,7 @@ Phases execute in numeric order: 6 → 7 → 8 → 9 → 10 → 11
 | 10.1.2. Shared agent checks | v2.0 | 4/4 | Complete    | 2026-11-25 |
 | 10.1.3. Shared installer for the pinned tools | v2.0 | 8/8 | Complete    | 2026-12-04 |
 | 10.1.3.1. Installer diet | v2.0 | 2/2 | Complete    | 2026-12-04 |
-| 10.1.4. Shared core for host and image | v2.0 | 0/TBD | Not started | - |
+| 10.1.4. Shared core for host and image | v2.0 | 4/4 | Complete    | 2026-12-07 |
 | 10.1.4.1. One layout for image and user install | v2.0 | 0/TBD | Not started | - |
 | 10.1.5. Agents and GSD through the installer | v2.0 | 0/TBD | Not started | - |
 | 10.1.6. Proxy and the user-install selfcheck | v2.0 | 0/TBD | Not started | - |
