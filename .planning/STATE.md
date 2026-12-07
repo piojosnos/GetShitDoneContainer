@@ -2,20 +2,20 @@
 gsd_state_version: "1.0"
 milestone: v2.0
 milestone_name: Simple tooling
-current_phase: 10.1.4
+current_phase: 10.1.4.1
 current_phase_name: One layout for image and user install
 status: planning
-stopped_at: Phase 10.1.3.1 complete, ready to plan Phase 10.1.4
-last_updated: "2026-12-04T23:00:43.190Z"
-last_activity: 2026-12-04
-last_activity_desc: Phase 10.1.3.1 complete, transitioned to Phase 10.1.4
-state_head: dcaa5190fd24d4a70fcc9ffdb8de37276e841427
+stopped_at: Phase 10.1.4 complete, ready to plan Phase 10.1.4.1
+last_updated: "2026-12-07T20:58:29.470Z"
+last_activity: 2026-12-07
+last_activity_desc: Phase 10.1.4 complete, transitioned to Phase 10.1.4.1
+state_head: 1b0d71872a4df4808a498abb1c12be8eff0d602e
 progress:
-  total_phases: 18
-  completed_phases: 10
-  total_plans: 90
-  completed_plans: 90
-  percent: 63
+  total_phases: 19
+  completed_phases: 11
+  total_plans: 94
+  completed_plans: 94
+  percent: 65
 ---
 
 # Project State
@@ -25,19 +25,19 @@ progress:
 See: .planning/PROJECT.md (updated 2026-11-12)
 
 **Core value:** Rebuilding the image must reliably deliver new or updated tools into a project sandbox without losing the agent's login, settings, or history, and without the host mount hiding anything the image provides.
-**Current focus:** Phase 10.1.3.1 — Installer diet
+**Current focus:** Phase 10.1.4 — Shared core for host and image
 
 ## Current Position
 
-Phase: 10.1.4 — One layout for image and user install
+Phase: 10.1.4.1 — One layout for image and user install
 Plan: Not started
 Status: Ready to plan
-Last activity: 2026-12-04 — Phase 10.1.3.1 complete, transitioned to Phase 10.1.4
+Last activity: 2026-12-07 — Phase 10.1.4 complete, transitioned to Phase 10.1.4.1
 
 ## Performance Metrics
 
 **Velocity:**
-- Total plans completed: 179
+- Total plans completed: 183
 - Average duration: -
 - Total execution time: 0 hours
 
@@ -70,6 +70,7 @@ Last activity: 2026-12-04 — Phase 10.1.3.1 complete, transitioned to Phase 10.
 | 10.1.2 | 4 | - | - |
 | 10.1.3 | 8 | - | - |
 | 10.1.3.1 | 2 | - | - |
+| 10.1.4 | 4 | - | - |
 
 **Recent Trend:**
 - Last 5 plans: -
@@ -252,6 +253,10 @@ Last activity: 2026-12-04 — Phase 10.1.3.1 complete, transitioned to Phase 10.
 | Phase 10.1.3 P06 | 20min | 2 tasks | 3 files |
 | Phase 10.1.3 P07 | 20min | 2 tasks | 4 files |
 | Phase 10.1.3 P08 | 65min | 3 tasks | 2 files |
+| Phase 10.1.4 P01 | 35min | 2 tasks | 22 files |
+| Phase 10.1.4 P02 | 10min | 2 tasks | 7 files |
+| Phase 10.1.4 P03 | 12min | 2 tasks | 25 files |
+| Phase 10.1.4 P04 | n/a | 3 tasks | 4 files |
 
 ## Accumulated Context
 
@@ -499,6 +504,9 @@ Recent decisions affecting current work:
 - [Phase 10.1.3]: Plan 06: /usr/local/bin/gh stays a link to /opt/sbx/bin/gh because persisted sandbox git configs hold the old helper path; removing it needs a migration of those configs
 - [Phase 10.1.3]: Docs: the bump flow is change the version, build, paste the hash the mismatch prints; the README threat model row now names sbx-install and cursor/Dockerfile
 - [Phase 10.1.3]: 10.1.3-08: the retired-path sweep stays strict; the java-home test uses a neutral wrong JDK path
+- [Phase 10.1.4]: run_command in sbx_core catches only UsageError, SbxError, OSError and KeyboardInterrupt; a bug ends with Python's traceback
+- [Phase 10.1.4]: REPO_DIR lives in the host-only sbx/repo.py; sbx/cli.py is deleted and the host imports the plumbing from sbx_core
+- [Phase 10.1.4]: sbx_core docs follow the code; CLAUDE.md change on its own branch chore/claude-md-shared-core; host run 555 passed
 
 ### Pending Todos
 
@@ -577,8 +585,8 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-12-04T17:45:16.750Z
-Stopped at: Phase 10.1.3.1 complete, ready to plan Phase 10.1.4
+Last session: 2026-12-07T20:52:03.214Z
+Stopped at: Phase 10.1.4 complete, ready to plan Phase 10.1.4.1
 Resume file: None
 
 ## Operator Next Steps
