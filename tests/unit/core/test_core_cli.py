@@ -1,17 +1,12 @@
 # --------------------------------------------------------------------------------
-# Tests of run_command, the exit codes every sbx command shares
+# Tests of run_command, the exit codes every sbx program shares
 # --------------------------------------------------------------------------------
 # The action is a stand-in function that raises; nothing else is involved.
 # --------------------------------------------------------------------------------
 
-from sbx.cli import SbxError, UsageError, run_command
+import pytest
 
-
-def _raise(error: BaseException):
-    def action() -> None:
-        raise error
-
-    return action
+from sbx_core.cli import SbxError, UsageError, run_command
 
 
 # --------------------------------------------------------------------------------
@@ -64,3 +59,26 @@ def test_an_os_error_prints_its_message_on_one_line_and_exits_1(capsys):
     assert exit_code == 1
     assert captured.out == ""
     assert captured.err == "sbx-cmd1: [Errno 13] Permission denied: '/dir1'\n"
+
+
+# --------------------------------------------------------------------------------
+
+def test_an_error_that_is_not_a_refusal_propagates_and_prints_nothing(capsys):
+    with pytest.raises(ValueError):
+        run_command("sbx-cmd1", _raise(ValueError("boom1")))
+
+    captured = capsys.readouterr()
+
+    assert captured.out == ""
+    assert captured.err == ""
+
+
+# --------------------------------------------------------------------------------
+# TDL
+# --------------------------------------------------------------------------------
+
+def _raise(error: BaseException):
+    def action() -> None:
+        raise error
+
+    return action
