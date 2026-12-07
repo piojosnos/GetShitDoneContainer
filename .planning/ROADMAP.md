@@ -465,18 +465,19 @@ Plans:
 ### Phase 10.1.4.1: One layout for image and user install (INSERTED)
 
 **Goal:** The image and a user install share one layout with three configurable roots: `SBX_PREFIX` (tools and our own code; `/opt/sbx` in the image, `~/.sbx` for a user install), `SBX_STATE_DIR` (what the agents write) and `SBX_BEST_PRACTICES_DIR` (the practices clone). `sbx_core/layout.py` is the one list of paths and environment variables; the installer writes it as `<prefix>/etc/sbx-env.sh`, which the shells, the agent launcher and the Dockerfile `RUN` steps load. Everything sbx owns moves under the prefix, and `sbx-init` runs on either layout.
-**Scope:** see `10.1.4.1-CONTEXT.md` (draft decisions from the 10.1.4 discussion).
+**Scope:** see `10.1.4.1-CONTEXT.md`. One phase, three PRs in order: layout module, move under the prefix, `sbx-init` outside the container.
 **Requirements**: TBD
 **Depends on:** Phase 10.1.4
 **Plans:** 0 plans
 
 Plans:
-- [ ] TBD (run /gsd-discuss-phase 10.1.4.1 to confirm the draft and scope it)
+- [ ] TBD (run /gsd-plan-phase 10.1.4.1)
 
 ### Phase 10.1.5: Agents and GSD through the installer (INSERTED)
 
 **Goal:** Claude Code, ccusage, the Cursor agent and GSD install through the installer into the prefix, so the agent Dockerfiles call it too. A user install is one command that also runs `sbx-init`. Rerunning it on every workspace start restores what a restart wiped (system packages) and upgrades on new pins, while the state survives.
 **Carry-in from 10.1.3:** 10.1.3 sets `ENV NPM_CONFIG_PREFIX=/usr/local` in the base Dockerfile as a stopgap, because Node moved to `/opt/sbx/tools/node` and npm's global folder would move with it (breaking the CA `npmrc` step, `gsd-tools` on `PATH`, and `readlink -f /usr/local/bin/claude` in `claude/Dockerfile`). This phase decides where npm globals finally live and removes the stopgap.
+**Carry-in from 10.1.4.1:** `claude/managed-settings.json` hard-codes the practices clone and the Claude state folder, and installs into root-owned `/etc/claude-code/`. This phase generates it from `sbx_core/layout.py` and decides where a user install puts it.
 **Requirements**: TBD
 **Depends on:** Phase 10.1.4.1
 **Plans:** 0 plans
