@@ -30,7 +30,7 @@ A Docker-based sandbox for running AI coding agents (Claude Code and Cursor toda
 
 ## Languages
 
-- Python 3.12+: The host commands, `build.sh`, `clean.sh` and `host-test.sh` logic in `sbx/` (standard library only), run through uv; the selfcheck and init frameworks in the image; every test suite via pytest
+- Python 3.12+: The host commands, `build.sh`, `clean.sh` and `host-test.sh` logic in `sbx/`, with the code it shares with the image in `sbx_core/` (standard library only), run through uv; the selfcheck and init frameworks in the image; every test suite via pytest
 - Shell: the two-line `/bin/sh` launchers of the host commands (they hold no logic); in the image, the agent wrappers and the `sbx-*` commands in `base/bin/`
 - YAML: Docker Compose service definitions and Dockerfile linting configuration
 - Dockerfile: Multi-stage container image definitions for base, Claude agent, and Cursor agent images
@@ -46,7 +46,7 @@ A Docker-based sandbox for running AI coding agents (Claude Code and Cursor toda
 
 ## Frameworks
 
-- pytest 9.2.0: Test framework for every suite (`tests/unit/sbx`, `tests/unit/init`, `tests/unit/selfcheck`, `tests/guard`, `tests/integration`)
+- pytest 9.2.0: Test framework for every suite (`tests/unit/sbx`, `tests/unit/init`, `tests/unit/selfcheck`, `tests/unit/install`, `tests/unit/core`, `tests/guard`, `tests/integration`)
 - uv run pytest: Test runner in the dev sandbox; configured in `pyproject.toml` with no cache provider. On the host, `./host-test.sh` runs `tests/unit/sbx`, `tests/integration` and `tests/guard` through uv; a bare `uv run` on the host is never used, because the repo `.venv` belongs to the dev sandbox
 - Docker multi-stage builds: Base image (`sbx-base`) layered with agent-specific configurations (`sbx-claude`, `sbx-cursor`)
 - Dockerfile with BuildKit cache mounts: Optional certificate injection during build via bind mounts
@@ -87,7 +87,8 @@ A Docker-based sandbox for running AI coding agents (Claude Code and Cursor toda
 - `.dockerignore`: Files excluded from Docker build context
 - `.hadolint.yaml`: Hadolint configuration
 - `.shellcheckrc`: Shellcheck configuration for the host launchers and the image's shell commands
-- `sbx/`: The host Python modules, one per command (`add.py`, `start.py`, `upgrade.py`, ...) plus shared ones (`registry.py`, `names.py`, `docker.py`, `cli.py`); standard library only
+- `sbx/`: The host Python modules, one per command (`add.py`, `start.py`, `upgrade.py`, ...) plus shared ones (`registry.py`, `names.py`, `docker.py`, `repo.py`); standard library and `sbx_core` only
+- `sbx_core/`: The code every sbx program needs, host or image: `cli.py` (`SbxError`, `UsageError`, `print_notice`, `run_command`) and `pins.py` (`read_pins`, the one `versions.env` reader); standard library only; the host imports it from the checkout, the image copies it to `/usr/local/lib/sbx-core/sbx_core/`, and the `sbx-install` and `sbx-selfcheck` launchers put that directory on their import path
 - `bin/`, `build.sh`, `clean.sh`, `host-test.sh`: Two-line launchers; each `exec`s `uv run` on the module of the same name in `sbx/`
 - `build.sh` (`sbx/build.py`): Main build orchestration; reads `versions.env` as text, collects pins, optionally injects extra CA certificates, builds three images in sequence
 - `~/.config/sbx/sandboxes/NAME.json`: The registry entry of a sandbox, JSON with `path` and `agent`, outside every mount; parsed as data, never run
@@ -203,7 +204,7 @@ A Docker-based sandbox for running AI coding agents (Claude Code and Cursor toda
 - Under `set -e`, a function called with `||` runs without `set -e`; make it return on its own failures: `mkdir -p "$dir" || return 1`
 - Fail closed: an input the script cannot use (missing config, invalid name) stops with an error (never skip silently)
 - Exit codes: 0 for success, 1 for failure, 2 for usage error
-- A host command raises `SbxError` (or `UsageError` for a wrong argument); `run_command` in `sbx/cli.py` prints `COMMAND: message` or one `Usage:` line to stderr and returns 1 or 2
+- A host command or `sbx-install` raises `SbxError` (or `UsageError` for a wrong argument); `run_command` in `sbx_core/cli.py` prints `COMMAND: message` or one `Usage:` line to stderr and returns 1 or 2; any other exception is a bug and ends with Python's traceback
 - A failing `sbx-init` step returns `failed(problem, hint)`; the runner prints `FAIL: NAME: problem` and a `fix:` line under it, then stops. The commands in `base/bin/` print `[sbx] ERROR: ...` to stderr
 - Guards and tests: pytest reports the failures; a failed integration step is named by a `STEP FAILED: ...` note under the assertion
 - A check function returns a `CheckResult` object with `passed` bool, `detail` string (on success), and `hint` string (on failure)
@@ -216,7 +217,7 @@ A Docker-based sandbox for running AI coding agents (Claude Code and Cursor toda
 
 - `echo` for informational output (visible to user)
 - `echo "..." >&2` for errors (to stderr)
-- Host command messages are prefixed with the command name (`print_notice` in `sbx/cli.py`)
+- Host command messages are prefixed with the command name (`print_notice` in `sbx_core/cli.py`)
 - Guard and test output: pytest `-v` lines; `./host-test.sh` keeps them in `host-test.log` as they come
 - Terse output; avoid logging at debug level in shipped scripts
 - `logging` module for real logging (when needed; this codebase uses minimal logging)
@@ -255,7 +256,7 @@ A Docker-based sandbox for running AI coding agents (Claude Code and Cursor toda
 - Library exit is implicit: functions return non-zero on failure
 - Globals exported only when needed for subprocesses: `export SBX_CONFIG_DIR`
 - Modules contain business logic; a launcher stays thin and calls into modules. A host module defines `main()` and ends with a `Main / Entry Point` block, so its launcher and its tests call the same function
-- Host modules in `sbx/` import only the standard library
+- Host modules in `sbx/` import only the standard library and `sbx_core`; `sbx_core` imports only the standard library
 - Shared setup (fixtures, helpers) in conftest.py; test files hold assertions
 - Check functions injected with dependencies (environment maps, paths) for testability
 - One module, one topic; split large modules by responsibility
@@ -278,7 +279,7 @@ A Docker-based sandbox for running AI coding agents (Claude Code and Cursor toda
 
 ## Testing
 
-- Every suite is pytest: `tests/unit/sbx` and `tests/guard` run in the dev sandbox and in `./host-test.sh`; `tests/unit/init` and `tests/unit/selfcheck` run in the dev sandbox only; `tests/integration` runs only through `./host-test.sh` on the host, with Docker
+- Every suite is pytest: `tests/unit/sbx` and `tests/guard` run in the dev sandbox and in `./host-test.sh`; `tests/unit/init`, `tests/unit/selfcheck`, `tests/unit/install` and `tests/unit/core` run in the dev sandbox only; `tests/integration` runs only through `./host-test.sh` on the host, with Docker
 - An integration test is a scenario: one test function, its steps are `with step("..."):` blocks in code order, the first failed step ends it and is named, scenarios never depend on each other, and every scenario runs for both agents through `AgentSpec`
 - The `sandbox` fixture brings the shared test sandbox to "running, init done" before each scenario
 - Shared helpers: `step()`, `run_sbx` and `docker_exec` in `tests/integration/scenario_helpers.py`; per-agent data in `tests/integration/agent_specs.py`; `DockerRecorder` and the registry writers in `tests/unit/sbx/sbx_helpers.py`; the file helpers of the guard (`nowhere_matches`) in `tests/guard/guard_helpers.py`
