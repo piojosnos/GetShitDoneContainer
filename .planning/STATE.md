@@ -5,17 +5,17 @@ milestone_name: Simple tooling
 current_phase: 10.1.4
 current_phase_name: One layout for image and user install
 status: planning
-stopped_at: Phase 10.1.3.1 complete, ready to plan Phase 10.1.4
-last_updated: "2026-12-04T23:00:43.190Z"
+stopped_at: Phase 10.1.4 context gathered
+last_updated: "2026-12-07T06:31:11.879Z"
 last_activity: 2026-12-04
 last_activity_desc: Phase 10.1.3.1 complete, transitioned to Phase 10.1.4
-state_head: dcaa5190fd24d4a70fcc9ffdb8de37276e841427
+state_head: 3f798669b8a4b1ea50366703992122f023f76916
 progress:
-  total_phases: 18
+  total_phases: 19
   completed_phases: 10
   total_plans: 90
   completed_plans: 90
-  percent: 63
+  percent: 53
 ---
 
 # Project State
@@ -577,9 +577,9 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-12-04T17:45:16.750Z
-Stopped at: Phase 10.1.3.1 complete, ready to plan Phase 10.1.4
-Resume file: None
+Last session: 2026-12-07T06:31:11.656Z
+Stopped at: Phase 10.1.4 context gathered
+Resume file: .planning/phases/10.1.4-shared-core-for-host-and-image/10.1.4-CONTEXT.md
 
 ## Operator Next Steps
 
