@@ -3,17 +3,17 @@ gsd_state_version: "1.0"
 milestone: v2.0
 milestone_name: Simple tooling
 current_phase: 10.1.4
-current_phase_name: One layout for image and user install
-status: planning
+current_phase_name: shared-core-for-host-and-image
+status: executing
 stopped_at: Phase 10.1.4 context gathered
-last_updated: "2026-12-07T06:31:11.879Z"
+last_updated: "2026-12-07T16:28:14.965Z"
 last_activity: 2026-12-04
 last_activity_desc: Phase 10.1.3.1 complete, transitioned to Phase 10.1.4
-state_head: 3f798669b8a4b1ea50366703992122f023f76916
+state_head: 41273b950e847b9ee6948269fca7caf974a4504f
 progress:
   total_phases: 19
   completed_phases: 10
-  total_plans: 90
+  total_plans: 94
   completed_plans: 90
   percent: 53
 ---
@@ -29,9 +29,9 @@ See: .planning/PROJECT.md (updated 2026-11-12)
 
 ## Current Position
 
-Phase: 10.1.4 — Shared core for host and image
+Phase: 10.1.4 (shared-core-for-host-and-image) — READY TO EXECUTE
 Plan: Not started
-Status: Ready to plan
+Status: Ready to execute
 Last activity: 2026-12-04 — Phase 10.1.3.1 complete, transitioned to Phase 10.1.4
 
 ## Performance Metrics
