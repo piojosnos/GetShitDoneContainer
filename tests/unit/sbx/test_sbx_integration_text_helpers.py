@@ -16,7 +16,7 @@ import test_images_match_versions as images_match
 import test_owner_fix as owner_fix
 import test_pin_digests as pin_digests
 from agent_specs import CLAUDE_SPEC, CURSOR_SPEC
-from sbx.build import read_pins
+from sbx_core.pins import read_pins
 from scenario_helpers import REPO_DIR
 
 _DIGEST_1 = "sha256:" + "1" * 64
