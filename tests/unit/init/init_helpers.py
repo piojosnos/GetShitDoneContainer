@@ -11,7 +11,7 @@ import subprocess
 from pathlib import Path
 
 import init_runner
-from sbx_core.layout import Layout
+from sbx_core.layout import ENV_LOADED_NAME, ROOT_NAME_LIST, Layout
 from sbx_install.env_file import write_env_file
 
 REPO_DIR = Path(__file__).resolve().parents[3]
@@ -121,6 +121,11 @@ def write_layout(tmp_path: Path) -> Layout:
 def bash_environment(extra_map: dict[str, str]) -> dict[str, str]:
     environment = dict(os.environ)
     environment.pop("BASH_ENV", None)
+    environment.pop(ENV_LOADED_NAME, None)
+
+    for root_name in ROOT_NAME_LIST:
+        environment.pop(root_name, None)
+
     environment.update(extra_map)
 
     return environment
