@@ -2,21 +2,20 @@
 # Tests of the agent wrappers sbx-claude and sbx-cursor and the sbx-run-agent
 # script they share
 # --------------------------------------------------------------------------------
-# The real scripts run under bash. SBX_INIT_MARKER and SBX_AGENT_BIN_DIR point
-# into tmp_path, and a stand-in agent in the agents directory records how it ran.
+# The real scripts run under bash with a real sbx-env.sh for roots in tmp_path, and
+# a stand-in agent in the agents directory records how it ran.
 # The repo's base/bin goes first on the PATH, so the agent wrappers find the repo copy
 # of sbx-run-agent ahead of any installed one.
 # --------------------------------------------------------------------------------
 
 import os
-import re
 import subprocess
 from pathlib import Path
 
 import pytest
 
-import paths
-from init_helpers import REPO_DIR, write_stand_in
+from init_helpers import REPO_DIR, bash_environment, write_layout, write_stand_in
+from sbx_core.layout import ENV_FILE_MISSING_FIX_TEXT, LAYOUT_FIX_TEXT
 
 AGENT_WRAPPER_CASE_LIST = [
     ("claude", "claude/bin/sbx-claude", "sbx-claude"),
@@ -38,26 +37,32 @@ exit 7"""
 # --------------------------------------------------------------------------------
 
 def make_sandbox(tmp_path: Path, agent_name: str) -> dict:
-    agent_bin_dir = tmp_path / "agents" / "bin"
-    agent_bin_dir.mkdir(parents=True)
+    layout = write_layout(tmp_path)
+    layout.agent_bin_dir.mkdir(parents=True)
     record_file = tmp_path / "record1.txt"
-    write_stand_in(agent_bin_dir, agent_name, STAND_IN_BODY.replace("AGENT", agent_name))
+    write_stand_in(layout.agent_bin_dir, agent_name, STAND_IN_BODY.replace("AGENT", agent_name))
 
     return {
-        "agent_bin_dir": agent_bin_dir,
+        "layout": layout,
+        "agent_bin_dir": layout.agent_bin_dir,
         "record_file": record_file,
-        "marker_file": tmp_path / "init-done1",
+        "marker_file": layout.init_marker_file,
     }
 
 
 # --------------------------------------------------------------------------------
 
-def run_agent_wrapper(script_path: str, sandbox: dict, argument_list: list[str]):
-    environment = dict(os.environ)
-    environment["SBX_INIT_MARKER"] = str(sandbox["marker_file"])
-    environment["SBX_AGENT_BIN_DIR"] = str(sandbox["agent_bin_dir"])
-    environment["RECORD_FILE"] = str(sandbox["record_file"])
-    environment["PATH"] = str(REPO_DIR / "base" / "bin") + os.pathsep + os.environ["PATH"]
+def run_agent_wrapper(script_path: str, sandbox: dict, argument_list: list[str], with_prefix: bool = True):
+    environment = bash_environment(
+        {
+            "HOME": str(sandbox["layout"].home_dir),
+            "RECORD_FILE": str(sandbox["record_file"]),
+            "PATH": f"{REPO_DIR / 'base' / 'bin'}:/usr/bin:/bin",
+        }
+    )
+
+    if with_prefix:
+        environment["SBX_PREFIX"] = str(sandbox["layout"].prefix_dir)
 
     return subprocess.run(
         ["bash", str(REPO_DIR / script_path), *argument_list],
@@ -83,14 +88,7 @@ def code_line_list(script_path: str) -> list[str]:
     return kept_line_list
 
 
-# --------------------------------------------------------------------------------
-
-def default_text(script_path: str, variable_name: str) -> str:
-    script_text = (REPO_DIR / script_path).read_text()
-    match = re.search(variable_name + r"=\$\{[A-Z_]+:-([^}]*)\}", script_text)
-    assert match is not None
-
-    return match.group(1)
+# 
 
 
 # --------------------------------------------------------------------------------
@@ -148,12 +146,49 @@ def test_with_the_marker_the_agent_runs_from_the_agents_dir_with_every_argument(
 
 
 # --------------------------------------------------------------------------------
-# The shell literals equal the Python paths
+# Without the layout
 # --------------------------------------------------------------------------------
 
-def test_the_sbx_run_agent_defaults_equal_the_python_paths():
-    assert default_text(RUN_AGENT_PATH, "initMarker") == str(paths.INIT_MARKER_FILE)
-    assert default_text(RUN_AGENT_PATH, "agentBinDir") == str(paths.AGENT_BIN_DIR)
+@pytest.mark.parametrize("agent_name,script_path,agent_wrapper_name", AGENT_WRAPPER_CASE_LIST, ids=AGENT_WRAPPER_IDS)
+def test_without_sbx_prefix_the_agent_wrapper_refuses_and_never_starts_the_agent(
+    tmp_path, agent_name, script_path, agent_wrapper_name
+):
+    sandbox = make_sandbox(tmp_path, agent_name)
+    sandbox["marker_file"].write_text("")
+
+    result = run_agent_wrapper(script_path, sandbox, [], with_prefix=False)
+
+    assert result.returncode == 1
+    assert result.stderr == f"{agent_wrapper_name}: SBX_PREFIX is not set; {LAYOUT_FIX_TEXT}\n"
+    assert not sandbox["record_file"].exists()
+
+
+# --------------------------------------------------------------------------------
+
+@pytest.mark.parametrize("agent_name,script_path,agent_wrapper_name", AGENT_WRAPPER_CASE_LIST, ids=AGENT_WRAPPER_IDS)
+def test_without_the_env_file_the_agent_wrapper_refuses_and_never_starts_the_agent(
+    tmp_path, agent_name, script_path, agent_wrapper_name
+):
+    sandbox = make_sandbox(tmp_path, agent_name)
+    sandbox["marker_file"].write_text("")
+    env_file = sandbox["layout"].env_file
+    env_file.unlink()
+
+    result = run_agent_wrapper(script_path, sandbox, [])
+
+    assert result.returncode == 1
+    assert result.stderr == f"{agent_wrapper_name}: {env_file} is missing; {ENV_FILE_MISSING_FIX_TEXT}\n"
+    assert not sandbox["record_file"].exists()
+
+
+# --------------------------------------------------------------------------------
+
+def test_the_env_file_path_in_sbx_run_agent_is_the_layout_one(tmp_path):
+    layout = write_layout(tmp_path)
+    script_text = (REPO_DIR / RUN_AGENT_PATH).read_text()
+    relative_path = layout.env_file.relative_to(layout.prefix_dir)
+
+    assert f"envFile=$SBX_PREFIX/{relative_path}" in script_text
 
 
 # --------------------------------------------------------------------------------
