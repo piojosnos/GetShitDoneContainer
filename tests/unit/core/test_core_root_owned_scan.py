@@ -10,7 +10,7 @@ from pathlib import Path
 
 import pytest
 
-from helpers import write_file
+from core_helpers import write_file
 from sbx_core import root_owned_scan
 
 
