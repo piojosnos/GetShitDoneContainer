@@ -90,12 +90,12 @@ What trusts the root, and how:
 | npm and GSD | `cafile` in `/usr/local/etc/npmrc` |
 | pip in a venv | `cert` in `/etc/pip.conf` |
 | uv | `system-certs = true` in `/etc/uv/uv.toml` |
-| Node programs | `NODE_EXTRA_CA_CERTS`, set by `/etc/bash.bashrc` |
+| Node programs | `NODE_EXTRA_CA_CERTS`, set by `sbx-env.sh` (see "The layout") |
 
 - The Cursor CLI trusts the extra root through the system store, and the build downloads it from `downloads.cursor.com`.
 - `/etc/sbx/extra-ca.pem` holds the added certificates, and `/etc/sbx/extra-ca-fingerprints` their SHA-256 fingerprints, one per line, as `build.sh` computed them. Both exist only in an image built with a root.
 - The trade-off: the images trust anything the proxy signs (see "Threat model").
-- Known limit: a Node program run by a non-interactive `docker exec` does not get `NODE_EXTRA_CA_CERTS`. Run it from `sbx-shell`.
+- Known limit: a Node program started by a `docker exec` that runs no bash does not get `NODE_EXTRA_CA_CERTS`. Run it through `bash -c` or from `sbx-shell`.
 
 `sbx-selfcheck` in a sandbox shell confirms that each fingerprint in `/etc/sbx/extra-ca-fingerprints` is in the system store and in Java `cacerts` (its `extra-ca-system-bundle` and `extra-ca-java-cacerts` lines). A root lost in the build fails there, and so does a root installed without its recorded fingerprint; with neither it prints `no extra root certificate requested`. The commands below also prove each tool gets through the proxy.
 
@@ -167,9 +167,25 @@ To change the agent of a sandbox, no command does it. Either:
 
 The files stay either way. The login of the other agent starts empty, in its own `state/` directory.
 
+### The layout
+
+Three roots hold every path. `sbx_core/layout.py` derives each other path and variable from them and `HOME`.
+
+| Root | Holds | Image | User install |
+|---|---|---|---|
+| `SBX_PREFIX` | tools and our own code; safe to delete and reinstall | `/opt/sbx` | `~/.sbx` |
+| `SBX_STATE_DIR` | logins, history, caches the agents write | `/home/sandbox/workspace/state` | `~/.sbx-state` |
+| `SBX_BEST_PRACTICES_DIR` | the best-practices clone | `/home/sandbox/workspace/best-practices` | `~/best-practices` |
+
+- `sbx-install` writes every path and variable into `<prefix>/etc/sbx-env.sh`, with the three roots in it. Only the installer has defaults (the user-install column).
+- Every bash loads that file: `BASH_ENV` for `bash -c` and scripts, `/etc/bash.bashrc` for interactive shells, and `sbx-run-agent` before an agent starts.
+- The image sets only the three roots and `BASH_ENV` as Docker ENV. A `docker exec` that runs no bash (`sh -c`, a bare command) gets neither the variables nor `/opt/sbx/bin` on the PATH. Open a shell with `sbx-shell`, or run the command through `bash -c`.
+- `sbx-init`, `sbx-run-agent` and `sbx-selfcheck` refuse with a `layout` line and a `fix:` line when a root is unset or relative, when the file is missing, or when this shell did not load it.
+- The base build stops when a shell does not load the file, so a broken image is not produced.
+
 ### What lives where
 
-`$SBX_DIR` is the sandbox directory you registered and `$SBX_NAME` is the sandbox name:
+`$SBX_DIR` is the sandbox directory you registered and `$SBX_NAME` is the sandbox name. The env var column comes from `sbx-env.sh`:
 
 | On the host | In the container | Env var |
 |---|---|---|
@@ -238,7 +254,7 @@ A Claude sandbox runs 4 steps (1, 2, 4, 5); a Cursor sandbox runs 5.
 A full pass in a Claude sandbox:
 
 ```text
-OK: state-dirs: shell, gh, git, cache/npm, cache/uv, m2, claude exist under /home/sandbox/workspace/state
+OK: state-dirs: shell, gh, git, cache/npm, cache/uv, m2 exist under /home/sandbox/workspace/state
 OK: claude-gsd-sync: the GSD installer finished into /home/sandbox/workspace/state/claude
 OK: state-owner: 0 paths given back to sandbox
 OK: claude-best-practices-links: 4 skills linked from /home/sandbox/workspace/best-practices/generated/claude, rules linked
@@ -248,7 +264,7 @@ sbx-init: 4 steps passed; run sbx-selfcheck to check the sandbox
 The same run with no clone yet:
 
 ```text
-OK: state-dirs: shell, gh, git, cache/npm, cache/uv, m2, claude exist under /home/sandbox/workspace/state
+OK: state-dirs: shell, gh, git, cache/npm, cache/uv, m2 exist under /home/sandbox/workspace/state
 OK: claude-gsd-sync: the GSD installer finished into /home/sandbox/workspace/state/claude
 OK: state-owner: 0 paths given back to sandbox
 FAIL: claude-best-practices-links: no best-practices clone at /home/sandbox/workspace/best-practices
@@ -440,7 +456,7 @@ sbx-selfcheck: 54 checks, 1 failed
 - Each FAIL line has a `fix:` line under it. When the fix is on the host, it says so and gives the command, such as `sbx-upgrade NAME`.
 - Exit status 0 means every check passed.
 - It changes nothing, apart from a test file it makes and removes in `state/`.
-- The base image holds the runner and the shared checks (tools and pins, the init marker, user and home, git, environment, state directory, image paths, extra root certificates), one file per concern in `/usr/local/lib/sbx-selfcheck/checks/`; the runner loads the files in name order. Adding a check is adding a file. The Claude and Cursor images add their own checks in `/etc/sbx/selfcheck.d/claude/` and `/etc/sbx/selfcheck.d/cursor/`. The checks every agent has (environment, home links, login file, GSD sync, best-practices links, image ownership, protected paths, versions line) come from one builder, `agent_check_list` in `agent_checks.py`, which turns the agent description into those eight checks; each agent image loads them through one file, `030_agent_checks.py`. Each agent keeps a file per concern only for its own checks: the CLI version and that the agent is off the PATH, and for Claude ccusage, no home copy and the managed settings, for Cursor self-update off. The agent description, `AGENT` (an `AgentDescription`: name, home link names, login file name and hint, environment variable names, image roots, versions line fields, GSD agent option; it holds names only, and its paths come from the layout when a step or check runs), sits in one library file per agent, `claude_shared.py` or `cursor_shared.py`, in `/usr/local/lib/sbx-agents/`; both launchers put that directory on the import path, and neither loads it as a step or check. `sbx-init` builds each agent's GSD sync and best-practices links steps from the same description (`agent_steps.py`), one file each, `050_gsd_sync.py` and `900_best_practices_links.py`, so the shared `800_state_owner` step runs between them. A new agent writes its description and its own checks. The checks that walk directories (the image ownership and protected-paths checks and the root-owned state scan) share one walker, `tree_walk.py` in the shared core, and keep their rule in a hook. `sbx-init` and `sbx-selfcheck` share one module of the shared core, `step_files.py`, that loads a numbered file's list, runs each entry so an error becomes a FAIL line, and prints the lines; only the words differ (`STEP_LIST` and `OK` for `sbx-init`, `CHECK_LIST` and `PASS` for `sbx-selfcheck`). The image checks walk root directories (base: `/usr/local/lib/sbx-core`, `/usr/local/lib/sbx-agents`, `/usr/local/lib/sbx-install`, `/usr/local/lib/sbx-init`, `/usr/local/lib/sbx-selfcheck`, `/etc/sbx`, `/opt/sbx` (the tools, their links and the agents directory) and the `sbx-*` commands; Claude: `/etc/claude-code`; Cursor: `/usr/local/lib/cursor-agent`) and require root ownership, no group or other write, and an executable bit on directories, `sbx-*` commands and the three launchers (`sbx-selfcheck`, `sbx-init` and `sbx-install`), so a new file is covered with no list to update.
+- The base image holds the runner and the shared checks (tools and pins, the init marker, user and home, git, environment, state directory, image paths, extra root certificates), one file per concern in `/usr/local/lib/sbx-selfcheck/checks/`; the runner loads the files in name order. Adding a check is adding a file. The `env-layout` check compares each variable of the layout with the environment of the shell. The Claude and Cursor images add their own checks in `/etc/sbx/selfcheck.d/claude/` and `/etc/sbx/selfcheck.d/cursor/`. The checks every agent has (environment, home links, login file, GSD sync, best-practices links, image ownership, protected paths, versions line) come from one builder, `agent_check_list` in `agent_checks.py`, which turns the agent description into those eight checks; each agent image loads them through one file, `030_agent_checks.py`. Each agent keeps a file per concern only for its own checks: the CLI version and that the agent is off the PATH, and for Claude ccusage, no home copy and the managed settings, for Cursor self-update off. The agent description, `AGENT` (an `AgentDescription`: name, home link names, login file name and hint, environment variable names, image roots, versions line fields, GSD agent option; it holds names relative to the roots, and the layout turns them into paths when a step or check runs), sits in one library file per agent, `claude_shared.py` or `cursor_shared.py`, in `/usr/local/lib/sbx-agents/`; both launchers put that directory on the import path, and neither loads it as a step or check. `sbx-init` builds each agent's GSD sync and best-practices links steps from the same description (`agent_steps.py`), one file each, `050_gsd_sync.py` and `900_best_practices_links.py`, so the shared `800_state_owner` step runs between them. A new agent writes its description and its own checks. The checks that walk directories (the image ownership and protected-paths checks and the root-owned state scan) share one walker, `tree_walk.py` in the shared core, and keep their rule in a hook. `sbx-init` and `sbx-selfcheck` share one module of the shared core, `step_files.py`, that loads a numbered file's list, runs each entry so an error becomes a FAIL line, and prints the lines; only the words differ (`STEP_LIST` and `OK` for `sbx-init`, `CHECK_LIST` and `PASS` for `sbx-selfcheck`). The image checks walk root directories (base: `/usr/local/lib/sbx-core`, `/usr/local/lib/sbx-agents`, `/usr/local/lib/sbx-install`, `/usr/local/lib/sbx-init`, `/usr/local/lib/sbx-selfcheck`, `/etc/sbx`, `/opt/sbx` (the tools, their links and the agents directory) and the `sbx-*` commands; Claude: `/etc/claude-code`; Cursor: `/usr/local/lib/cursor-agent`) and require root ownership, no group or other write, and an executable bit on directories, `sbx-*` commands and the three launchers (`sbx-selfcheck`, `sbx-init` and `sbx-install`), so a new file is covered with no list to update.
 - A fresh sandbox fails the init marker check until you run `sbx-init`, and the login and git identity checks until you log in and run `sbx-gh-login`.
 - In a container made by hand with `docker run`, the checks that need the sandbox's mounts fail and say to start it with `sbx-start`.
 
@@ -574,7 +590,7 @@ docker run --rm sbx-claude:local /opt/sbx/agents/bin/claude --version
 | `CERTIFICATE_VERIFY_FAILED` from `sbx-install`, or `curl: (60) SSL certificate problem`, during the build | Behind a company proxy, set `SBX_CA_CERT` (see "Behind a company HTTPS proxy"). If it is set, run `echo "$SBX_CA_CERT"` in the shell that ran the build: a missing `export`, or another terminal, loses it. |
 | `build.sh: SBX_CA_CERT ...` | The rest of the line says what is wrong with the variable or the file. It must be an absolute path to a readable PEM file. Nothing was built. |
 | `sha256 mismatch` from `sbx-install` during the build | A version pin was changed without its hashes, or the download is not the file the pin names. See "Bump a version or add a tool". |
-| `UNABLE_TO_VERIFY_LEAF_SIGNATURE` from a Node program run with `docker exec` | Run it from `sbx-shell`, or pass `-e NODE_EXTRA_CA_CERTS=/etc/sbx/extra-ca.pem` to `docker exec`. |
+| `UNABLE_TO_VERIFY_LEAF_SIGNATURE` from a Node program started by a `docker exec` that runs no bash | Run it through `bash -c` or from `sbx-shell`, or pass `-e NODE_EXTRA_CA_CERTS=/etc/sbx/extra-ca.pem` to `docker exec`. |
 | `ccusage` cannot fetch its price table behind a company proxy | Add `--offline`. |
 | `overlaps the registry directory`, `overlaps the tools clone` or `overlaps the directory of sandbox` | Pick a directory of its own for the sandbox. |
 | `required variable SBX_DIR is missing a value` | Only the raw Compose commands read `SBX_NAME` and `SBX_DIR` from your terminal; export both, or use the `sbx-*` commands. |
