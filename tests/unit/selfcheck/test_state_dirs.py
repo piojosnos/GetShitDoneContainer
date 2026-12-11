@@ -11,6 +11,7 @@ import pytest
 
 from helpers import load_shared_check
 from sbx_core import hints
+from sbx_core.layout import STATE_DIR_NAME_LIST
 
 state_dirs = load_shared_check("030_state_dirs")
 
@@ -28,34 +29,23 @@ def make_state_dirs(state1: Path, name_list: list[str]) -> None:
 # State directories and writable
 # --------------------------------------------------------------------------------
 
-def test_state_dirs_pass_when_base_and_extra_dirs_exist(tmp_path):
+def test_state_dirs_pass_when_every_listed_dir_exists(tmp_path):
     state1 = tmp_path / "state1"
-    make_state_dirs(state1, ["shell", "gh", "git", "cache/npm", "m2"])
+    make_state_dirs(state1, STATE_DIR_NAME_LIST)
 
-    result = state_dirs.state_dirs_result(state1, "cache/npm m2")
+    result = state_dirs.state_dirs_result(state1)
 
     assert result.passed
-
-
-# --------------------------------------------------------------------------------
-
-def test_a_name_listed_twice_is_checked_once_and_listed_once(tmp_path):
-    state1 = tmp_path / "state1"
-    make_state_dirs(state1, ["shell", "gh", "git", "claude"])
-
-    result = state_dirs.state_dirs_result(state1, "claude claude")
-
-    assert result.passed
-    assert result.detail == f"shell, gh, git, claude exist under {state1}"
+    assert result.detail == f"shell, gh, git, cache/npm, cache/uv, m2 exist under {state1}"
 
 
 # --------------------------------------------------------------------------------
 
 def test_state_dirs_fail_naming_the_missing_dir(tmp_path):
     state1 = tmp_path / "state1"
-    make_state_dirs(state1, ["shell", "gh", "git", "cache/npm"])
+    make_state_dirs(state1, ["shell", "gh", "git", "cache/npm", "cache/uv"])
 
-    result = state_dirs.state_dirs_result(state1, "cache/npm m2")
+    result = state_dirs.state_dirs_result(state1)
 
     assert not result.passed
     assert "m2" in result.detail

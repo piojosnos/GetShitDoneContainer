@@ -13,9 +13,9 @@ from pathlib import Path
 import pytest
 
 import init_runner
-import paths
 from agent_specs import AGENT_SPEC_BY_NAME_MAP
 from init_helpers import REPO_DIR
+from sbx_core.layout import Layout
 
 NAME_PATTERN = re.compile(r"^[a-z0-9]+(-[a-z0-9]+)*$")
 NAME_FILE_PATTERN = re.compile(r"^[0-9]{3}_[a-z0-9_]+\.py$")
@@ -167,8 +167,9 @@ def test_the_shared_step_file_module_reaches_the_image_and_sbx_init_can_import_i
 @pytest.mark.parametrize("agent_name", ["claude", "cursor"])
 def test_each_agent_dockerfile_copies_its_own_steps(agent_name):
     text = dockerfile_text(agent_name)
+    agent_steps_dir = Layout(Path("/prefix1"), Path("/state1"), Path("/best-practices1"), Path("/home1")).agent_steps_dir
 
-    assert f"COPY --chmod=644 {agent_name}/init/*.py {paths.AGENT_STEPS_DIR}/{agent_name}/" in text
+    assert f"COPY --chmod=644 {agent_name}/init/*.py {agent_steps_dir}/{agent_name}/" in text
 
 
 # --------------------------------------------------------------------------------

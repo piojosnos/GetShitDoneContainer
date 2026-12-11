@@ -6,7 +6,14 @@
 
 import pytest
 
-from sbx_core.layout import LAYOUT_FIX_TEXT, LayoutError, layout_from_environment, layout_value_by_name_map
+from sbx_core.layout import (
+    ENV_FILE_MISSING_FIX_TEXT,
+    LAYOUT_FIX_TEXT,
+    LayoutError,
+    layout_from_environment,
+    layout_value_by_name_map,
+    require_env_file,
+)
 
 _BASE_NAME_LIST = [
     "SBX_ENV_LOADED",
@@ -80,6 +87,48 @@ def test_the_value_map_lists_the_names_in_order_and_adds_the_optional_groups_las
     assert list(base_map) == _BASE_NAME_LIST
     assert list(full_map) == _BASE_NAME_LIST + ["NODE_EXTRA_CA_CERTS", "LANG", "PROMPT_COMMAND"]
     assert base_map["SBX_INIT_MARKER"] == str(tmp_path / "home1" / ".sbx-init-done")
+
+
+# --------------------------------------------------------------------------------
+
+@pytest.mark.parametrize(
+    "file_exists,loaded_text,problem_suffix,fix_kind",
+    [
+        (False, "1", "is missing", "missing"),
+        (True, "", "is not loaded in this shell", "loaded"),
+        (True, "0", "is not loaded in this shell", "loaded"),
+        (True, "1", None, None),
+    ],
+    ids=["missing", "not-loaded", "loaded-other", "loaded"],
+)
+def test_require_env_file_refuses_a_missing_or_unloaded_file_and_passes_a_loaded_one(
+    tmp_path, file_exists, loaded_text, problem_suffix, fix_kind
+):
+    environment_map = roots_environment(tmp_path)
+    layout1 = layout_from_environment(environment_map)
+
+    if file_exists:
+        layout1.env_file.parent.mkdir(parents=True)
+        layout1.env_file.write_text("")
+
+    if loaded_text:
+        environment_map["SBX_ENV_LOADED"] = loaded_text
+
+    if problem_suffix is None:
+        require_env_file(layout1, environment_map)
+
+        return
+
+    with pytest.raises(LayoutError) as error1:
+        require_env_file(layout1, environment_map)
+
+    expected_fix = ENV_FILE_MISSING_FIX_TEXT
+
+    if fix_kind == "loaded":
+        expected_fix = f"open a new shell, or run: . {layout1.env_file}"
+
+    assert error1.value.problem_text == f"{layout1.env_file} {problem_suffix}"
+    assert error1.value.fix_text == expected_fix
 
 
 # --------------------------------------------------------------------------------

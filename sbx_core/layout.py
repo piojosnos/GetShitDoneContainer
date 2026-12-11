@@ -19,6 +19,7 @@ from sbx_core.cli import SbxError
 # --------------------------------------------------------------------------------
 
 LAYOUT_FIX_TEXT = "open a new shell; if it stays, rebuild the image or run sbx-install again"
+ENV_FILE_MISSING_FIX_TEXT = "run sbx-install again; in a sandbox, rebuild the image with sbx-upgrade on the host"
 
 ROOT_NAME_LIST = ["SBX_PREFIX", "SBX_STATE_DIR", "SBX_BEST_PRACTICES_DIR"]
 ENV_LOADED_NAME = "SBX_ENV_LOADED"
@@ -229,6 +230,24 @@ def layout_from_environment(environment_map: Mapping[str, str] = os.environ) -> 
     home_dir = environment_path(environment_map, "HOME")
 
     return Layout(prefix_dir, state_dir, best_practices_dir, home_dir)
+
+
+# --------------------------------------------------------------------------------
+# The env file
+# --------------------------------------------------------------------------------
+# A program that needs the layout refuses unless sbx-env.sh exists and this shell
+# loaded it, so a tool never runs with half the variables.
+# --------------------------------------------------------------------------------
+
+def require_env_file(layout: Layout, environment_map: Mapping[str, str]) -> None:
+    if not layout.env_file.is_file():
+        raise LayoutError(f"{layout.env_file} is missing", ENV_FILE_MISSING_FIX_TEXT)
+
+    if environment_map.get(ENV_LOADED_NAME) != "1":
+        raise LayoutError(
+            f"{layout.env_file} is not loaded in this shell",
+            f"open a new shell, or run: . {layout.env_file}",
+        )
 
 
 # --------------------------------------------------------------------------------

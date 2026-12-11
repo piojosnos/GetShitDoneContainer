@@ -1,9 +1,10 @@
 # --------------------------------------------------------------------------------
 # Tests of the sbx-init launcher
 # --------------------------------------------------------------------------------
-# The launcher runs from a copy of the image layout in a temp directory, with the
-# paths it reads pointed into that directory. Nothing here touches /home/sandbox or
-# /etc/sbx. One test interrupts a real run while a stand-in installer sleeps.
+# The launcher runs from a copy of the image layout in a temp directory, with a
+# real sbx-env.sh for temp roots that a bash loads before the launcher starts.
+# Nothing here touches /home/sandbox or /etc/sbx. One test interrupts a real run
+# while a stand-in installer sleeps.
 # --------------------------------------------------------------------------------
 
 import fcntl
@@ -17,7 +18,8 @@ from pathlib import Path
 
 import pytest
 
-from init_helpers import REPO_DIR, process_is_gone, write_stand_in
+from init_helpers import REPO_DIR, process_is_gone, write_layout, write_stand_in
+from sbx_core.layout import STATE_DIR_NAME_LIST, Layout
 
 AGENT_STEP_TEXT = """from sbx_core.check_result import Check, passed
 
@@ -46,12 +48,8 @@ echo $$ > "$STAND_IN_PID_FILE"
 wait
 """
 INTERRUPTED_LINE = "sbx-init: interrupted; run sbx-init again"
-PATH_OVERRIDE_TEMPLATE = """
-STATE_DIR = Path({state_dir!r})
-AGENT_STEPS_DIR = Path({agent_steps_dir!r})
-INIT_MARKER_FILE = Path({marker_file!r})
-INIT_LOCK_FILE = Path({lock_file!r})
-"""
+IMAGE_ETC_LINE = "\n_IMAGE_ETC_DIR = Path({etc_dir!r})\n"
+LOAD_AND_RUN_SCRIPT = '. "$1" && shift && exec /usr/bin/python3 -I "$@"'
 
 
 # --------------------------------------------------------------------------------
@@ -59,12 +57,10 @@ INIT_LOCK_FILE = Path({lock_file!r})
 # --------------------------------------------------------------------------------
 
 @pytest.fixture
-def layout1(tmp_path) -> dict[str, Path]:
-    init_dir = tmp_path / "lib" / "sbx-init"
-    selfcheck_dir = tmp_path / "lib" / "sbx-selfcheck"
-    core_dir = tmp_path / "lib" / "sbx-core" / "sbx_core"
+def layout1(tmp_path) -> dict:
+    init_dir = tmp_path / "lib1" / "sbx-init"
+    core_dir = tmp_path / "lib1" / "sbx-core" / "sbx_core"
     (init_dir / "steps").mkdir(parents=True)
-    selfcheck_dir.mkdir(parents=True)
     core_dir.mkdir(parents=True)
 
     shutil.copy(REPO_DIR / "base" / "init" / "sbx-init", init_dir / "sbx-init")
@@ -75,46 +71,57 @@ def layout1(tmp_path) -> dict[str, Path]:
     for step_path in (REPO_DIR / "base" / "init" / "steps").glob("*.py"):
         shutil.copy(step_path, init_dir / "steps" / step_path.name)
 
-    for module_path in (REPO_DIR / "base" / "selfcheck").glob("*.py"):
-        shutil.copy(module_path, selfcheck_dir / module_path.name)
-
     for module_path in (REPO_DIR / "sbx_core").glob("*.py"):
         shutil.copy(module_path, core_dir / module_path.name)
 
-    layout = {
+    etc_dir = tmp_path / "etc1"
+    agent_dir = etc_dir / "init.d" / "agent1"
+    agent_dir.mkdir(parents=True)
+    (agent_dir / "020_step1.py").write_text(AGENT_STEP_TEXT)
+
+    # The image keeps its agent steps in /etc/sbx, which a test cannot write; the staged
+    # copy of the layout points that one directory into tmp_path.
+    with open(core_dir / "layout.py", "a") as layout_file:
+        layout_file.write(IMAGE_ETC_LINE.format(etc_dir=str(etc_dir)))
+
+    layout = write_layout(tmp_path)
+
+    return {
         "launcher": init_dir / "sbx-init",
-        "state": tmp_path / "state1",
-        "agent_steps": tmp_path / "init.d",
-        "marker": tmp_path / "home1" / ".sbx-init-done",
-        "lock": tmp_path / "home1" / ".sbx-init.lock",
+        "layout": layout,
+        "agent_steps": etc_dir / "init.d",
+        "home": layout.home_dir,
+        "marker": layout.init_marker_file,
+        "lock": layout.init_lock_file,
+        "state": layout.state_dir,
     }
-    layout["marker"].parent.mkdir()
-    (layout["agent_steps"] / "agent1").mkdir(parents=True)
-    (layout["agent_steps"] / "agent1" / "020_step1.py").write_text(AGENT_STEP_TEXT)
-
-    with open(selfcheck_dir / "paths.py", "a") as paths_file:
-        paths_file.write(
-            PATH_OVERRIDE_TEMPLATE.format(
-                state_dir=str(layout["state"]),
-                agent_steps_dir=str(layout["agent_steps"]),
-                marker_file=str(layout["marker"]),
-                lock_file=str(layout["lock"]),
-            )
-        )
-
-    return layout
 
 
 # --------------------------------------------------------------------------------
 
-def run_launcher(layout: dict[str, Path], argument_list: list[str], state_dirs_text: str = "") -> subprocess.CompletedProcess:
+def roots_environment(layout: Layout, extra_map: dict[str, str] | None = None) -> dict[str, str]:
+    environment = {"PATH": "/usr/bin:/bin", "HOME": str(layout.home_dir)}
+    environment.update(extra_map or {})
+
+    return environment
+
+
+# --------------------------------------------------------------------------------
+
+def load_and_run_command(layout: dict, argument_list: list[str]) -> list[str]:
+    return ["/bin/bash", "-c", LOAD_AND_RUN_SCRIPT, "bash", str(layout["layout"].env_file), str(layout["launcher"])] + argument_list
+
+
+# --------------------------------------------------------------------------------
+
+def run_launcher(layout: dict, argument_list: list[str]) -> subprocess.CompletedProcess:
     return subprocess.run(
-        [sys.executable, "-I", str(layout["launcher"])] + argument_list,
+        load_and_run_command(layout, argument_list),
         capture_output=True,
         text=True,
         stdin=subprocess.DEVNULL,
         timeout=60,
-        env={"PATH": os.environ["PATH"], "SBX_STATE_DIRS": state_dirs_text},
+        env=roots_environment(layout["layout"]),
     )
 
 
@@ -136,21 +143,71 @@ def test_an_argument_exits_two_with_the_usage_line_and_touches_no_file(layout1):
 # --------------------------------------------------------------------------------
 
 def test_one_run_makes_the_state_dirs_runs_the_agent_step_gives_state_back_and_writes_the_marker(layout1):
-    completed = run_launcher(layout1, [], "cache/npm claude")
+    completed = run_launcher(layout1, [])
 
     state1 = layout1["state"]
     assert completed.stderr == ""
     assert completed.stdout.splitlines() == [
-        f"OK: state-dirs: shell, gh, git, cache/npm, claude exist under {state1}",
+        f"OK: state-dirs: shell, gh, git, cache/npm, cache/uv, m2 exist under {state1}",
         "OK: step1: detail_step1",
         "OK: state-owner: 0 paths given back to sandbox",
         "sbx-init: 3 steps passed; run sbx-selfcheck to check the sandbox",
     ]
     assert completed.returncode == 0
+    assert layout1["marker"] == layout1["home"] / ".sbx-init-done"
     assert layout1["marker"].is_file()
+    assert layout1["lock"] == layout1["home"] / ".sbx-init.lock"
+    assert layout1["lock"].is_file()
 
-    for name in ["shell", "gh", "git", "cache/npm", "claude"]:
+    for name in STATE_DIR_NAME_LIST:
         assert (state1 / name).is_dir()
+
+
+# --------------------------------------------------------------------------------
+# Refusals
+# --------------------------------------------------------------------------------
+
+@pytest.mark.parametrize(
+    "case_name,problem_suffix",
+    [
+        ("unset-root", "SBX_PREFIX is not set"),
+        ("no-env-file", "/etc/sbx-env.sh is missing"),
+        ("not-loaded", "/etc/sbx-env.sh is not loaded in this shell"),
+    ],
+    ids=["unset-root", "no-env-file", "not-loaded"],
+)
+def test_the_launcher_refuses_without_the_layout(layout1, case_name, problem_suffix):
+    layout = layout1["layout"]
+    environment = roots_environment(layout)
+
+    if case_name != "unset-root":
+        environment["SBX_PREFIX"] = str(layout.prefix_dir)
+        environment["SBX_STATE_DIR"] = str(layout.state_dir)
+        environment["SBX_BEST_PRACTICES_DIR"] = str(layout.best_practices_dir)
+
+    if case_name == "no-env-file":
+        environment["SBX_ENV_LOADED"] = "1"
+        layout.env_file.unlink()
+
+    completed = subprocess.run(
+        [sys.executable, "-I", str(layout1["launcher"])],
+        capture_output=True,
+        text=True,
+        stdin=subprocess.DEVNULL,
+        timeout=60,
+        env=environment,
+    )
+
+    stdout_line_list = completed.stdout.splitlines()
+    assert completed.returncode == 1
+    assert completed.stderr == ""
+    assert stdout_line_list[0].startswith("FAIL: layout: ")
+    assert problem_suffix in stdout_line_list[0]
+    assert stdout_line_list[1].lstrip().startswith("fix:")
+    assert stdout_line_list[-1] == "sbx-init: stopped at layout"
+    assert not layout1["lock"].exists()
+    assert not layout1["marker"].exists()
+    assert not layout1["state"].exists()
 
 
 # --------------------------------------------------------------------------------
@@ -201,17 +258,19 @@ def test_an_interrupted_run_stops_the_installer_and_its_child_drops_the_log_and_
     pid_file = tmp_path / "pid1.txt"
     grandchild_file = tmp_path / "grandchild1.txt"
     launcher = subprocess.Popen(
-        [sys.executable, "-I", str(layout1["launcher"])],
+        load_and_run_command(layout1, []),
         stdin=subprocess.DEVNULL,
         stdout=subprocess.PIPE,
         stderr=subprocess.PIPE,
         text=True,
-        env={
-            "PATH": f"{bin1}{os.pathsep}{os.environ['PATH']}",
-            "SBX_STATE_DIRS": "",
-            "STAND_IN_PID_FILE": str(pid_file),
-            "STAND_IN_GRANDCHILD_FILE": str(grandchild_file),
-        },
+        env=roots_environment(
+            layout1["layout"],
+            {
+                "PATH": f"{bin1}:/usr/bin:/bin",
+                "STAND_IN_PID_FILE": str(pid_file),
+                "STAND_IN_GRANDCHILD_FILE": str(grandchild_file),
+            },
+        ),
     )
     installer_id = 0
 

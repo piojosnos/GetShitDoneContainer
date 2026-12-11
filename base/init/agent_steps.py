@@ -10,9 +10,9 @@ from typing import Callable
 
 from best_practices_linker import link_best_practices
 from gsd_sync import gsd_sync_result
-from paths import BEST_PRACTICES_DIR
 from sbx_core.agent_description import AgentDescription
 from sbx_core.check_result import Check, CheckResult
+from sbx_core.layout import layout_from_environment
 
 
 # --------------------------------------------------------------------------------
@@ -35,9 +35,14 @@ def gsd_sync_step_list(
 
 def best_practices_links_step_list(
     agent: AgentDescription,
-    best_practices_dir: Path = BEST_PRACTICES_DIR,
+    best_practices_dir: Path | None = None,
 ) -> list[Check]:
     def step_best_practices_links() -> CheckResult:
-        return link_best_practices(agent.config_dir, best_practices_dir, agent.name)
+        clone_dir = best_practices_dir
+
+        if clone_dir is None:
+            clone_dir = layout_from_environment().best_practices_dir
+
+        return link_best_practices(agent.config_dir, clone_dir, agent.name)
 
     return [Check(f"{agent.name}-best-practices-links", step_best_practices_links)]

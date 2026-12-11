@@ -9,7 +9,7 @@ import os
 import subprocess
 from pathlib import Path
 
-from init_helpers import REPO_DIR, environment_with, write_stand_in
+from init_helpers import REPO_DIR, bash_environment, environment_with, write_stand_in
 
 SCRIPT_PATH = REPO_DIR / "base/bin/sbx-best-practices-clone"
 GIT_IDENTITY_ARGUMENT_LIST = ["-c", "user.name=test1", "-c", "user.email=test1@example.invalid"]
@@ -47,8 +47,7 @@ def make_sandbox(base_dir: Path, init_status: int = 0) -> dict:
     stand_in_dir.mkdir()
     init_log_file = base_dir / "init-runs.txt"
     write_stand_in(stand_in_dir, "sbx-init", f'echo run >> "{init_log_file}"\nexit {init_status}')
-    environment = dict(os.environ)
-    environment.update(environment_with(stand_in_dir))
+    environment = bash_environment(environment_with(stand_in_dir))
     environment["GIT_CONFIG_GLOBAL"] = str(base_dir / "gitconfig1")
     environment["GIT_CONFIG_NOSYSTEM"] = "1"
 
