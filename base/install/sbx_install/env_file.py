@@ -21,8 +21,9 @@ _FILE_MODE = 0o644
 # The text
 # --------------------------------------------------------------------------------
 # Every value is quoted for the shell. A value that follows HOME is written against
-# $HOME, so the file gives each user their own home. The PATH line adds the bin
-# directory once however often the file is loaded.
+# $HOME, so the file gives each user their own home. A layout value always wins;
+# a pin is a setting, so a value the caller already set is kept. The PATH line
+# adds the bin directory once however often the file is loaded.
 # --------------------------------------------------------------------------------
 
 def render_env_text(
@@ -46,7 +47,8 @@ def render_env_text(
             line_list.append(f"export {name}={shlex.quote(value)}")
 
     for name, value in pin_value_by_name_map.items():
-        line_list.append(f"export {name}={shlex.quote(value)}")
+        line_list.append(f'[ -n "${{{name}:-}}" ] || {name}={shlex.quote(value)}')
+        line_list.append(f"export {name}")
 
     bin_text = shlex.quote(str(layout.bin_dir))
     line_list.append(f'case ":${{PATH:-}}:" in *:{bin_text}:*) ;; *) PATH={bin_text}"${{PATH:+:$PATH}}" ;; esac')

@@ -88,7 +88,7 @@ def test_install_without_roots_writes_the_env_file_under_the_user_install_defaul
     assert f"export SBX_PREFIX={home1}/.sbx\n" in text
     assert f"export SBX_STATE_DIR={home1}/.sbx-state\n" in text
     assert f"export SBX_BEST_PRACTICES_DIR={home1}/best-practices\n" in text
-    assert f"export BEST_PRACTICES_REPO_URL={_URL1}\n" in text
+    assert f"BEST_PRACTICES_REPO_URL={_URL1}\n" in text
     assert "LANG" not in text
 
 
