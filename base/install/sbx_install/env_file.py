@@ -21,9 +21,9 @@ _FILE_MODE = 0o644
 # The text
 # --------------------------------------------------------------------------------
 # Every value is quoted for the shell. A value that follows HOME is written against
-# $HOME, so the file gives each user their own home. A layout value always wins;
-# a pin is a setting, so a value the caller already set is kept. The PATH line
-# adds the bin directory once however often the file is loaded.
+# $HOME, so the file gives each user their own home. The first line stops a shell
+# that inherits a loaded environment, so a value its caller changed is kept, as in
+# any environment. The PATH line adds the bin directory once in any case.
 # --------------------------------------------------------------------------------
 
 def render_env_text(
@@ -33,6 +33,7 @@ def render_env_text(
     include_extra_ca: bool,
 ) -> str:
     line_list = ["# Written by sbx-install; edits are lost at the next run."]
+    line_list.append(f'[ "${{{ENV_LOADED_NAME}:-}}" != 1 ] || return 0')
     value_by_name_map = layout_value_by_name_map(layout, include_shell_settings, include_extra_ca)
     line_list.append(f"export {ENV_LOADED_NAME}={shlex.quote(value_by_name_map[ENV_LOADED_NAME])}")
 
@@ -47,8 +48,7 @@ def render_env_text(
             line_list.append(f"export {name}={shlex.quote(value)}")
 
     for name, value in pin_value_by_name_map.items():
-        line_list.append(f'[ -n "${{{name}:-}}" ] || {name}={shlex.quote(value)}')
-        line_list.append(f"export {name}")
+        line_list.append(f"export {name}={shlex.quote(value)}")
 
     bin_text = shlex.quote(str(layout.bin_dir))
     line_list.append(f'case ":${{PATH:-}}:" in *:{bin_text}:*) ;; *) PATH={bin_text}"${{PATH:+:$PATH}}" ;; esac')

@@ -54,19 +54,18 @@ def test_sourcing_the_file_again_in_a_nested_bash_keeps_one_bin_entry(tmp_path):
 
 # --------------------------------------------------------------------------------
 
-def test_a_pin_set_by_the_caller_is_kept_and_a_layout_path_is_not(tmp_path):
+def test_a_shell_that_inherits_the_loaded_file_keeps_what_its_caller_changed(tmp_path):
     layout1 = quoted_layout(tmp_path)
-    env_file1 = write_env_file(layout1, {"BEST_PRACTICES_REPO_URL": "url 1'x"}, False)
+    env_file1 = write_env_file(layout1, {"BEST_PRACTICES_REPO_URL": _URL1}, False)
 
     result = run_bash(
         layout1.home_dir,
-        'bash -c \'. "$1"; printf "%s|" "$BEST_PRACTICES_REPO_URL"\' _ "$1"; '
-        'export BEST_PRACTICES_REPO_URL=url2 GH_CONFIG_DIR=/elsewhere1; . "$1"; '
-        'printf "%s|%s" "$BEST_PRACTICES_REPO_URL" "$GH_CONFIG_DIR"',
+        '. "$1"; BEST_PRACTICES_REPO_URL=url2 GH_CONFIG_DIR=/elsewhere1 BASH_ENV="$1" '
+        'bash -c \'printf "%s|%s" "$BEST_PRACTICES_REPO_URL" "$GH_CONFIG_DIR"\'',
         env_file1,
     )
 
-    assert result.stdout == f"url 1'x|url2|{layout1.state_dir / 'gh'}"
+    assert result.stdout == "url2|/elsewhere1"
 
 
 # --------------------------------------------------------------------------------

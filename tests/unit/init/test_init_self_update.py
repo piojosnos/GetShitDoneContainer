@@ -176,9 +176,7 @@ def test_a_config_dir_that_cannot_be_written_fails_with_the_writable_fix(tmp_pat
 
 def test_the_step_file_holds_one_step_and_both_twins_read_the_config_file_from_the_layout(tmp_path):
     layout1 = write_layout(tmp_path)
-    environment1 = bash_environment({"PYTHONPATH": os.pathsep.join(sys.path)})
-    environment1.update(layout_value_by_name_map(layout1, False, False))
-    environment1["HOME"] = str(layout1.home_dir)
+    environment1 = bash_environment(layout1, {"PYTHONPATH": os.pathsep.join(sys.path)})
 
     step_output = run_entry(ENTRY_CODE_STEP, REPO_DIR / "cursor" / "init" / "060_self_update_off.py", environment1)
     check_output = run_entry(ENTRY_CODE_CHECK, REPO_DIR / "cursor" / "selfcheck" / "050_self_update_off.py", environment1)

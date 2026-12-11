@@ -9,7 +9,7 @@ import os
 import subprocess
 from pathlib import Path
 
-from init_helpers import REPO_DIR, bash_environment, environment_with, write_stand_in
+from init_helpers import REPO_DIR, bash_environment, environment_with, write_layout, write_stand_in
 
 SCRIPT_PATH = REPO_DIR / "base/bin/sbx-gh-login"
 PRECONDITION_LINE = "[sbx] ERROR: the state directories do not exist yet; run sbx-init first.\n"
@@ -24,7 +24,7 @@ def make_sandbox(base_dir: Path) -> dict:
     stand_in_dir.mkdir()
     gh_log_file = base_dir / "gh-calls.txt"
     write_stand_in(stand_in_dir, "gh", f'echo "$*" >> "{gh_log_file}"')
-    environment = bash_environment(environment_with(stand_in_dir))
+    environment = bash_environment(write_layout(base_dir), environment_with(stand_in_dir))
     environment["GH_CONFIG_DIR"] = str(base_dir / "state1" / "gh")
     environment["GIT_CONFIG_GLOBAL"] = str(base_dir / "state1" / "git" / "config")
     environment["GIT_CONFIG_NOSYSTEM"] = "1"

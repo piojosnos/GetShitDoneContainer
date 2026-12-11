@@ -54,6 +54,7 @@ def make_sandbox(tmp_path: Path, agent_name: str) -> dict:
 
 def run_agent_wrapper(script_path: str, sandbox: dict, argument_list: list[str], with_prefix: bool = True):
     environment = bash_environment(
+        sandbox["layout"],
         {
             "HOME": str(sandbox["layout"].home_dir),
             "RECORD_FILE": str(sandbox["record_file"]),
@@ -61,8 +62,8 @@ def run_agent_wrapper(script_path: str, sandbox: dict, argument_list: list[str],
         }
     )
 
-    if with_prefix:
-        environment["SBX_PREFIX"] = str(sandbox["layout"].prefix_dir)
+    if not with_prefix:
+        environment.pop("SBX_PREFIX")
 
     return subprocess.run(
         ["bash", str(REPO_DIR / script_path), *argument_list],
