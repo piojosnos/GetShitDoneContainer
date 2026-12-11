@@ -42,6 +42,16 @@ RUN : "${CCUSAGE_VERSION:?CCUSAGE_VERSION is not set; build with ./build.sh}" \
     && rm -rf /tmp/npm-cache
 
 # --------------------------------------------------------------------------------
+# The agent description sbx-init and sbx-selfcheck read
+# --------------------------------------------------------------------------------
+# The library the Claude steps and checks share goes to /usr/local/lib/sbx-agents,
+# which both launchers put on the import path. Neither loads it as a step or check.
+# --------------------------------------------------------------------------------
+COPY --chmod=644 claude/selfcheck/lib/*.py /usr/local/lib/sbx-agents/
+RUN PYTHONPYCACHEPREFIX=/tmp/sbx-pycache python3 -m py_compile /usr/local/lib/sbx-agents/*.py \
+    && rm -rf /tmp/sbx-pycache
+
+# --------------------------------------------------------------------------------
 # sbx-init steps, sbx-claude and managed settings
 # --------------------------------------------------------------------------------
 # Managed settings let Claude edit the clone, deny its Edit tool on every path
@@ -61,14 +71,11 @@ RUN PYTHONPYCACHEPREFIX=/tmp/sbx-pycache python3 -m py_compile /etc/sbx/init.d/c
 # The Claude checks for sbx-selfcheck
 # --------------------------------------------------------------------------------
 # The runner in the base image runs every file in each directory under
-# /etc/sbx/selfcheck.d, here /etc/sbx/selfcheck.d/claude. What those checks share
-# goes to /usr/local/lib/sbx-selfcheck/agents, which the runner never loads as a
-# check; the launcher puts it on the import path.
+# /etc/sbx/selfcheck.d, here /etc/sbx/selfcheck.d/claude.
 # --------------------------------------------------------------------------------
-RUN mkdir -p /etc/sbx/selfcheck.d/claude /usr/local/lib/sbx-selfcheck/agents
+RUN mkdir -p /etc/sbx/selfcheck.d/claude
 COPY --chmod=644 claude/selfcheck/*.py /etc/sbx/selfcheck.d/claude/
-COPY --chmod=644 claude/selfcheck/lib/*.py /usr/local/lib/sbx-selfcheck/agents/
-RUN PYTHONPYCACHEPREFIX=/tmp/sbx-pycache python3 -m py_compile /etc/sbx/selfcheck.d/claude/*.py /usr/local/lib/sbx-selfcheck/agents/*.py \
+RUN PYTHONPYCACHEPREFIX=/tmp/sbx-pycache python3 -m py_compile /etc/sbx/selfcheck.d/claude/*.py \
     && rm -rf /tmp/sbx-pycache
 
 # --------------------------------------------------------------------------------

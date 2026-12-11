@@ -19,6 +19,7 @@ LAUNCHER_FILE_LIST = [
 ]
 BASE_DIR_LIST = [
     Path("/usr/local/lib/sbx-core"),
+    Path("/usr/local/lib/sbx-agents"),
     Path("/usr/local/lib/sbx-install"),
     Path("/usr/local/lib/sbx-init"),
     Path("/usr/local/lib/sbx-selfcheck"),

@@ -7,15 +7,33 @@
 
 import json
 import os
+import subprocess
+import sys
+from pathlib import Path
 
 import pytest
 
-import cursor_shared
-from init_helpers import REPO_DIR, load_step
+from init_helpers import REPO_DIR, bash_environment, load_step, write_layout
 from sbx_core import hints
+from sbx_core.layout import layout_value_by_name_map
 
 self_update_step = load_step(REPO_DIR / "cursor" / "init" / "060_self_update_off.py")
 self_update_check = load_step(REPO_DIR / "cursor" / "selfcheck" / "050_self_update_off.py")
+
+ENTRY_CODE_STEP = """import sys
+from pathlib import Path
+
+import init_runner
+
+print(init_runner.load_step_module(Path(sys.argv[1])).STEP_LIST[0].function().passed)
+"""
+ENTRY_CODE_CHECK = """import sys
+from pathlib import Path
+
+import runner
+
+print(runner.load_check_module(Path(sys.argv[1])).CHECK_LIST[0].function().passed)
+"""
 
 
 # --------------------------------------------------------------------------------
@@ -156,8 +174,35 @@ def test_a_config_dir_that_cannot_be_written_fails_with_the_writable_fix(tmp_pat
 # Step files and the check twin
 # --------------------------------------------------------------------------------
 
-def test_the_step_file_holds_one_step_and_reads_the_constant_the_check_reads():
+def test_the_step_file_holds_one_step_and_both_twins_read_the_config_file_from_the_layout(tmp_path):
+    layout1 = write_layout(tmp_path)
+    environment1 = bash_environment({"PYTHONPATH": os.pathsep.join(sys.path)})
+    environment1.update(layout_value_by_name_map(layout1, False, False))
+    environment1["HOME"] = str(layout1.home_dir)
+
+    step_output = run_entry(ENTRY_CODE_STEP, REPO_DIR / "cursor" / "init" / "060_self_update_off.py", environment1)
+    check_output = run_entry(ENTRY_CODE_CHECK, REPO_DIR / "cursor" / "selfcheck" / "050_self_update_off.py", environment1)
+
     assert [step.name for step in self_update_step.STEP_LIST] == ["cursor-self-update-off"]
-    assert self_update_step.CLI_CONFIG_FILE is cursor_shared.CLI_CONFIG_FILE
-    assert self_update_check.CLI_CONFIG_FILE is cursor_shared.CLI_CONFIG_FILE
-    assert cursor_shared.CLI_CONFIG_FILE == cursor_shared.AGENT_CONFIG_DIR / "cli-config.json"
+    assert step_output == "True"
+    assert json.loads((layout1.state_dir / "cursor" / "cli-config.json").read_text()) == {"channel": "static"}
+    assert check_output == "True"
+
+
+# --------------------------------------------------------------------------------
+# TDL
+# --------------------------------------------------------------------------------
+
+def run_entry(code: str, entry_file: Path, environment_map: dict[str, str]) -> str:
+    completed = subprocess.run(
+        [sys.executable, "-c", code, str(entry_file)],
+        capture_output=True,
+        text=True,
+        timeout=60,
+        env=environment_map,
+        check=False,
+    )
+
+    assert completed.returncode == 0, completed.stderr
+
+    return completed.stdout.strip()

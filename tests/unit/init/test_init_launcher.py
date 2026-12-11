@@ -62,6 +62,7 @@ def layout1(tmp_path) -> dict:
     core_dir = tmp_path / "lib1" / "sbx-core" / "sbx_core"
     (init_dir / "steps").mkdir(parents=True)
     core_dir.mkdir(parents=True)
+    (tmp_path / "lib1" / "sbx-agents").mkdir()
 
     shutil.copy(REPO_DIR / "base" / "init" / "sbx-init", init_dir / "sbx-init")
 
@@ -88,6 +89,7 @@ def layout1(tmp_path) -> dict:
 
     return {
         "launcher": init_dir / "sbx-init",
+        "agents": tmp_path / "lib1" / "sbx-agents",
         "layout": layout,
         "agent_steps": etc_dir / "init.d",
         "home": layout.home_dir,
@@ -161,6 +163,31 @@ def test_one_run_makes_the_state_dirs_runs_the_agent_step_gives_state_back_and_w
 
     for name in STATE_DIR_NAME_LIST:
         assert (state1 / name).is_dir()
+
+
+# --------------------------------------------------------------------------------
+
+def test_a_real_agent_step_runs_from_the_staged_layout_and_reads_the_clone_path_from_it(layout1):
+    shutil.rmtree(layout1["agent_steps"] / "agent1")
+    (layout1["agent_steps"] / "claude").mkdir()
+    shutil.copy(REPO_DIR / "claude" / "selfcheck" / "lib" / "claude_shared.py", layout1["agents"] / "claude_shared.py")
+    shutil.copy(
+        REPO_DIR / "claude" / "init" / "900_best_practices_links.py",
+        layout1["agent_steps"] / "claude" / "900_best_practices_links.py",
+    )
+
+    completed = run_launcher(layout1, [])
+
+    clone1 = layout1["layout"].best_practices_dir
+    stdout_line_list = completed.stdout.splitlines()
+    assert completed.stderr == ""
+    assert completed.returncode == 1
+    assert stdout_line_list[0].startswith("OK: state-dirs: ")
+    assert stdout_line_list[1].startswith("OK: state-owner: ")
+    assert stdout_line_list[2] == f"FAIL: claude-best-practices-links: no best-practices clone at {clone1}"
+    assert stdout_line_list[3].lstrip().startswith("fix:")
+    assert stdout_line_list[-1] == "sbx-init: stopped at claude-best-practices-links"
+    assert not layout1["marker"].exists()
 
 
 # --------------------------------------------------------------------------------

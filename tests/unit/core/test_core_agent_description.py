@@ -2,7 +2,7 @@
 # Tests of the agent descriptions
 # --------------------------------------------------------------------------------
 # The libraries reach sys.path through the pytest pythonpath setting in
-# pyproject.toml, the way the launcher puts the image's agents directory there.
+# pyproject.toml, the way the launchers put the image's sbx-agents directory there.
 # --------------------------------------------------------------------------------
 
 from dataclasses import replace
@@ -12,49 +12,51 @@ import pytest
 
 import claude_shared
 import cursor_shared
-import paths
-from sbx_core.agent_description import AgentDescription
-
-EXPECTED_CLAUDE_AGENT = AgentDescription(
-    name="claude",
-    config_dir=paths.STATE_DIR / "claude",
-    home_link_list=[paths.HOME_DIR / ".claude"],
-    login_file=paths.STATE_DIR / "claude" / ".credentials.json",
-    login_hint="log in once: run sbx-claude in this sandbox and follow the login",
-    environment_value_by_name_map={
-        "CLAUDE_CONFIG_DIR": str(paths.STATE_DIR / "claude"),
-        "DISABLE_UPDATES": "1",
-    },
-    image_root_list=[Path("/etc/claude-code")],
-    versions_field_list=[("claude", "CLAUDE_CODE_VERSION"), ("ccusage", "CCUSAGE_VERSION")],
-    gsd_agent_option="--claude",
-)
-EXPECTED_CURSOR_AGENT = AgentDescription(
-    name="cursor",
-    config_dir=paths.STATE_DIR / "cursor",
-    home_link_list=[paths.HOME_DIR / ".cursor", paths.HOME_DIR / ".config" / "cursor"],
-    login_file=paths.STATE_DIR / "cursor" / "auth.json",
-    login_hint="log in once: run cursor-agent login in this sandbox and open the link on the host",
-    environment_value_by_name_map={"CURSOR_CONFIG_DIR": str(paths.STATE_DIR / "cursor")},
-    image_root_list=[Path("/usr/local/lib/cursor-agent")],
-    versions_field_list=[("cursor-agent", "CURSOR_AGENT_VERSION")],
-    gsd_agent_option="--cursor",
-)
+from sbx_core.layout import Layout, layout_value_by_name_map
 
 
 # --------------------------------------------------------------------------------
 
-@pytest.mark.parametrize(
-    ("shared_module", "expected_agent"),
-    [
-        (claude_shared, EXPECTED_CLAUDE_AGENT),
-        (cursor_shared, EXPECTED_CURSOR_AGENT),
-    ],
-)
-def test_each_agent_description_holds_the_values_its_checks_and_steps_use(shared_module, expected_agent):
-    assert shared_module.AGENT == expected_agent
-    assert shared_module.AGENT.name == shared_module.AGENT_NAME
-    assert shared_module.AGENT.config_dir == shared_module.AGENT_CONFIG_DIR
+def test_the_claude_description_builds_its_paths_from_the_layout(tmp_path):
+    layout1 = tmp_path_layout(tmp_path)
+    agent = claude_shared.AGENT
+
+    assert agent.name == claude_shared.AGENT_NAME
+    assert agent.config_dir(layout1) == layout1.state_dir / "claude"
+    assert agent.home_link_list(layout1) == [layout1.home_dir / ".claude"]
+    assert agent.login_file(layout1) == layout1.state_dir / "claude" / ".credentials.json"
+    assert agent.environment_name_list == ["CLAUDE_CONFIG_DIR", "DISABLE_UPDATES"]
+    assert agent.image_root_list == [Path("/etc/claude-code")]
+    assert agent.versions_field_list == [("claude", "CLAUDE_CODE_VERSION"), ("ccusage", "CCUSAGE_VERSION")]
+    assert agent.gsd_agent_option == "--claude"
+
+
+# --------------------------------------------------------------------------------
+
+def test_the_cursor_description_builds_its_paths_from_the_layout(tmp_path):
+    layout1 = tmp_path_layout(tmp_path)
+    agent = cursor_shared.AGENT
+
+    assert agent.name == cursor_shared.AGENT_NAME
+    assert agent.config_dir(layout1) == layout1.state_dir / "cursor"
+    assert agent.home_link_list(layout1) == [layout1.home_dir / ".cursor", layout1.home_dir / ".config" / "cursor"]
+    assert agent.login_file(layout1) == layout1.state_dir / "cursor" / "auth.json"
+    assert cursor_shared.cli_config_file(layout1) == layout1.state_dir / "cursor" / "cli-config.json"
+    assert agent.environment_name_list == ["CURSOR_CONFIG_DIR"]
+    assert agent.image_root_list == [Path("/usr/local/lib/cursor-agent")]
+    assert agent.versions_field_list == [("cursor-agent", "CURSOR_AGENT_VERSION")]
+    assert agent.gsd_agent_option == "--cursor"
+
+
+# --------------------------------------------------------------------------------
+
+@pytest.mark.parametrize("shared_module", [claude_shared, cursor_shared], ids=["claude", "cursor"])
+def test_every_environment_name_of_a_description_is_a_variable_of_the_layout(tmp_path, shared_module):
+    layout1 = tmp_path_layout(tmp_path)
+    value_by_name_map = layout_value_by_name_map(layout1, False, False)
+
+    for name in shared_module.AGENT.environment_name_list:
+        assert name in value_by_name_map
 
 
 # --------------------------------------------------------------------------------
@@ -66,8 +68,15 @@ def test_a_description_with_an_empty_list_fails_to_load():
 
 # --------------------------------------------------------------------------------
 
-def test_a_description_with_its_login_file_outside_its_config_dir_fails_to_load(tmp_path):
-    login1 = tmp_path / "login1.json"
+@pytest.mark.parametrize("login_file_name", ["/login1.json", "../login1.json"], ids=["absolute", "parent"])
+def test_a_description_with_its_login_file_outside_its_config_dir_fails_to_load(login_file_name):
+    with pytest.raises(ValueError, match="agent claude: login_file_name"):
+        replace(claude_shared.AGENT, login_file_name=login_file_name)
 
-    with pytest.raises(ValueError, match="is not under"):
-        replace(claude_shared.AGENT, login_file=login1)
+
+# --------------------------------------------------------------------------------
+# TDL
+# --------------------------------------------------------------------------------
+
+def tmp_path_layout(tmp_path: Path) -> Layout:
+    return Layout(tmp_path / "prefix1", tmp_path / "state1", tmp_path / "best-practices1", tmp_path / "home1")

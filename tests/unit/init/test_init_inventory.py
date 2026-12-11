@@ -147,7 +147,7 @@ def test_the_base_dockerfile_installs_sbx_init_and_has_no_entrypoint():
     for line in BASE_DOCKERFILE_LINE_LIST:
         assert line in text
 
-    assert "mkdir -p /usr/local/lib/sbx-init/steps /etc/sbx/init.d \"$SBX_AGENT_BIN_DIR\"" in text
+    assert "mkdir -p /usr/local/lib/sbx-init/steps /usr/local/lib/sbx-agents /etc/sbx/init.d \"$SBX_AGENT_BIN_DIR\"" in text
     assert "ENTRYPOINT" not in text
 
 

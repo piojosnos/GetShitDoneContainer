@@ -147,6 +147,10 @@ def test_managed_settings_result_fails_for_json_that_is_not_an_object(tmp_path):
 # --------------------------------------------------------------------------------
 
 def test_the_repo_managed_settings_pass_the_check_with_the_image_paths():
-    result = managed_settings.managed_settings_result(REPO_DIR / "claude" / "managed-settings.json")
+    result = managed_settings.managed_settings_result(
+        REPO_DIR / "claude" / "managed-settings.json",
+        Path("/home/sandbox/workspace/state/claude"),
+        Path("/home/sandbox/workspace/best-practices"),
+    )
 
     assert result.passed, result.detail

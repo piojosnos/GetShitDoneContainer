@@ -5,6 +5,8 @@
 # step runs between them. The image puts this file in /usr/local/lib/sbx-init/.
 # --------------------------------------------------------------------------------
 
+import os
+from collections.abc import Mapping
 from pathlib import Path
 from typing import Callable
 
@@ -18,13 +20,18 @@ from sbx_core.layout import layout_from_environment
 # --------------------------------------------------------------------------------
 # The GSD sync step
 # --------------------------------------------------------------------------------
+# The sync makes the agent config directory itself; the state-dirs step does not.
+# --------------------------------------------------------------------------------
 
 def gsd_sync_step_list(
     agent: AgentDescription,
     sync_function: Callable[[Path, str], CheckResult] = gsd_sync_result,
+    environment_map: Mapping[str, str] = os.environ,
 ) -> list[Check]:
     def step_gsd_sync() -> CheckResult:
-        return sync_function(agent.config_dir, agent.gsd_agent_option)
+        layout = layout_from_environment(environment_map)
+
+        return sync_function(agent.config_dir(layout), agent.gsd_agent_option)
 
     return [Check(f"{agent.name}-gsd-sync", step_gsd_sync)]
 
@@ -35,14 +42,11 @@ def gsd_sync_step_list(
 
 def best_practices_links_step_list(
     agent: AgentDescription,
-    best_practices_dir: Path | None = None,
+    environment_map: Mapping[str, str] = os.environ,
 ) -> list[Check]:
     def step_best_practices_links() -> CheckResult:
-        clone_dir = best_practices_dir
+        layout = layout_from_environment(environment_map)
 
-        if clone_dir is None:
-            clone_dir = layout_from_environment().best_practices_dir
-
-        return link_best_practices(agent.config_dir, clone_dir, agent.name)
+        return link_best_practices(agent.config_dir(layout), layout.best_practices_dir, agent.name)
 
     return [Check(f"{agent.name}-best-practices-links", step_best_practices_links)]

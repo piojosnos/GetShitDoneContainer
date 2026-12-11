@@ -33,11 +33,12 @@ def test_a_dir_without_sbx_commands_gives_no_roots_but_the_dirs(tmp_path):
 
 # --------------------------------------------------------------------------------
 
-def test_the_base_roots_are_the_library_dirs_the_config_dir_the_prefix_and_the_sbx_commands(tmp_path):
+def test_the_base_roots_are_the_library_dirs_the_agent_library_dir_the_config_dir_the_prefix_and_the_sbx_commands(tmp_path):
     write_file(tmp_path / "bin1" / "sbx-a")
 
     assert image_roots.base_root_list(tmp_path / "bin1") == [
         Path("/usr/local/lib/sbx-core"),
+        Path("/usr/local/lib/sbx-agents"),
         Path("/usr/local/lib/sbx-install"),
         Path("/usr/local/lib/sbx-init"),
         Path("/usr/local/lib/sbx-selfcheck"),

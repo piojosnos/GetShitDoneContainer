@@ -16,15 +16,12 @@ def run() -> int:
     sys.dont_write_bytecode = True
     # The isolated system interpreter ignores PYTHONPATH and the user site, so the
     # only code it imports is the directory this file sits in, the sbx_core package
-    # in the sbx-core directory next to it and, until the agent libraries move, the
-    # selfcheck directory next to it (the paths) and that directory's agents
-    # directory, where an agent image keeps the library its steps share.
+    # in the sbx-core directory next to it and the agent library an agent image puts
+    # in the sbx-agents directory next to it.
     launcher_dir = Path(__file__).resolve().parent
-    selfcheck_dir = launcher_dir.parent / "sbx-selfcheck"
     sys.path.insert(0, str(launcher_dir))
     sys.path.append(str(launcher_dir.parent / "sbx-core"))
-    sys.path.append(str(selfcheck_dir))
-    sys.path.append(str(selfcheck_dir / "agents"))
+    sys.path.append(str(launcher_dir.parent / "sbx-agents"))
 
     import init_runner
 

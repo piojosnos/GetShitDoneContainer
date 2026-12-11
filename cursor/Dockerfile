@@ -35,6 +35,16 @@ RUN : "${CURSOR_AGENT_VERSION:?CURSOR_AGENT_VERSION is not set; build with ./bui
 WORKDIR /home/sandbox/workspace
 
 # --------------------------------------------------------------------------------
+# The agent description sbx-init and sbx-selfcheck read
+# --------------------------------------------------------------------------------
+# The library the Cursor steps and checks share goes to /usr/local/lib/sbx-agents,
+# which both launchers put on the import path. Neither loads it as a step or check.
+# --------------------------------------------------------------------------------
+COPY --chmod=644 cursor/selfcheck/lib/*.py /usr/local/lib/sbx-agents/
+RUN PYTHONPYCACHEPREFIX=/tmp/sbx-pycache python3 -m py_compile /usr/local/lib/sbx-agents/*.py \
+    && rm -rf /tmp/sbx-pycache
+
+# --------------------------------------------------------------------------------
 # sbx-init steps and sbx-cursor
 # --------------------------------------------------------------------------------
 # Root-owned, so the sandbox user cannot change them. A syntax error in a step
@@ -50,14 +60,11 @@ RUN PYTHONPYCACHEPREFIX=/tmp/sbx-pycache python3 -m py_compile /etc/sbx/init.d/c
 # The Cursor checks for sbx-selfcheck
 # --------------------------------------------------------------------------------
 # The runner in the base image runs every file in each directory under
-# /etc/sbx/selfcheck.d, here /etc/sbx/selfcheck.d/cursor. What those checks share
-# goes to /usr/local/lib/sbx-selfcheck/agents, which the runner never loads as a
-# check; the launcher puts it on the import path.
+# /etc/sbx/selfcheck.d, here /etc/sbx/selfcheck.d/cursor.
 # --------------------------------------------------------------------------------
-RUN mkdir -p /etc/sbx/selfcheck.d/cursor /usr/local/lib/sbx-selfcheck/agents
+RUN mkdir -p /etc/sbx/selfcheck.d/cursor
 COPY --chmod=644 cursor/selfcheck/*.py /etc/sbx/selfcheck.d/cursor/
-COPY --chmod=644 cursor/selfcheck/lib/*.py /usr/local/lib/sbx-selfcheck/agents/
-RUN PYTHONPYCACHEPREFIX=/tmp/sbx-pycache python3 -m py_compile /etc/sbx/selfcheck.d/cursor/*.py /usr/local/lib/sbx-selfcheck/agents/*.py \
+RUN PYTHONPYCACHEPREFIX=/tmp/sbx-pycache python3 -m py_compile /etc/sbx/selfcheck.d/cursor/*.py \
     && rm -rf /tmp/sbx-pycache
 
 # --------------------------------------------------------------------------------

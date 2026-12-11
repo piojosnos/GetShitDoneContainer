@@ -8,10 +8,10 @@
 import json
 from pathlib import Path
 
-from claude_shared import AGENT_CONFIG_DIR
-from paths import BEST_PRACTICES_DIR
+from claude_shared import AGENT
 from sbx_core.check_result import Check, CheckResult, failed, problem_list_result
 from sbx_core.hints import rebuild_hint
+from sbx_core.layout import layout_from_environment
 
 _MANAGED_SETTINGS_FILE = Path("/etc/claude-code/managed-settings.json")
 
@@ -38,9 +38,9 @@ def _sorted_text_list(value: object) -> list[str] | None:
 # --------------------------------------------------------------------------------
 
 def managed_settings_result(
-    settings_file: Path = _MANAGED_SETTINGS_FILE,
-    config_dir: Path = AGENT_CONFIG_DIR,
-    best_practices_dir: Path = BEST_PRACTICES_DIR,
+    settings_file: Path,
+    config_dir: Path,
+    best_practices_dir: Path,
 ) -> CheckResult:
     try:
         settings_map = json.loads(settings_file.read_text())
@@ -87,7 +87,9 @@ def managed_settings_result(
 # --------------------------------------------------------------------------------
 
 def _check_claude_managed_settings() -> CheckResult:
-    return managed_settings_result()
+    layout = layout_from_environment()
+
+    return managed_settings_result(_MANAGED_SETTINGS_FILE, AGENT.config_dir(layout), layout.best_practices_dir)
 
 
 CHECK_LIST = [Check("claude-managed-settings", _check_claude_managed_settings)]

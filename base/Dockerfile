@@ -221,9 +221,11 @@ RUN ln -s /usr/local/lib/sbx-selfcheck/sbx-selfcheck /usr/local/bin/sbx-selfchec
 # sbx-init: the runner, its libraries and the shared steps
 # --------------------------------------------------------------------------------
 # Root-owned and read-only to the sandbox user. Each agent image adds its steps
-# directory to /etc/sbx/init.d. A syntax error in any file stops the build here.
+# directory to /etc/sbx/init.d, and the library its steps and checks share to
+# /usr/local/lib/sbx-agents, which both launchers put on their import path. A syntax
+# error in any file stops the build here.
 # --------------------------------------------------------------------------------
-RUN mkdir -p /usr/local/lib/sbx-init/steps /etc/sbx/init.d "$SBX_AGENT_BIN_DIR"
+RUN mkdir -p /usr/local/lib/sbx-init/steps /usr/local/lib/sbx-agents /etc/sbx/init.d "$SBX_AGENT_BIN_DIR"
 COPY --chmod=755 base/init/sbx-init /usr/local/lib/sbx-init/sbx-init
 COPY --chmod=644 base/init/*.py /usr/local/lib/sbx-init/
 COPY --chmod=644 base/init/steps/*.py /usr/local/lib/sbx-init/steps/
