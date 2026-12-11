@@ -9,9 +9,9 @@ import os
 
 import pytest
 
-import hints
 import paths
 from init_helpers import REPO_DIR, load_step
+from sbx_core import hints
 
 state_dirs_step = load_step(REPO_DIR / "base" / "init" / "steps" / "010_state_dirs.py")
 state_dirs_check = load_step(REPO_DIR / "base" / "selfcheck" / "checks" / "030_state_dirs.py")

@@ -11,10 +11,10 @@ import stat
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from check_result import CheckResult, capped_problem_detail, failed, passed
-from hints import rebuild_hint
 from image_roots import COMMAND_DIR, COMMAND_PREFIX, LAUNCHER_FILE_LIST
-from tree_walk import ProblemKind, WalkProblem, walk_tree
+from sbx_core.check_result import CheckResult, capped_problem_detail, failed, passed
+from sbx_core.hints import rebuild_hint
+from sbx_core.tree_walk import ProblemKind, WalkProblem, walk_tree
 
 _EXECUTABLE_BITS = 0o111
 _GROUP_OTHER_WRITE_BITS = 0o022

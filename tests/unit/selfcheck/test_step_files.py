@@ -9,9 +9,9 @@ from pathlib import Path
 
 import pytest
 
-import step_files
-from check_result import Check, CheckResult, failed, passed
-from hints import rebuild_hint
+from sbx_core import step_files
+from sbx_core.check_result import Check, CheckResult, failed, passed
+from sbx_core.hints import rebuild_hint
 
 KIND1 = step_files.StepFileKind(
     list_name="ITEM_LIST1",
@@ -20,7 +20,7 @@ KIND1 = step_files.StepFileKind(
     owner_text="owner1",
     pass_word="WORD1",
 )
-FILE_TEXT_TEMPLATE = """from check_result import Check, passed
+FILE_TEXT_TEMPLATE = """from sbx_core.check_result import Check, passed
 
 
 def run_item1():

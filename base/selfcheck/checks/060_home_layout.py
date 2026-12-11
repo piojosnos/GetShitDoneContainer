@@ -6,9 +6,9 @@
 
 from pathlib import Path
 
-from check_result import Check, CheckResult, failed, passed
-from hints import rebuild_hint
 from paths import HOME_DIR
+from sbx_core.check_result import Check, CheckResult, failed, passed
+from sbx_core.hints import rebuild_hint
 
 
 # --------------------------------------------------------------------------------

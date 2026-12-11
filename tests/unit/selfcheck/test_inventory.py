@@ -9,10 +9,10 @@
 import re
 import shutil
 
-import check_result
 import runner
 from agent_specs import AGENT_SPEC_BY_NAME_MAP
 from helpers import SHARED_CHECKS_DIR, agent_checks_dir
+from sbx_core import check_result
 
 
 # --------------------------------------------------------------------------------

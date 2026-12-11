@@ -4,8 +4,8 @@
 
 import os
 
-import hints
 from helpers import load_shared_check
+from sbx_core import hints
 
 user = load_shared_check("050_user")
 

@@ -8,11 +8,11 @@
 from pathlib import Path
 from typing import Callable
 
-from agent_description import AgentDescription
 from best_practices_linker import link_best_practices
-from check_result import Check, CheckResult
 from gsd_sync import gsd_sync_result
 from paths import BEST_PRACTICES_DIR
+from sbx_core.agent_description import AgentDescription
+from sbx_core.check_result import Check, CheckResult
 
 
 # --------------------------------------------------------------------------------

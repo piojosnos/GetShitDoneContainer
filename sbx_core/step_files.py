@@ -2,7 +2,7 @@
 # Step files: load a numbered file's list, run one entry and print its lines
 # --------------------------------------------------------------------------------
 # sbx-init and sbx-selfcheck share this code; a StepFileKind holds the words that
-# differ between them. The image puts this file in /usr/local/lib/sbx-selfcheck/.
+# differ between them. The image puts this file in /usr/local/lib/sbx-core/sbx_core/.
 # --------------------------------------------------------------------------------
 
 import importlib.util
@@ -11,8 +11,8 @@ from pathlib import Path
 from types import ModuleType
 from typing import TextIO
 
-from check_result import Check, CheckResult, failed, one_line
-from hints import rebuild_hint
+from sbx_core.check_result import Check, CheckResult, failed, one_line
+from sbx_core.hints import rebuild_hint
 
 _FIX_LINE_INDENT = "      "
 

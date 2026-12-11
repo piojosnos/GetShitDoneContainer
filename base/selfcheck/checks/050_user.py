@@ -6,9 +6,9 @@
 
 import os
 
-from check_result import Check, CheckResult, failed, passed
-from hints import shell_hint
-from users import SANDBOX_GID, SANDBOX_UID, SANDBOX_USER, user_name_of
+from sbx_core.check_result import Check, CheckResult, failed, passed
+from sbx_core.hints import shell_hint
+from sbx_core.users import SANDBOX_GID, SANDBOX_UID, SANDBOX_USER, user_name_of
 
 
 # --------------------------------------------------------------------------------

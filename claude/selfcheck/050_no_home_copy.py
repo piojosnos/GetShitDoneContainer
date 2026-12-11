@@ -7,8 +7,9 @@
 
 from pathlib import Path
 
-from check_result import Check, CheckResult, failed, passed
-from paths import HOME_DIR, path_is_present
+from paths import HOME_DIR
+from sbx_core.check_result import Check, CheckResult, failed, passed
+from sbx_core.path_helpers import path_is_present
 
 _HOME_COPY_PATH_LIST = [
     HOME_DIR / ".local" / "share" / "claude",

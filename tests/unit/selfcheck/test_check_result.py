@@ -4,8 +4,7 @@
 
 import pytest
 
-import check_result
-import hints
+from sbx_core import check_result, hints
 
 
 # --------------------------------------------------------------------------------

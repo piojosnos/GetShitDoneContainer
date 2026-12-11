@@ -9,8 +9,8 @@ from pathlib import Path
 
 import pytest
 
-import hints
 from helpers import load_shared_check
+from sbx_core import hints
 
 state_dirs = load_shared_check("030_state_dirs")
 

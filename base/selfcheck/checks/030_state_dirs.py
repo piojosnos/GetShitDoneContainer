@@ -8,9 +8,9 @@ import os
 import tempfile
 from pathlib import Path
 
-from check_result import Check, CheckResult, failed, passed
-from hints import init_hint, state_writable_hint
 from paths import STATE_DIR, state_dir_name_list
+from sbx_core.check_result import Check, CheckResult, failed, passed
+from sbx_core.hints import init_hint, state_writable_hint
 
 _STATE_WRITE_PROBE_PREFIX = ".sbx-selfcheck-"
 

@@ -11,11 +11,11 @@ from pathlib import Path
 
 import pytest
 
-import best_practices_links
 import claude_shared
 import cursor_shared
 from best_practices_linker import link_best_practices
 from init_helpers import REPO_DIR
+from sbx_core import best_practices_links
 
 INTEGRATION_FIXTURE_DIR = REPO_DIR / "tests" / "integration" / "support" / "best-practices"
 RULES_LINK_TEXT_TEMPLATE = "../../best-practices/generated/{agent}/rules"

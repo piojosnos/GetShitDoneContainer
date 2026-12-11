@@ -8,11 +8,11 @@
 import os
 from pathlib import Path
 
-from check_result import CheckResult, capped_problem_detail, failed, passed
-from hints import rebuild_hint
 from mounts import MOUNTINFO_FILE, read_mount_point_set
-from paths import is_under, path_is_present
-from tree_walk import walk_tree
+from sbx_core.check_result import CheckResult, capped_problem_detail, failed, passed
+from sbx_core.hints import rebuild_hint
+from sbx_core.path_helpers import is_under, path_is_present
+from sbx_core.tree_walk import walk_tree
 
 
 # --------------------------------------------------------------------------------

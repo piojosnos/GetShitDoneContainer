@@ -6,7 +6,7 @@
 
 import platform
 
-from check_result import Check, CheckResult
+from sbx_core.check_result import Check, CheckResult
 from tools import tool_result
 
 

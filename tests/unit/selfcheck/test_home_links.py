@@ -6,8 +6,8 @@
 
 import os
 
-import hints
 import home_links
+from sbx_core import hints
 
 
 # --------------------------------------------------------------------------------

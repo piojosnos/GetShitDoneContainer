@@ -12,10 +12,10 @@ import shutil
 from pathlib import Path
 from typing import Mapping
 
-from check_result import CheckResult, failed, passed
 from commands import first_output_line, run_command
-from hints import rebuild_hint
-from paths import is_under
+from sbx_core.check_result import CheckResult, failed, passed
+from sbx_core.hints import rebuild_hint
+from sbx_core.path_helpers import is_under
 
 ELF_MACHINE_BY_UNAME_MAP = {"aarch64": 0xB7, "x86_64": 0x3E}
 _HOME_ROOT = "/home"

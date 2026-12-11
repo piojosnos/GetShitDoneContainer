@@ -1,9 +1,9 @@
 # --------------------------------------------------------------------------------
 # The description of an agent: the values its checks and steps differ by
 # --------------------------------------------------------------------------------
-# The image puts this file in /usr/local/lib/sbx-selfcheck/, so both launchers can
-# import it. It holds data only and imports nothing but the standard library, so
-# an agent library can import it with no cycle.
+# The image puts this file in /usr/local/lib/sbx-core/sbx_core/, so both launchers
+# reach it through the core. It holds data only and imports nothing but the
+# standard library, so an agent library can import it with no cycle.
 # --------------------------------------------------------------------------------
 
 from dataclasses import dataclass

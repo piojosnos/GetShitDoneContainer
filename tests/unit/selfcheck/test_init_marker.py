@@ -4,8 +4,8 @@
 # The marker is a file that sbx-init leaves when it passes.
 # --------------------------------------------------------------------------------
 
-import hints
 from helpers import load_shared_check
+from sbx_core import hints
 
 init_marker = load_shared_check("035_init_marker")
 

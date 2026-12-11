@@ -6,10 +6,10 @@
 
 from pathlib import Path
 
-from check_result import Check, CheckResult, problem_list_result
-from hints import rebuild_hint
 from paths import HOME_DIR
-from users import SANDBOX_USER, user_name_of
+from sbx_core.check_result import Check, CheckResult, problem_list_result
+from sbx_core.hints import rebuild_hint
+from sbx_core.users import SANDBOX_USER, user_name_of
 
 
 # --------------------------------------------------------------------------------

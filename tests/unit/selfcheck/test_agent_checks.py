@@ -15,10 +15,10 @@ import pytest
 
 from agent_checks import agent_check_list
 from agent_config import gsd_synced_result
-from agent_description import AgentDescription
 from best_practices_linker import link_best_practices
-from check_result import Check
 from helpers import REPO_DIR, agent_lib_dir, agent_checks_dir
+from sbx_core.agent_description import AgentDescription
+from sbx_core.check_result import Check
 
 AGENT_CHECK_SUFFIX_LIST = [
     "env",

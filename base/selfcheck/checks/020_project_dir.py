@@ -7,9 +7,9 @@
 import os
 from pathlib import Path
 
-from check_result import Check, CheckResult, failed, passed
-from hints import host_hint, sandbox_name
 from paths import WORKSPACE_DIR
+from sbx_core.check_result import Check, CheckResult, failed, passed
+from sbx_core.hints import host_hint, sandbox_name
 
 
 # --------------------------------------------------------------------------------

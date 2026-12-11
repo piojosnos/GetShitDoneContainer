@@ -7,8 +7,8 @@
 
 from pathlib import Path
 
-from agent_description import AgentDescription
 from paths import HOME_DIR, STATE_DIR
+from sbx_core.agent_description import AgentDescription
 
 AGENT_NAME = "cursor"
 AGENT_CONFIG_DIR = STATE_DIR / "cursor"

@@ -10,8 +10,7 @@ from pathlib import Path
 
 import pytest
 
-import best_practices_links
-import hints
+from sbx_core import best_practices_links, hints
 
 
 # --------------------------------------------------------------------------------

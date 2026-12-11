@@ -7,11 +7,11 @@
 import os
 from pathlib import Path
 
-from check_result import Check, CheckResult, failed, passed
-from hints import restart_hint, start_hint
 from mounts import MOUNTINFO_FILE, read_mount_point_set
 from paths import WORKSPACE_DIR
-from users import user_name_of
+from sbx_core.check_result import Check, CheckResult, failed, passed
+from sbx_core.hints import restart_hint, start_hint
+from sbx_core.users import user_name_of
 
 
 # --------------------------------------------------------------------------------

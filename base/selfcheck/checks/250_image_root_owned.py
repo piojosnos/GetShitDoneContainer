@@ -4,9 +4,9 @@
 # The image puts this file in /usr/local/lib/sbx-selfcheck/checks/.
 # --------------------------------------------------------------------------------
 
-from check_result import Check, CheckResult
 from image_ownership import image_ownership_result
 from image_roots import base_root_list
+from sbx_core.check_result import Check, CheckResult
 
 
 # --------------------------------------------------------------------------------

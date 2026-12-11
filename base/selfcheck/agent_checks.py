@@ -10,15 +10,15 @@ from collections.abc import Mapping
 from pathlib import Path
 
 from agent_config import gsd_synced_result, login_file_result
-from agent_description import AgentDescription
-from best_practices_links import best_practices_links_result
-from check_result import Check, CheckResult
 from environment_values import environment_values_result
 from home_links import home_links_result
 from image_ownership import image_ownership_result
 from paths import BEST_PRACTICES_DIR
 from pins import pin_map_or_missing
 from protected_paths import protected_paths_result
+from sbx_core.agent_description import AgentDescription
+from sbx_core.best_practices_links import best_practices_links_result
+from sbx_core.check_result import Check, CheckResult
 from versions_text import versions_line_result
 
 

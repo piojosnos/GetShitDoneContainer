@@ -19,7 +19,7 @@ import pytest
 
 from init_helpers import REPO_DIR, process_is_gone, write_stand_in
 
-AGENT_STEP_TEXT = """from check_result import Check, passed
+AGENT_STEP_TEXT = """from sbx_core.check_result import Check, passed
 
 
 def step_step1():
@@ -30,8 +30,8 @@ STEP_LIST = [Check("step1", step_step1)]
 """
 SLEEPING_STEP_TEMPLATE = """from pathlib import Path
 
-from check_result import Check
 from gsd_sync import gsd_sync_result
+from sbx_core.check_result import Check
 
 
 def step_sync1():
@@ -62,8 +62,10 @@ INIT_LOCK_FILE = Path({lock_file!r})
 def layout1(tmp_path) -> dict[str, Path]:
     init_dir = tmp_path / "lib" / "sbx-init"
     selfcheck_dir = tmp_path / "lib" / "sbx-selfcheck"
+    core_dir = tmp_path / "lib" / "sbx-core" / "sbx_core"
     (init_dir / "steps").mkdir(parents=True)
     selfcheck_dir.mkdir(parents=True)
+    core_dir.mkdir(parents=True)
 
     shutil.copy(REPO_DIR / "base" / "init" / "sbx-init", init_dir / "sbx-init")
 
@@ -75,6 +77,9 @@ def layout1(tmp_path) -> dict[str, Path]:
 
     for module_path in (REPO_DIR / "base" / "selfcheck").glob("*.py"):
         shutil.copy(module_path, selfcheck_dir / module_path.name)
+
+    for module_path in (REPO_DIR / "sbx_core").glob("*.py"):
+        shutil.copy(module_path, core_dir / module_path.name)
 
     layout = {
         "launcher": init_dir / "sbx-init",

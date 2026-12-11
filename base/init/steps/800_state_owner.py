@@ -8,10 +8,10 @@ import os
 from pathlib import Path
 from typing import Callable, Mapping
 
-from check_result import Check, CheckResult, capped_problem_detail, failed, passed
 from paths import STATE_DIR
-from root_owned_scan import SKIPPED_STATE_DIR_SET, UNREADABLE_SUFFIX, owner_fix_hint, scan_owned_state
-from users import SANDBOX_GID, SANDBOX_UID
+from sbx_core.check_result import Check, CheckResult, capped_problem_detail, failed, passed
+from sbx_core.root_owned_scan import SKIPPED_STATE_DIR_SET, UNREADABLE_SUFFIX, owner_fix_hint, scan_owned_state
+from sbx_core.users import SANDBOX_GID, SANDBOX_UID
 
 _GIVE_BACK_ROUND_LIMIT = 3
 

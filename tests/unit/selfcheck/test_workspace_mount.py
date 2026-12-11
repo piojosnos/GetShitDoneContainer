@@ -8,8 +8,8 @@ import os
 
 import pytest
 
-import hints
 from helpers import load_shared_check, write_mountinfo
+from sbx_core import hints
 
 workspace_mount = load_shared_check("010_workspace_mount")
 

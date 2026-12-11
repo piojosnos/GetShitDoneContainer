@@ -8,10 +8,10 @@
 import json
 from pathlib import Path
 
-from check_result import Check, CheckResult, failed, problem_list_result
 from claude_shared import AGENT_CONFIG_DIR
-from hints import rebuild_hint
 from paths import BEST_PRACTICES_DIR
+from sbx_core.check_result import Check, CheckResult, failed, problem_list_result
+from sbx_core.hints import rebuild_hint
 
 _MANAGED_SETTINGS_FILE = Path("/etc/claude-code/managed-settings.json")
 

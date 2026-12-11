@@ -7,10 +7,10 @@
 
 from pathlib import Path
 
-from check_result import CheckResult, failed, passed
-from hints import init_hint
 from paths import VERSIONS_FILE
 from pins import pin_map_or_missing
+from sbx_core.check_result import CheckResult, failed, passed
+from sbx_core.hints import init_hint
 
 
 # --------------------------------------------------------------------------------

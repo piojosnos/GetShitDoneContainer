@@ -6,8 +6,8 @@
 
 import json
 
-import hints
 from helpers import load_agent_check
+from sbx_core import hints
 
 self_update_off = load_agent_check("cursor", "050_self_update_off")
 

@@ -9,8 +9,8 @@ import shutil
 
 import pytest
 
-from check_result import Check
 from helpers import load_shared_check
+from sbx_core.check_result import Check
 
 tools_plain = load_shared_check("140_tools_plain")
 

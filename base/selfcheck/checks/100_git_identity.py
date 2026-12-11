@@ -7,8 +7,8 @@
 import os
 from typing import Mapping
 
-from check_result import Check, CheckResult, failed, passed
 from commands import run_command
+from sbx_core.check_result import Check, CheckResult, failed, passed
 
 
 # --------------------------------------------------------------------------------

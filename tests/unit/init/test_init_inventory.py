@@ -156,10 +156,10 @@ def test_the_base_dockerfile_installs_sbx_init_and_has_no_entrypoint():
 def test_the_shared_step_file_module_reaches_the_image_and_sbx_init_can_import_it():
     base_text = dockerfile_text("base")
 
-    assert (REPO_DIR / "base" / "selfcheck" / "step_files.py").is_file()
-    assert "COPY --chmod=644 base/selfcheck/*.py /usr/local/lib/sbx-selfcheck/" in base_text
+    assert (REPO_DIR / "sbx_core" / "step_files.py").is_file()
+    assert "COPY --chmod=644 sbx_core/*.py /usr/local/lib/sbx-core/sbx_core/" in base_text
     assert "python3 -m py_compile" in base_text
-    assert "/usr/local/lib/sbx-selfcheck/*.py" in base_text
+    assert "/usr/local/lib/sbx-core/sbx_core/*.py" in base_text
 
 
 # --------------------------------------------------------------------------------
