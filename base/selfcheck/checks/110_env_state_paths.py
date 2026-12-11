@@ -4,9 +4,9 @@
 # The image puts this file in /usr/local/lib/sbx-selfcheck/checks/.
 # --------------------------------------------------------------------------------
 
-from check_result import Check, CheckResult
 from environment_values import environment_values_result
 from paths import STATE_DIR
+from sbx_core.check_result import Check, CheckResult
 
 _STATE_PATH_BY_NAME_MAP = {
     "HISTFILE": str(STATE_DIR / "shell" / "bash_history"),

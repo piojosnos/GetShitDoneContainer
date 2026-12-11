@@ -14,9 +14,9 @@ from pathlib import Path
 import pytest
 
 import init_runner
-from agent_description import AgentDescription
 from agent_steps import best_practices_links_step_list, gsd_sync_step_list
 from init_helpers import REPO_DIR
+from sbx_core.agent_description import AgentDescription
 
 SHARED_STEPS_DIR = REPO_DIR / "base" / "init" / "steps"
 LAUNCHER_PATH_CODE = """import sys
@@ -24,6 +24,7 @@ from pathlib import Path
 
 sys.dont_write_bytecode = True
 sys.path.insert(0, sys.argv[1])
+sys.path.append(str(Path(sys.argv[1]).parent / "sbx-core"))
 sys.path.append(sys.argv[2])
 sys.path.append(sys.argv[2] + "/agents")
 
@@ -125,9 +126,11 @@ def make_clone(tmp_path: Path, agent_name: str) -> Path:
 def copy_init_layout(tmp_path: Path, agent_name: str) -> tuple[Path, Path, Path]:
     init_dir = tmp_path / "lib1" / "sbx-init"
     selfcheck_dir = tmp_path / "lib1" / "sbx-selfcheck"
+    core_dir = tmp_path / "lib1" / "sbx-core" / "sbx_core"
     agent_steps_dir = tmp_path / "agents1" / agent_name
     (init_dir / "steps").mkdir(parents=True)
     (selfcheck_dir / "agents").mkdir(parents=True)
+    core_dir.mkdir(parents=True)
     agent_steps_dir.mkdir(parents=True)
 
     for module_path in (REPO_DIR / "base" / "init").glob("*.py"):
@@ -138,6 +141,9 @@ def copy_init_layout(tmp_path: Path, agent_name: str) -> tuple[Path, Path, Path]
 
     for module_path in (REPO_DIR / "base" / "selfcheck").glob("*.py"):
         shutil.copy(module_path, selfcheck_dir / module_path.name)
+
+    for module_path in (REPO_DIR / "sbx_core").glob("*.py"):
+        shutil.copy(module_path, core_dir / module_path.name)
 
     for module_path in (REPO_DIR / agent_name / "selfcheck" / "lib").glob("*.py"):
         shutil.copy(module_path, selfcheck_dir / "agents" / module_path.name)

@@ -7,7 +7,7 @@
 from pathlib import Path
 
 import agent_config
-import hints
+from sbx_core import hints
 
 
 # --------------------------------------------------------------------------------

@@ -1,5 +1,5 @@
 # --------------------------------------------------------------------------------
-# The paths of the sandbox and small path helpers
+# The paths of the sandbox
 # --------------------------------------------------------------------------------
 # The image puts this file in /usr/local/lib/sbx-selfcheck/.
 # --------------------------------------------------------------------------------
@@ -19,29 +19,6 @@ INIT_LOCK_FILE = HOME_DIR / ".sbx-init.lock"
 PREFIX_DIR = Path("/opt/sbx")
 TOOLS_DIR = PREFIX_DIR / "tools"
 AGENT_BIN_DIR = PREFIX_DIR / "agents" / "bin"
-
-
-# --------------------------------------------------------------------------------
-# Path helpers
-# --------------------------------------------------------------------------------
-
-def path_is_present(path: Path) -> bool:
-    return path.is_symlink() or path.exists()
-
-
-# --------------------------------------------------------------------------------
-
-def is_under(path_text: str, root_text: str) -> bool:
-    return path_text == root_text or path_text.startswith(root_text + "/")
-
-
-# --------------------------------------------------------------------------------
-
-def link_text(link: Path) -> str | None:
-    try:
-        return str(link.readlink())
-    except OSError:
-        return None
 
 
 # --------------------------------------------------------------------------------

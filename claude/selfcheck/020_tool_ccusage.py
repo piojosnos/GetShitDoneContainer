@@ -5,8 +5,8 @@
 # after the shared checks.
 # --------------------------------------------------------------------------------
 
-from check_result import Check, CheckResult
 from pins import pin_map_or_missing
+from sbx_core.check_result import Check, CheckResult
 from tools import tool_result
 
 

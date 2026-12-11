@@ -8,9 +8,9 @@
 import json
 from pathlib import Path
 
-from check_result import Check, CheckResult, failed, passed
 from cursor_shared import CLI_CONFIG_FILE
-from hints import init_hint
+from sbx_core.check_result import Check, CheckResult, failed, passed
+from sbx_core.hints import init_hint
 
 
 # --------------------------------------------------------------------------------

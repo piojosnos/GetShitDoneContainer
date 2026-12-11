@@ -79,7 +79,7 @@ The integration suite is written as scenarios. A test function is one scenario, 
 |---|---|
 | Runs | pytest on the runner, its libraries and the check files of `sbx-selfcheck` (`base/selfcheck/`, `base/selfcheck/checks/`, `claude/selfcheck/`, `cursor/selfcheck/` and the agent libraries in their `lib/` directories), one test file per library and per check file, against real files, git, openssl and keytool in a temp directory |
 | Where | The dev sandbox (Linux, with uv). `./host-test.sh` does not run it |
-| Catches | A check line too many or too few, a FAIL without a fix, a broken or missing checks file, the parsers (`keytool`, the certificate bundle, mountinfo), a missing `versions.env` that crashes a check instead of naming the missing pin, the best-practices links, the directory walk (one walker for the image ownership, the protected paths and the root-owned state scan), version and fingerprint matching, the certificate checks against the recorded fingerprints, and check counts that drift from `selfcheck_count` in `agent_specs.py`, an agent check file that does not load with the `sbx-selfcheck` import path |
+| Catches | A check line too many or too few, a FAIL without a fix, a broken or missing checks file, the parsers (`keytool`, the certificate bundle, mountinfo), a missing `versions.env` that crashes a check instead of naming the missing pin, version and fingerprint matching, the certificate checks against the recorded fingerprints, and check counts that drift from `selfcheck_count` in `agent_specs.py`, an agent check file that does not load with the `sbx-selfcheck` import path |
 | Does not catch | Whether the checks pass in a real image (the init and selfcheck scenario does) |
 
 ## tests/unit/install/
@@ -95,9 +95,9 @@ The integration suite is written as scenarios. A test function is one scenario, 
 
 | | |
 |---|---|
-| Runs | pytest on `sbx_core/`, the code every sbx program needs: `run_command` with a stand-in action for each outcome, and the `versions.env` reader on files in a temp directory |
+| Runs | pytest on `sbx_core/`, the code every sbx program needs: `run_command` with a stand-in action for each outcome, the `versions.env` reader, and the modules `sbx-init` and `sbx-selfcheck` share (check results and hints, the step and check file loader, the directory walk, the root-owned scan, the best-practices links, the agent descriptions, the path helpers), on real files in a temp directory |
 | Where | The dev sandbox (Linux, with uv). `./host-test.sh` does not run it, and every host command goes through `sbx_core`, so `tests/unit/sbx/` covers it on the host |
-| Catches | A changed exit code or line for a refusal, a usage error, an OS error or Ctrl-C; a bug that `run_command` would hide; pins read out of file order, a value cut at a second equals sign, a value that runs, an unreadable file that is not a refusal |
+| Catches | A changed exit code or line for a refusal, a usage error, an OS error or Ctrl-C; a bug that `run_command` would hide; pins read out of file order, a value cut at a second equals sign, a value that runs, an unreadable file that is not a refusal; a broken step or check file load, a walk that misses a problem kind, a wrong best-practices link, a wrong agent description |
 | Does not catch | How each program uses the core; the install, selfcheck and sbx suites cover their own programs |
 
 ## tests/integration/

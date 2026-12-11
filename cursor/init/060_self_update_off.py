@@ -12,9 +12,9 @@ import os
 import tempfile
 from pathlib import Path
 
-from check_result import Check, CheckResult, failed, make_state_dir, passed
 from cursor_shared import CLI_CONFIG_FILE
-from hints import state_writable_hint
+from sbx_core.check_result import Check, CheckResult, failed, make_state_dir, passed
+from sbx_core.hints import state_writable_hint
 
 
 # --------------------------------------------------------------------------------

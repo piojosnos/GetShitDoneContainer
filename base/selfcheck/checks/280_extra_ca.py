@@ -12,9 +12,9 @@ import hashlib
 import ssl
 from pathlib import Path
 
-from check_result import Check, CheckResult, failed, passed, problem_list_result
 from commands import first_output_line, run_command
-from hints import rebuild_hint
+from sbx_core.check_result import Check, CheckResult, failed, passed, problem_list_result
+from sbx_core.hints import rebuild_hint
 
 _EXPECTED_FINGERPRINTS_FILE = Path("/etc/sbx/extra-ca-fingerprints")
 _INSTALLED_CERTIFICATES_FILE = Path("/etc/sbx/extra-ca.pem")

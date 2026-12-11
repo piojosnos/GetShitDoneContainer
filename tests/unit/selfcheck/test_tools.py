@@ -8,9 +8,9 @@ import os
 import platform
 import shutil
 
-import hints
 import tools
 from helpers import environment_with, write_stand_in
+from sbx_core import hints
 
 
 # --------------------------------------------------------------------------------

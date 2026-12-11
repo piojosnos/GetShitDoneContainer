@@ -7,9 +7,9 @@
 import os
 from pathlib import Path
 
-from check_result import Check, CheckResult, failed, make_state_dir, passed
-from hints import rebuild_hint
 from paths import STATE_DIR, state_dir_name_list
+from sbx_core.check_result import Check, CheckResult, failed, make_state_dir, passed
+from sbx_core.hints import rebuild_hint
 
 
 # --------------------------------------------------------------------------------

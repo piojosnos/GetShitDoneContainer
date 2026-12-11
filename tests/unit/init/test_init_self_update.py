@@ -11,8 +11,8 @@ import os
 import pytest
 
 import cursor_shared
-import hints
 from init_helpers import REPO_DIR, load_step
+from sbx_core import hints
 
 self_update_step = load_step(REPO_DIR / "cursor" / "init" / "060_self_update_off.py")
 self_update_check = load_step(REPO_DIR / "cursor" / "selfcheck" / "050_self_update_off.py")

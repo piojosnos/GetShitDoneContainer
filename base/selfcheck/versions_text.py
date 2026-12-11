@@ -9,10 +9,10 @@
 import platform
 from pathlib import Path
 
-from check_result import CheckResult, failed, one_line, passed
-from hints import rebuild_hint
 from paths import TOOL_VERSIONS_FILE, VERSIONS_FILE
 from pins import jdk_version, missing_pin_result, pin_value
+from sbx_core.check_result import CheckResult, failed, one_line, passed
+from sbx_core.hints import rebuild_hint
 
 
 # --------------------------------------------------------------------------------

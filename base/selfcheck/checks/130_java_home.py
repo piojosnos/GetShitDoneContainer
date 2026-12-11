@@ -7,9 +7,9 @@
 import os
 from typing import Mapping
 
-from check_result import Check, CheckResult
 from environment_values import environment_values_result
 from paths import TOOLS_DIR
+from sbx_core.check_result import Check, CheckResult
 
 
 # --------------------------------------------------------------------------------

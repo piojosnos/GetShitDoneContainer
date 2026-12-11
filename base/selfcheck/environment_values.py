@@ -7,8 +7,8 @@
 import os
 from typing import Mapping
 
-from check_result import CheckResult, problem_list_result
-from hints import rebuild_hint
+from sbx_core.check_result import CheckResult, problem_list_result
+from sbx_core.hints import rebuild_hint
 
 
 # --------------------------------------------------------------------------------

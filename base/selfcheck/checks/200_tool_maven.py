@@ -6,9 +6,9 @@
 
 from pathlib import Path
 
-from check_result import Check, CheckResult
 from paths import VERSIONS_FILE
 from pins import jdk_version, pin_map_or_missing
+from sbx_core.check_result import Check, CheckResult
 from tools import tool_result
 
 

@@ -13,9 +13,9 @@ from types import ModuleType
 from typing import Callable, TextIO
 
 import paths
-from check_result import Check, CheckResult, failed
-from hints import rebuild_hint
-from step_files import StepFileKind, load_failure_check, load_list, load_module, run_one, write_outcome
+from sbx_core.check_result import Check, CheckResult, failed
+from sbx_core.hints import rebuild_hint
+from sbx_core.step_files import StepFileKind, load_failure_check, load_list, load_module, run_one, write_outcome
 
 
 # --------------------------------------------------------------------------------

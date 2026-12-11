@@ -25,9 +25,9 @@ _FIELD_PATTERN = (
 _UNCONFINED_PATTERN = r"(seccomp|apparmor)[=:]\s*unconfined"
 _PYTHON_DELETE_PATTERN = (
     r"rmtree|os\.remove|\.unlink\(|os\.unlink|\.rmdir\(|os\.rmdir"
-    r"|[\"'](rm|rmi|down|prune|kill)[\"']|--volumes"
+    r"|[\"'](rm|rmi|down|prune|kill)[\"']|--volumes(?!-from)"
 )
-_SHELL_DELETE_PATTERN = r"\b(rm|rmdir|prune|kill|down)\b|--volumes"
+_SHELL_DELETE_PATTERN = r"\b(rm|rmdir|prune|kill|down)\b|--volumes(?!-from)"
 _SKILL_DENY_ENTRY = "Edit(//home/sandbox/workspace/state/claude/skills/**)"
 
 
@@ -130,7 +130,7 @@ def test_host_tests_never_name_the_local_tag():
 # --------------------------------------------------------------------------------
 
 def test_owner_fix_hint_matches_container_name():
-    hint_file = REPO_DIR / "base" / "selfcheck" / "root_owned_scan.py"
+    hint_file = REPO_DIR / "sbx_core" / "root_owned_scan.py"
     name_prefix = None
 
     for line in line_list(compose_file()):

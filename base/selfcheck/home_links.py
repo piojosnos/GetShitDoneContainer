@@ -6,9 +6,9 @@
 
 from pathlib import Path
 
-from check_result import CheckResult, problem_list_result
-from hints import rebuild_hint
-from paths import link_text
+from sbx_core.check_result import CheckResult, problem_list_result
+from sbx_core.hints import rebuild_hint
+from sbx_core.path_helpers import link_text
 
 
 # --------------------------------------------------------------------------------

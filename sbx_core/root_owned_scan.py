@@ -1,7 +1,7 @@
 # --------------------------------------------------------------------------------
 # The scan for root-owned state paths
 # --------------------------------------------------------------------------------
-# The image puts this file in /usr/local/lib/sbx-selfcheck/; sbx-init and
+# The image puts this file in /usr/local/lib/sbx-core/sbx_core/; sbx-init and
 # sbx-selfcheck both use it.
 # --------------------------------------------------------------------------------
 
@@ -9,9 +9,9 @@ import os
 from pathlib import Path
 from typing import Mapping
 
-from hints import host_hint, sandbox_name
-from tree_walk import ProblemKind, walk_tree
-from users import SANDBOX_GID, SANDBOX_UID
+from sbx_core.hints import host_hint, sandbox_name
+from sbx_core.tree_walk import ProblemKind, walk_tree
+from sbx_core.users import SANDBOX_GID, SANDBOX_UID
 
 _OWNER_FIX_IMAGE = "sbx-base:local"
 UNREADABLE_SUFFIX = " (unreadable)"

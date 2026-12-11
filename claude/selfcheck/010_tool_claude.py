@@ -10,9 +10,9 @@ import os
 from pathlib import Path
 from typing import Mapping
 
-from check_result import Check, CheckResult
 from paths import AGENT_BIN_DIR
 from pins import pin_map_or_missing
+from sbx_core.check_result import Check, CheckResult
 from tools import agent_path_environment, off_path_result, tool_result
 
 

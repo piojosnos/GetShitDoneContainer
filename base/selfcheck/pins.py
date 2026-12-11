@@ -8,9 +8,9 @@
 
 from pathlib import Path
 
-from check_result import CheckResult, failed
-from hints import rebuild_hint
 from paths import VERSIONS_FILE
+from sbx_core.check_result import CheckResult, failed
+from sbx_core.hints import rebuild_hint
 from sbx_core.pins import read_pins
 
 

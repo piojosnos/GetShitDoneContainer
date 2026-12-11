@@ -5,15 +5,15 @@
 # link per skill. Init and the check share the link texts, the skill listing, the
 # own-link test (a link whose target lies anywhere under the clone's directory), the
 # clone failures and the passed detail. The image puts this file in
-# /usr/local/lib/sbx-selfcheck/.
+# /usr/local/lib/sbx-core/sbx_core/.
 # --------------------------------------------------------------------------------
 
 import os
 from pathlib import Path
 
-from check_result import CheckResult, failed, problem_list_result
-from hints import init_hint
-from paths import is_under, link_text, path_is_present
+from sbx_core.check_result import CheckResult, failed, problem_list_result
+from sbx_core.hints import init_hint
+from sbx_core.path_helpers import is_under, link_text, path_is_present
 
 RULES_LINK_TEXT_TEMPLATE = "../../best-practices/generated/{agent}/rules"
 SKILL_LINK_TEXT_TEMPLATE = "../../../best-practices/generated/{agent}/skills/{name}"

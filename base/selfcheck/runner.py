@@ -10,8 +10,8 @@ from pathlib import Path
 from types import ModuleType
 from typing import TextIO
 
-from check_result import Check
-from step_files import StepFileKind, load_failure_check, load_list, load_module, run_one, write_outcome
+from sbx_core.check_result import Check
+from sbx_core.step_files import StepFileKind, load_failure_check, load_list, load_module, run_one, write_outcome
 
 
 # --------------------------------------------------------------------------------

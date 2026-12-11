@@ -13,7 +13,7 @@ import pytest
 import claude_shared
 import cursor_shared
 import paths
-from agent_description import AgentDescription
+from sbx_core.agent_description import AgentDescription
 
 EXPECTED_CLAUDE_AGENT = AgentDescription(
     name="claude",

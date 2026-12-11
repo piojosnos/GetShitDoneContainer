@@ -5,16 +5,17 @@
 # They run against real files in tmp_path.
 # --------------------------------------------------------------------------------
 
+import shutil
 import subprocess
 import sys
 from pathlib import Path
 
 import pytest
 
-import hints
 import runner
-from check_result import Check, CheckResult, failed, passed
 from helpers import AGENT_FILE_TEMPLATE, run_lines, write_agent_file
+from sbx_core import hints
+from sbx_core.check_result import Check, CheckResult, failed, passed
 
 
 # --------------------------------------------------------------------------------
@@ -339,8 +340,27 @@ def test_main_without_arguments_runs_the_checks_on_stdout(shared1, agents1, caps
 
 # --------------------------------------------------------------------------------
 
-def test_the_launcher_file_exits_two_for_an_argument(repo_dir):
-    launcher_path = repo_dir / "base" / "selfcheck" / "sbx-selfcheck"
+def stage_launcher(tmp_path: Path, repo_dir: Path) -> Path:
+    selfcheck_dir = tmp_path / "lib" / "sbx-selfcheck"
+    core_dir = tmp_path / "lib" / "sbx-core" / "sbx_core"
+    selfcheck_dir.mkdir(parents=True)
+    core_dir.mkdir(parents=True)
+
+    shutil.copy(repo_dir / "base" / "selfcheck" / "sbx-selfcheck", selfcheck_dir / "sbx-selfcheck")
+
+    for module_path in (repo_dir / "base" / "selfcheck").glob("*.py"):
+        shutil.copy(module_path, selfcheck_dir / module_path.name)
+
+    for module_path in (repo_dir / "sbx_core").glob("*.py"):
+        shutil.copy(module_path, core_dir / module_path.name)
+
+    return selfcheck_dir / "sbx-selfcheck"
+
+
+# --------------------------------------------------------------------------------
+
+def test_the_launcher_file_exits_two_for_an_argument(tmp_path, repo_dir):
+    launcher_path = stage_launcher(tmp_path, repo_dir)
 
     completed = subprocess.run(
         [sys.executable, str(launcher_path), "extra"],

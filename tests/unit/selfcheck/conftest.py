@@ -49,22 +49,6 @@ def make_certificate(tmp_path):
 # --------------------------------------------------------------------------------
 
 @pytest.fixture
-def restorable_mode():
-    restore_list = []
-
-    def lower_mode(path: Path, mode: int) -> None:
-        restore_list.append((path, path.stat().st_mode))
-        path.chmod(mode)
-
-    yield lower_mode
-
-    for path, mode in reversed(restore_list):
-        path.chmod(mode)
-
-
-# --------------------------------------------------------------------------------
-
-@pytest.fixture
 def check_name_list_of():
     def names_of(check_list: list) -> list[str]:
         name_list = []

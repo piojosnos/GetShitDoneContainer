@@ -2,9 +2,9 @@
 # Tests of the pin readers
 # --------------------------------------------------------------------------------
 
-import hints
 import pins
 from helpers import TEMURIN_VERSION1
+from sbx_core import hints
 
 
 # --------------------------------------------------------------------------------

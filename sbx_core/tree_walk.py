@@ -2,7 +2,7 @@
 # The one directory walk of the checks
 # --------------------------------------------------------------------------------
 # Every check that walks directories goes through walk_tree and keeps its own rule in
-# a hook. The image puts this file in /usr/local/lib/sbx-selfcheck/.
+# a hook. The image puts this file in /usr/local/lib/sbx-core/sbx_core/.
 # --------------------------------------------------------------------------------
 
 import os

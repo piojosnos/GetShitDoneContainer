@@ -11,9 +11,9 @@ from pathlib import Path
 
 import pytest
 
-import tree_walk
-from helpers import write_file
-from tree_walk import ProblemKind, WalkProblem
+from core_helpers import write_file
+from sbx_core import tree_walk
+from sbx_core.tree_walk import ProblemKind, WalkProblem
 
 
 # --------------------------------------------------------------------------------

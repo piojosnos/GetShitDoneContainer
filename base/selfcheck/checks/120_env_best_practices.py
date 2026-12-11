@@ -8,10 +8,10 @@ import os
 from pathlib import Path
 from typing import Mapping
 
-from check_result import Check, CheckResult
 from environment_values import environment_values_result
 from paths import BEST_PRACTICES_DIR, VERSIONS_FILE
 from pins import pin_map_or_missing
+from sbx_core.check_result import Check, CheckResult
 
 
 # --------------------------------------------------------------------------------

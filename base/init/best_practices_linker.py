@@ -11,7 +11,7 @@
 
 from pathlib import Path
 
-from best_practices_links import (
+from sbx_core.best_practices_links import (
     RULES_LINK_TEXT_TEMPLATE,
     SKILL_LINK_TEXT_TEMPLATE,
     best_practices_skill_name_list,
@@ -19,7 +19,7 @@ from best_practices_links import (
     is_best_practices_link,
     linked_detail,
 )
-from check_result import CheckResult, capped_problem_detail, failed, passed
+from sbx_core.check_result import CheckResult, capped_problem_detail, failed, passed
 
 
 # --------------------------------------------------------------------------------

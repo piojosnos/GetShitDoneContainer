@@ -8,11 +8,11 @@ import os
 from pathlib import Path
 from typing import Mapping
 
-from check_result import Check, CheckResult, failed, passed, problem_list_result
 from commands import first_output_line, run_command
-from hints import rebuild_hint
 from paths import TOOL_VERSIONS_FILE, VERSIONS_FILE
 from pins import missing_pin_result
+from sbx_core.check_result import Check, CheckResult, failed, passed, problem_list_result
+from sbx_core.hints import rebuild_hint
 from versions_text import expected_base_versions_text
 
 _QUIET_SHELL_FLAG_LIST = ["-c", "-lc"]

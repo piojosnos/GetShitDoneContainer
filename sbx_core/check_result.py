@@ -2,14 +2,14 @@
 # The result of a check
 # --------------------------------------------------------------------------------
 # The types and builders every check file and the runner share. The image puts
-# this file in /usr/local/lib/sbx-selfcheck/.
+# this file in /usr/local/lib/sbx-core/sbx_core/.
 # --------------------------------------------------------------------------------
 
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Callable
 
-from hints import state_writable_hint
+from sbx_core.hints import state_writable_hint
 
 _LIST_LIMIT = 10
 

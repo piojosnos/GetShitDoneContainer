@@ -14,8 +14,8 @@ import sys
 import pytest
 
 import init_runner
-from hints import rebuild_hint
 from init_helpers import run_lines, write_step_file
+from sbx_core.hints import rebuild_hint
 
 HOLDER_TEXT = """import fcntl, sys, time
 handle = open(sys.argv[1], "a+")
@@ -165,7 +165,7 @@ def test_a_marker_from_an_earlier_run_is_removed_when_the_run_fails(shared1, age
 
 def test_a_step_that_raises_becomes_a_fail_with_the_bug_fix(shared1, agents1, marker1, lock1):
     (shared1 / "010_raises.py").write_text(
-        "from check_result import Check\n\n\ndef step1():\n    raise RuntimeError('detail1')\n\n\n"
+        "from sbx_core.check_result import Check\n\n\ndef step1():\n    raise RuntimeError('detail1')\n\n\n"
         "STEP_LIST = [Check('raises1', step1)]\n"
     )
     write_step_file(agents1 / "group1", "020_step2", "step2")
@@ -182,7 +182,7 @@ def test_a_step_that_raises_becomes_a_fail_with_the_bug_fix(shared1, agents1, ma
 
 def test_a_step_that_returns_a_string_becomes_a_fail_with_the_bug_fix(shared1, agents1, marker1, lock1):
     (shared1 / "010_string.py").write_text(
-        "from check_result import Check\n\n\ndef step1():\n    return 'text1'\n\n\n"
+        "from sbx_core.check_result import Check\n\n\ndef step1():\n    return 'text1'\n\n\n"
         "STEP_LIST = [Check('string1', step1)]\n"
     )
     write_step_file(agents1 / "group1", "020_step2", "step2")

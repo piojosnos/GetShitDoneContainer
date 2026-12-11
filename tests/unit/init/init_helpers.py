@@ -13,7 +13,7 @@ from pathlib import Path
 import init_runner
 
 REPO_DIR = Path(__file__).resolve().parents[3]
-PASSING_STEP_TEMPLATE = """from check_result import Check, passed
+PASSING_STEP_TEMPLATE = """from sbx_core.check_result import Check, passed
 
 
 def step_{step_name}():
@@ -22,7 +22,7 @@ def step_{step_name}():
 
 STEP_LIST = [Check("{step_name}", step_{step_name})]
 """
-FAILING_STEP_TEMPLATE = """from check_result import Check, failed
+FAILING_STEP_TEMPLATE = """from sbx_core.check_result import Check, failed
 
 
 def step_{step_name}():

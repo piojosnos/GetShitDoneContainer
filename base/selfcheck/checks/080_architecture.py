@@ -6,8 +6,8 @@
 
 import platform
 
-from check_result import Check, CheckResult, failed, passed
-from hints import rebuild_hint
+from sbx_core.check_result import Check, CheckResult, failed, passed
+from sbx_core.hints import rebuild_hint
 from tools import ELF_MACHINE_BY_UNAME_MAP
 
 

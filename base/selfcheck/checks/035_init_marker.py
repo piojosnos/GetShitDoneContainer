@@ -7,9 +7,9 @@
 
 from pathlib import Path
 
-from check_result import Check, CheckResult, failed, passed
-from hints import init_hint
 from paths import INIT_MARKER_FILE
+from sbx_core.check_result import Check, CheckResult, failed, passed
+from sbx_core.hints import init_hint
 
 
 # --------------------------------------------------------------------------------

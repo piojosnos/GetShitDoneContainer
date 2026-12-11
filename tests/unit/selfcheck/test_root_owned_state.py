@@ -9,8 +9,8 @@ from pathlib import Path
 
 import pytest
 
-import check_result
 from helpers import load_shared_check, run_lines, write_file
+from sbx_core import check_result
 
 root_owned_state = load_shared_check("040_root_owned_state")
 

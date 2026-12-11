@@ -12,9 +12,9 @@ from pathlib import Path
 
 import pytest
 
-import hints
 from gsd_sync import gsd_sync_result
 from init_helpers import REPO_DIR, environment_with, process_is_gone, write_stand_in
+from sbx_core import hints
 
 STAND_IN_NAME = "gsd-core-stand-in"
 RECORDING_BODY = """printf '%s\\n' "$@" > "$STAND_IN_ARGS_FILE"

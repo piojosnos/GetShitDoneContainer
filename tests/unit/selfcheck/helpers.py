@@ -11,14 +11,14 @@ import os
 from pathlib import Path
 
 import runner
-from check_result import Check
+from sbx_core.check_result import Check
 
 REPO_DIR = Path(__file__).resolve().parents[3]
 SHARED_CHECKS_DIR = REPO_DIR / "base" / "selfcheck" / "checks"
 ROOT_MOUNT_LINE = "1 0 8:1 / / rw - ext4 /dev/sda1 rw"
 MOUNT_LINE_TEMPLATE = "{number} 1 8:2 / {mount_point} rw,noatime - ext4 /dev/sda2 rw"
 TEMURIN_VERSION1 = "21.0.12_8"
-AGENT_FILE_TEMPLATE = """from check_result import Check, passed
+AGENT_FILE_TEMPLATE = """from sbx_core.check_result import Check, passed
 
 
 def check_{name}():
