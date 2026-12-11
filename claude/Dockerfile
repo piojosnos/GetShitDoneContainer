@@ -7,6 +7,8 @@
 ARG BASE_IMAGE=sbx-base:local
 FROM ${BASE_IMAGE}
 
+SHELL ["/bin/bash", "-o", "pipefail", "-c"]
+
 # --------------------------------------------------------------------------------
 # Claude Code: exact npm version, as root into /usr/local (no mount hides it)
 # --------------------------------------------------------------------------------
@@ -21,9 +23,9 @@ RUN : "${CLAUDE_CODE_VERSION:?CLAUDE_CODE_VERSION is not set; build with ./build
     && export NPM_CONFIG_CACHE=/tmp/npm-cache \
     && npm install -g --allow-scripts=@anthropic-ai/claude-code "@anthropic-ai/claude-code@${CLAUDE_CODE_VERSION}" \
     && rm -rf /tmp/npm-cache \
-    && ln -s "$(readlink -f /usr/local/bin/claude)" /opt/sbx/agents/bin/claude \
+    && ln -s "$(readlink -f /usr/local/bin/claude)" "$SBX_AGENT_BIN_DIR/claude" \
     && rm /usr/local/bin/claude \
-    && ln -s /home/sandbox/workspace/state/claude /home/sandbox/.claude \
+    && ln -s "$SBX_STATE_DIR/claude" /home/sandbox/.claude \
     && chown -h sandbox:sandbox /home/sandbox/.claude
 
 # --------------------------------------------------------------------------------
@@ -38,15 +40,6 @@ RUN : "${CCUSAGE_VERSION:?CCUSAGE_VERSION is not set; build with ./build.sh}" \
     && npm install -g "ccusage@${CCUSAGE_VERSION}" \
     && chmod 755 "$(npm root -g)"/ccusage/node_modules/@ccusage/*/bin/ccusage \
     && rm -rf /tmp/npm-cache
-
-# --------------------------------------------------------------------------------
-# Claude settings as image ENV
-# --------------------------------------------------------------------------------
-# So every docker exec shell gets them; SBX_STATE_DIRS appends claude.
-# --------------------------------------------------------------------------------
-ENV CLAUDE_CONFIG_DIR=/home/sandbox/workspace/state/claude \
-    SBX_STATE_DIRS="${SBX_STATE_DIRS} claude" \
-    DISABLE_UPDATES=1
 
 # --------------------------------------------------------------------------------
 # sbx-init steps, sbx-claude and managed settings
@@ -96,7 +89,8 @@ USER sandbox
 # The agent must not be on the PATH, so it runs by full path. Last RUN: the mount
 # point must stay empty; a mount hides what the image holds.
 # --------------------------------------------------------------------------------
-RUN test "$(/opt/sbx/agents/bin/claude --version)" = "${CLAUDE_CODE_VERSION} (Claude Code)" \
+RUN test "${SBX_ENV_LOADED:-}" = 1 \
+    && test "$("$SBX_AGENT_BIN_DIR/claude" --version)" = "${CLAUDE_CODE_VERSION} (Claude Code)" \
     && ! command -v claude >/dev/null \
     && test "$(ccusage --version)" = "ccusage ${CCUSAGE_VERSION}" \
     && { test -z "$(ls -A /home/sandbox/workspace)" || { echo "Files under the mount point:"; find /home/sandbox/workspace; exit 1; }; }

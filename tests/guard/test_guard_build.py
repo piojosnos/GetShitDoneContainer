@@ -2,9 +2,7 @@
 # Guard rules on the image build: what a build without options still needs
 # --------------------------------------------------------------------------------
 
-from pathlib import Path
-
-from guard_helpers import REPO_DIR, line_list
+from guard_helpers import REPO_DIR, final_stage_instruction_list
 
 _SBX_ETC_DIR = "/etc/sbx"
 
@@ -21,7 +19,7 @@ def test_etc_sbx_exists_before_its_first_write():
     created = False
     problem_list = []
 
-    for line_number, instruction in _final_stage_instruction_list(REPO_DIR / "base" / "Dockerfile"):
+    for line_number, instruction in final_stage_instruction_list(REPO_DIR / "base" / "Dockerfile"):
         if _is_conditional_run(instruction):
             continue
 
@@ -36,35 +34,6 @@ def test_etc_sbx_exists_before_its_first_write():
 
 # --------------------------------------------------------------------------------
 # TDL
-# --------------------------------------------------------------------------------
-
-def _final_stage_instruction_list(path: Path) -> list[tuple[int, str]]:
-    instruction_list = []
-    current_text = ""
-    current_line_number = 0
-    line_number = 0
-
-    for line in line_list(path):
-        line_number += 1
-
-        if not current_text:
-            current_line_number = line_number
-
-        current_text += line.rstrip("\\").strip() + " "
-
-        if line.endswith("\\"):
-            continue
-
-        if current_text.startswith("FROM "):
-            instruction_list = []
-        elif current_text.strip() and not current_text.startswith("#"):
-            instruction_list.append((current_line_number, current_text.strip()))
-
-        current_text = ""
-
-    return instruction_list
-
-
 # --------------------------------------------------------------------------------
 
 def _is_conditional_run(instruction: str) -> bool:

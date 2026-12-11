@@ -36,8 +36,9 @@ def test_container_runs_no_entrypoint():
 # --------------------------------------------------------------------------------
 # Rule agents_stay_off_the_path: only the agent wrappers start an agent
 # --------------------------------------------------------------------------------
-# The agents live in /opt/sbx/agents/bin so only their agent wrappers start them;
-# a link in /usr/local/bin would let a plain shell run an uninitialized agent.
+# The agents live in the agents bin directory ($SBX_AGENT_BIN_DIR) so only their agent
+# wrappers start them; a link in /usr/local/bin would let a plain shell run an
+# uninitialized agent.
 # --------------------------------------------------------------------------------
 
 def test_agents_stay_off_the_path():
@@ -47,15 +48,15 @@ def test_agents_stay_off_the_path():
     claude_text = claude_dockerfile.read_text(encoding="utf-8")
     cursor_text = cursor_dockerfile.read_text(encoding="utf-8")
 
-    if "/opt/sbx/agents/bin/claude --version" not in claude_text or "! command -v claude" not in claude_text:
+    if '"$SBX_AGENT_BIN_DIR/claude" --version' not in claude_text or "! command -v claude" not in claude_text:
         problem_list.append(
-            "claude/Dockerfile has no smoke test that runs claude from /opt/sbx/agents/bin "
+            "claude/Dockerfile has no smoke test that runs claude from $SBX_AGENT_BIN_DIR "
             "and fails when it is on the PATH"
         )
 
-    if "/opt/sbx/agents/bin/cursor-agent --version" not in cursor_text or "! command -v cursor-agent" not in cursor_text:
+    if '"$SBX_AGENT_BIN_DIR/cursor-agent" --version' not in cursor_text or "! command -v cursor-agent" not in cursor_text:
         problem_list.append(
-            "cursor/Dockerfile has no smoke test that runs cursor-agent from /opt/sbx/agents/bin "
+            "cursor/Dockerfile has no smoke test that runs cursor-agent from $SBX_AGENT_BIN_DIR "
             "and fails when it is on the PATH"
         )
 

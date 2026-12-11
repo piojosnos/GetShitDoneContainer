@@ -7,6 +7,8 @@
 ARG BASE_IMAGE=sbx-base:local
 FROM ${BASE_IMAGE}
 
+SHELL ["/bin/bash", "-o", "pipefail", "-c"]
+
 # --------------------------------------------------------------------------------
 # Cursor CLI: the vendor's versioned package, checked, as root into /usr/local
 # --------------------------------------------------------------------------------
@@ -29,16 +31,8 @@ RUN : "${CURSOR_AGENT_VERSION:?CURSOR_AGENT_VERSION is not set; build with ./bui
     && tar -xzf agent-cli-package.tar.gz -C /usr/local/lib/cursor-agent --strip-components=1 --no-same-owner \
     && chmod -R go-w /usr/local/lib/cursor-agent \
     && rm agent-cli-package.tar.gz agent-cli-package.tar.gz.sha256 \
-    && ln -s /usr/local/lib/cursor-agent/cursor-agent /opt/sbx/agents/bin/cursor-agent
+    && ln -s /usr/local/lib/cursor-agent/cursor-agent "$SBX_AGENT_BIN_DIR/cursor-agent"
 WORKDIR /home/sandbox/workspace
-
-# --------------------------------------------------------------------------------
-# Cursor settings as image ENV
-# --------------------------------------------------------------------------------
-# So every docker exec shell gets them. sbx-init creates state/cursor.
-# --------------------------------------------------------------------------------
-ENV CURSOR_CONFIG_DIR=/home/sandbox/workspace/state/cursor \
-    SBX_STATE_DIRS="${SBX_STATE_DIRS} cursor"
 
 # --------------------------------------------------------------------------------
 # sbx-init steps and sbx-cursor
@@ -87,8 +81,8 @@ USER sandbox
 # sandbox user's.
 # --------------------------------------------------------------------------------
 RUN mkdir -p /home/sandbox/.config \
-    && ln -s /home/sandbox/workspace/state/cursor /home/sandbox/.cursor \
-    && ln -s /home/sandbox/workspace/state/cursor /home/sandbox/.config/cursor
+    && ln -s "$SBX_STATE_DIR/cursor" /home/sandbox/.cursor \
+    && ln -s "$SBX_STATE_DIR/cursor" /home/sandbox/.config/cursor
 
 # --------------------------------------------------------------------------------
 # Build-time smoke test: the installed version must equal the pin
@@ -98,8 +92,9 @@ RUN mkdir -p /home/sandbox/.config \
 # ~/.cursor link into the mount point. The agent must not be on the PATH, so it
 # runs by full path. Last RUN: the mount point must stay empty.
 # --------------------------------------------------------------------------------
-RUN smokeHome="$(mktemp -d)" \
-    && test "$(env -u CURSOR_CONFIG_DIR HOME="$smokeHome" /opt/sbx/agents/bin/cursor-agent --version)" = "${CURSOR_AGENT_VERSION}" \
+RUN test "${SBX_ENV_LOADED:-}" = 1 \
+    && smokeHome="$(mktemp -d)" \
+    && test "$(env -u CURSOR_CONFIG_DIR -u BASH_ENV HOME="$smokeHome" "$SBX_AGENT_BIN_DIR/cursor-agent" --version)" = "${CURSOR_AGENT_VERSION}" \
     && ! command -v cursor-agent >/dev/null \
     && rm -rf "$smokeHome" \
     && { test -z "$(ls -A /home/sandbox/workspace)" || { echo "Files under the mount point:"; find /home/sandbox/workspace; exit 1; }; }

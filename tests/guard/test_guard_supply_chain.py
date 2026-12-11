@@ -18,6 +18,7 @@ from guard_helpers import (
     sandbox_file_list,
     test_python_list,
 )
+from sbx_core.layout import PIN_NAME_LIST
 
 _PIPE_PATTERN = r"(curl|wget)[^|]*\|\s*(sudo\s+)?(ba)?sh(\s|$)"
 _SUBSTITUTION_PATTERN = (
@@ -108,6 +109,8 @@ def _installer_pin_name_set() -> set[str]:
             if name.endswith(suffix):
                 installer_pin_name_set.add(name)
                 installer_pin_name_set.add(name[: -len(suffix)] + "_VERSION")
+
+    installer_pin_name_set.update(PIN_NAME_LIST)
 
     return installer_pin_name_set
 
@@ -347,9 +350,9 @@ def test_agent_images_have_one_from_line():
 # --------------------------------------------------------------------------------
 # EXTRA_CA_FINGERPRINTS is the one ARG that is not a pin: the build derives it
 # from SBX_CA_CERT, and empty means no extra root certificate. Every other pin needs
-# its ARG, except a pin that sbx-install reads (its sha256 pins and the version next
-# to them): that one reaches the build only through the bind-mounted versions.env,
-# so a Dockerfile ARG for it is refused.
+# its ARG, except a pin that sbx-install reads (its sha256 pins, the version next
+# to them and the names in PIN_NAME_LIST): that one reaches the build only through the
+# bind-mounted versions.env, so a Dockerfile ARG for it is refused.
 # --------------------------------------------------------------------------------
 
 def test_every_dockerfile_arg_is_pinned():
