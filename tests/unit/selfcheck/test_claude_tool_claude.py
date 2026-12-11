@@ -6,7 +6,7 @@
 
 import os
 
-from helpers import load_agent_check, write_stand_in
+from helpers import load_agent_check, run_check_entry, write_stand_in
 
 tool_claude = load_agent_check("claude", "010_tool_claude")
 
@@ -15,10 +15,10 @@ tool_claude = load_agent_check("claude", "010_tool_claude")
 # Tool claude
 # --------------------------------------------------------------------------------
 
-def test_the_check_runs_and_reports_on_claude_whatever_the_image_state():
-    result = tool_claude.CHECK_LIST[0].function()
+def test_the_check_runs_and_reports_on_claude_whatever_the_image_state(tmp_path):
+    output = run_check_entry("claude", "010_tool_claude", tmp_path)
 
-    assert "claude" in (result.detail + result.hint).lower()
+    assert "claude" in output.lower()
 
 
 # --------------------------------------------------------------------------------

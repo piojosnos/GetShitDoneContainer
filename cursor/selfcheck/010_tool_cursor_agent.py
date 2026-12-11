@@ -12,9 +12,9 @@ import tempfile
 from pathlib import Path
 from typing import Mapping
 
-from paths import AGENT_BIN_DIR
 from pins import pin_map_or_missing
 from sbx_core.check_result import Check, CheckResult
+from sbx_core.layout import layout_from_environment
 from tools import agent_path_environment, off_path_result, tool_result
 
 _THROWAWAY_HOME_PREFIX = "sbx-selfcheck-cursor-"
@@ -26,7 +26,7 @@ _THROWAWAY_HOME_PREFIX = "sbx-selfcheck-cursor-"
 
 def cursor_version_result(
     expected_version: str,
-    agent_bin_dir: Path = AGENT_BIN_DIR,
+    agent_bin_dir: Path,
     environment_map: Mapping[str, str] = os.environ,
 ) -> CheckResult:
     throwaway_home = tempfile.mkdtemp(prefix=_THROWAWAY_HOME_PREFIX)
@@ -49,7 +49,7 @@ def cursor_version_result(
 # --------------------------------------------------------------------------------
 
 def cursor_off_path_result(
-    agent_bin_dir: Path = AGENT_BIN_DIR,
+    agent_bin_dir: Path,
     environment_map: Mapping[str, str] = os.environ,
 ) -> CheckResult:
     return off_path_result("cursor-agent", agent_bin_dir, environment_map)
@@ -65,13 +65,13 @@ def _check_tool_cursor_agent() -> CheckResult:
     if missing_result:
         return missing_result
 
-    return cursor_version_result(pin_map["CURSOR_AGENT_VERSION"])
+    return cursor_version_result(pin_map["CURSOR_AGENT_VERSION"], layout_from_environment().agent_bin_dir)
 
 
 # --------------------------------------------------------------------------------
 
 def _check_cursor_off_path() -> CheckResult:
-    return cursor_off_path_result()
+    return cursor_off_path_result(layout_from_environment().agent_bin_dir)
 
 
 CHECK_LIST = [

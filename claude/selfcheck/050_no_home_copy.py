@@ -7,21 +7,16 @@
 
 from pathlib import Path
 
-from paths import HOME_DIR
 from sbx_core.check_result import Check, CheckResult, failed, passed
+from sbx_core.layout import layout_from_environment
 from sbx_core.path_helpers import path_is_present
-
-_HOME_COPY_PATH_LIST = [
-    HOME_DIR / ".local" / "share" / "claude",
-    HOME_DIR / ".local" / "bin" / "claude",
-]
 
 
 # --------------------------------------------------------------------------------
 # No home copy
 # --------------------------------------------------------------------------------
 
-def no_home_copy_result(copy_path_list: list[Path] = _HOME_COPY_PATH_LIST) -> CheckResult:
+def no_home_copy_result(copy_path_list: list[Path]) -> CheckResult:
     found_path_list = []
 
     for copy_path in copy_path_list:
@@ -42,7 +37,9 @@ def no_home_copy_result(copy_path_list: list[Path] = _HOME_COPY_PATH_LIST) -> Ch
 # --------------------------------------------------------------------------------
 
 def _check_claude_no_home_copy() -> CheckResult:
-    return no_home_copy_result()
+    home_dir = layout_from_environment().home_dir
+
+    return no_home_copy_result([home_dir / ".local" / "share" / "claude", home_dir / ".local" / "bin" / "claude"])
 
 
 CHECK_LIST = [Check("claude-no-home-copy", _check_claude_no_home_copy)]
