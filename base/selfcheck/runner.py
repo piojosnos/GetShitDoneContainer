@@ -5,12 +5,15 @@
 # image puts this file in /usr/local/lib/sbx-selfcheck/.
 # --------------------------------------------------------------------------------
 
+import os
 import sys
+from collections.abc import Mapping
 from pathlib import Path
 from types import ModuleType
 from typing import TextIO
 
-from sbx_core.check_result import Check
+from sbx_core.check_result import Check, failed
+from sbx_core.layout import LayoutError, layout_from_environment
 from sbx_core.step_files import StepFileKind, load_failure_check, load_list, load_module, run_one, write_outcome
 
 
@@ -19,7 +22,7 @@ from sbx_core.step_files import StepFileKind, load_failure_check, load_list, loa
 # --------------------------------------------------------------------------------
 
 SHARED_CHECKS_DIR = Path(__file__).resolve().parent / "checks"
-AGENT_CHECKS_DIR = Path("/etc/sbx/selfcheck.d")
+_LAYOUT_CHECK_NAME = "layout"
 _AGENT_CHECKS_CHECK_NAME = "load-agent-checks"
 _FILE_KIND = StepFileKind(
     list_name="CHECK_LIST",
@@ -122,11 +125,23 @@ def run_selfcheck(shared_checks_dir: Path, agent_checks_dir: Path, output: TextI
 
 
 # --------------------------------------------------------------------------------
+# The launcher's entry
+# --------------------------------------------------------------------------------
+# Unlike sbx-init, it does not require a loaded env file: the env-layout check
+# reports that as one of its findings.
+# --------------------------------------------------------------------------------
 
-def main(argument_list: list[str], shared_checks_dir: Path, agent_checks_dir: Path) -> int:
+def main(argument_list: list[str], environment_map: Mapping[str, str] = os.environ) -> int:
     if argument_list:
         print(_USAGE_TEXT, file=sys.stderr)
 
         return 2
 
-    return run_selfcheck(shared_checks_dir, agent_checks_dir, sys.stdout)
+    try:
+        layout = layout_from_environment(environment_map)
+    except LayoutError as e:
+        write_outcome(_LAYOUT_CHECK_NAME, failed(e.problem_text, e.fix_text), _FILE_KIND, sys.stdout)
+
+        return 1
+
+    return run_selfcheck(SHARED_CHECKS_DIR, layout.agent_checks_dir, sys.stdout)

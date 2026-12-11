@@ -8,7 +8,6 @@
 
 from pathlib import Path
 
-from paths import VERSIONS_FILE
 from sbx_core.check_result import CheckResult, failed
 from sbx_core.hints import rebuild_hint
 from sbx_core.pins import read_pins
@@ -18,7 +17,7 @@ from sbx_core.pins import read_pins
 # Reading pins
 # --------------------------------------------------------------------------------
 
-def pin_value(name: str, versions_file: Path = VERSIONS_FILE) -> str:
+def pin_value(name: str, versions_file: Path) -> str:
     if not versions_file.is_file():
         return ""
 
@@ -27,15 +26,15 @@ def pin_value(name: str, versions_file: Path = VERSIONS_FILE) -> str:
 
 # --------------------------------------------------------------------------------
 
-def missing_pin_result(name: str) -> CheckResult:
-    return failed(f"{name} is not in {VERSIONS_FILE}", rebuild_hint())
+def missing_pin_result(name: str, versions_file: Path) -> CheckResult:
+    return failed(f"{name} is not in {versions_file}", rebuild_hint())
 
 
 # --------------------------------------------------------------------------------
 
 def pin_map_or_missing(
     pin_name_list: list[str],
-    versions_file: Path = VERSIONS_FILE,
+    versions_file: Path,
 ) -> tuple[dict[str, str], CheckResult | None]:
     value_by_name_map = {}
 
@@ -43,7 +42,7 @@ def pin_map_or_missing(
         value = pin_value(name, versions_file)
 
         if not value:
-            return {}, missing_pin_result(name)
+            return {}, missing_pin_result(name, versions_file)
 
         value_by_name_map[name] = value
 

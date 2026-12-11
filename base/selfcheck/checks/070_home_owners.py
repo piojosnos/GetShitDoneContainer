@@ -6,9 +6,9 @@
 
 from pathlib import Path
 
-from paths import HOME_DIR
 from sbx_core.check_result import Check, CheckResult, problem_list_result
 from sbx_core.hints import rebuild_hint
+from sbx_core.layout import layout_from_environment
 from sbx_core.users import SANDBOX_USER, user_name_of
 
 
@@ -37,7 +37,9 @@ def owned_by_result(path_list: list[Path], owner_name: str) -> CheckResult:
 # --------------------------------------------------------------------------------
 
 def _check_home_owners() -> CheckResult:
-    return owned_by_result([HOME_DIR / ".local", HOME_DIR / ".local" / "state"], SANDBOX_USER)
+    home_dir = layout_from_environment().home_dir
+
+    return owned_by_result([home_dir / ".local", home_dir / ".local" / "state"], SANDBOX_USER)
 
 
 CHECK_LIST = [Check("home-owners", _check_home_owners)]

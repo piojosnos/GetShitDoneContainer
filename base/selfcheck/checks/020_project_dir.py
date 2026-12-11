@@ -7,7 +7,7 @@
 import os
 from pathlib import Path
 
-from paths import WORKSPACE_DIR
+from mounts import WORKSPACE_DIR
 from sbx_core.check_result import Check, CheckResult, failed, passed
 from sbx_core.hints import host_hint, sandbox_name
 

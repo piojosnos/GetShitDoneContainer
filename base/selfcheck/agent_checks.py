@@ -11,7 +11,7 @@ from collections.abc import Mapping
 from agent_config import gsd_synced_result, login_file_result
 from environment_values import environment_values_result
 from home_links import home_links_result
-from image_ownership import image_ownership_result
+from image_ownership import image_ownership_result, image_rules_for
 from pins import pin_map_or_missing
 from protected_paths import protected_paths_result
 from sbx_core.agent_description import AgentDescription
@@ -35,9 +35,9 @@ def agent_check_list(
         _credentials_check(agent, environment_map),
         _gsd_synced_check(agent, environment_map),
         _best_practices_links_check(agent, environment_map),
-        _image_root_owned_check(agent),
+        _image_root_owned_check(agent, environment_map),
         _image_paths_protected_check(agent),
-        _versions_line_check(agent),
+        _versions_line_check(agent, environment_map),
     ]
 
 
@@ -91,7 +91,7 @@ def _gsd_synced_check(agent: AgentDescription, environment_map: Mapping[str, str
     def check_gsd_synced() -> CheckResult:
         layout = layout_from_environment(environment_map)
 
-        return gsd_synced_result(agent.config_dir(layout))
+        return gsd_synced_result(agent.config_dir(layout), layout.versions_file)
 
     return Check(f"{agent.name}-gsd-synced", check_gsd_synced)
 
@@ -109,9 +109,9 @@ def _best_practices_links_check(agent: AgentDescription, environment_map: Mappin
 
 # --------------------------------------------------------------------------------
 
-def _image_root_owned_check(agent: AgentDescription) -> Check:
+def _image_root_owned_check(agent: AgentDescription, environment_map: Mapping[str, str]) -> Check:
     def check_image_root_owned() -> CheckResult:
-        return image_ownership_result(agent.image_root_list)
+        return image_ownership_result(agent.image_root_list, image_rules_for(layout_from_environment(environment_map)))
 
     return Check(f"{agent.name}-image-root-owned", check_image_root_owned)
 
@@ -127,19 +127,20 @@ def _image_paths_protected_check(agent: AgentDescription) -> Check:
 
 # --------------------------------------------------------------------------------
 
-def _versions_line_check(agent: AgentDescription) -> Check:
+def _versions_line_check(agent: AgentDescription, environment_map: Mapping[str, str]) -> Check:
     def check_versions_line() -> CheckResult:
         pin_name_list = []
 
         for _, pin_name in agent.versions_field_list:
             pin_name_list.append(pin_name)
 
-        pin_map, missing_result = pin_map_or_missing(pin_name_list)
+        layout = layout_from_environment(environment_map)
+        pin_map, missing_result = pin_map_or_missing(pin_name_list, layout.versions_file)
 
         if missing_result:
             return missing_result
 
-        return versions_line_result(_versions_prefix_text(agent, pin_map))
+        return versions_line_result(_versions_prefix_text(agent, pin_map), layout.tool_versions_file, layout.versions_file)
 
     return Check(f"{agent.name}-versions-line", check_versions_line)
 

@@ -6,16 +6,16 @@
 
 from pathlib import Path
 
-from paths import HOME_DIR
 from sbx_core.check_result import Check, CheckResult, failed, passed
 from sbx_core.hints import rebuild_hint
+from sbx_core.layout import layout_from_environment
 
 
 # --------------------------------------------------------------------------------
 # Home layout
 # --------------------------------------------------------------------------------
 
-def home_layout_result(home_dir: Path = HOME_DIR) -> CheckResult:
+def home_layout_result(home_dir: Path) -> CheckResult:
     missing_list = []
 
     for name in [".bashrc", ".local"]:
@@ -33,7 +33,7 @@ def home_layout_result(home_dir: Path = HOME_DIR) -> CheckResult:
 # --------------------------------------------------------------------------------
 
 def _check_home_layout() -> CheckResult:
-    return home_layout_result()
+    return home_layout_result(layout_from_environment().home_dir)
 
 
 CHECK_LIST = [Check("home-layout", _check_home_layout)]

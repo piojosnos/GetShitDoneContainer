@@ -47,7 +47,7 @@ def claude_off_path_result(
 # --------------------------------------------------------------------------------
 
 def _check_tool_claude() -> CheckResult:
-    pin_map, missing_result = pin_map_or_missing(["CLAUDE_CODE_VERSION"])
+    pin_map, missing_result = pin_map_or_missing(["CLAUDE_CODE_VERSION"], layout_from_environment().versions_file)
 
     if missing_result:
         return missing_result

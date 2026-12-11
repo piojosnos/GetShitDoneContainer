@@ -37,11 +37,11 @@ def test_pin_map_or_missing_names_the_first_missing_name_or_file(tmp_path):
 
 # --------------------------------------------------------------------------------
 
-def test_missing_pin_result_fails_with_the_host_rebuild_command():
-    result = pins.missing_pin_result("NAME1")
+def test_missing_pin_result_fails_with_the_host_rebuild_command(tmp_path):
+    result = pins.missing_pin_result("NAME1", tmp_path / "versions1")
 
     assert not result.passed
-    assert "NAME1" in result.detail
+    assert result.detail == f"NAME1 is not in {tmp_path / 'versions1'}"
     assert result.hint == hints.rebuild_hint()
 
 

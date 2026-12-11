@@ -6,9 +6,9 @@
 
 from pathlib import Path
 
-from paths import VERSIONS_FILE
 from pins import jdk_version, pin_map_or_missing
 from sbx_core.check_result import Check, CheckResult
+from sbx_core.layout import layout_from_environment
 from tools import tool_result
 
 
@@ -16,7 +16,7 @@ from tools import tool_result
 # Tool maven
 # --------------------------------------------------------------------------------
 
-def tool_maven_result(versions_file: Path = VERSIONS_FILE) -> CheckResult:
+def tool_maven_result(versions_file: Path) -> CheckResult:
     pin_map, missing_result = pin_map_or_missing(["MAVEN_VERSION", "TEMURIN_VERSION"], versions_file)
 
     if missing_result:
@@ -35,7 +35,7 @@ def tool_maven_result(versions_file: Path = VERSIONS_FILE) -> CheckResult:
 # --------------------------------------------------------------------------------
 
 def _check_tool_maven() -> CheckResult:
-    return tool_maven_result()
+    return tool_maven_result(layout_from_environment().versions_file)
 
 
 CHECK_LIST = [Check("tool-maven", _check_tool_maven)]

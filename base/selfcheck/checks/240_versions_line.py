@@ -9,10 +9,10 @@ from pathlib import Path
 from typing import Mapping
 
 from commands import first_output_line, run_command
-from paths import TOOL_VERSIONS_FILE, VERSIONS_FILE
 from pins import missing_pin_result
 from sbx_core.check_result import Check, CheckResult, failed, passed, problem_list_result
 from sbx_core.hints import rebuild_hint
+from sbx_core.layout import layout_from_environment
 from versions_text import expected_base_versions_text
 
 _QUIET_SHELL_FLAG_LIST = ["-c", "-lc"]
@@ -38,13 +38,13 @@ def _first_lines(text: str) -> str:
 # --------------------------------------------------------------------------------
 
 def versions_line_file_result(
-    versions_line_file: Path = TOOL_VERSIONS_FILE,
-    versions_file: Path = VERSIONS_FILE,
+    versions_line_file: Path,
+    versions_file: Path,
 ) -> CheckResult:
     try:
         base_text = expected_base_versions_text(versions_file)
     except KeyError as e:
-        return missing_pin_result(e.args[0])
+        return missing_pin_result(e.args[0], versions_file)
 
     if not versions_line_file.is_file():
         return failed(f"{versions_line_file} is missing", rebuild_hint())
@@ -77,7 +77,7 @@ def _history_free_environment(environment_map: Mapping[str, str] = os.environ) -
 # --------------------------------------------------------------------------------
 
 def interactive_versions_line_result(
-    versions_line_file: Path = TOOL_VERSIONS_FILE,
+    versions_line_file: Path,
     environment_map: Mapping[str, str] = os.environ,
 ) -> CheckResult:
     if not versions_line_file.is_file():
@@ -115,13 +115,15 @@ def quiet_shells_result(environment_map: Mapping[str, str] = os.environ) -> Chec
 # --------------------------------------------------------------------------------
 
 def _check_versions_line_file() -> CheckResult:
-    return versions_line_file_result()
+    layout = layout_from_environment()
+
+    return versions_line_file_result(layout.tool_versions_file, layout.versions_file)
 
 
 # --------------------------------------------------------------------------------
 
 def _check_versions_line_interactive() -> CheckResult:
-    return interactive_versions_line_result()
+    return interactive_versions_line_result(layout_from_environment().tool_versions_file)
 
 
 # --------------------------------------------------------------------------------

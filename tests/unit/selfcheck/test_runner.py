@@ -5,6 +5,7 @@
 # They run against real files in tmp_path.
 # --------------------------------------------------------------------------------
 
+import io
 import shutil
 import subprocess
 import sys
@@ -16,6 +17,7 @@ import runner
 from helpers import AGENT_FILE_TEMPLATE, run_lines, write_agent_file
 from sbx_core import hints
 from sbx_core.check_result import Check, CheckResult, failed, passed
+from sbx_core.layout import LAYOUT_FIX_TEXT
 
 
 # --------------------------------------------------------------------------------
@@ -318,8 +320,8 @@ def test_an_agent_file_with_a_malformed_check_list_is_one_load_failure(tmp_path,
 # Main and the launcher
 # --------------------------------------------------------------------------------
 
-def test_main_with_an_argument_exits_two_with_one_usage_line_on_stderr(tmp_path, capsys):
-    status = runner.main(["extra"], tmp_path, tmp_path)
+def test_main_with_an_argument_exits_two_with_one_usage_line_on_stderr(capsys):
+    status = runner.main(["extra"], {})
 
     captured = capsys.readouterr()
     assert status == 2
@@ -329,12 +331,23 @@ def test_main_with_an_argument_exits_two_with_one_usage_line_on_stderr(tmp_path,
 
 # --------------------------------------------------------------------------------
 
-def test_main_without_arguments_runs_the_checks_on_stdout(shared1, agents1, capsys):
-    status = runner.main([], shared1, agents1)
+def test_run_selfcheck_runs_the_checks_on_the_output(shared1, agents1):
+    output = io.StringIO()
+
+    status = runner.run_selfcheck(shared1, agents1, output)
+
+    assert status == 0
+    assert output.getvalue() == "PASS: check1: detail_check1\nPASS: agent1: detail_agent1\nsbx-selfcheck: 2 checks, 0 failed\n"
+
+
+# --------------------------------------------------------------------------------
+
+def test_main_without_a_layout_prints_one_fail_line_with_its_fix_and_runs_no_check(capsys):
+    status = runner.main([], {})
 
     captured = capsys.readouterr()
-    assert status == 0
-    assert captured.out == "PASS: check1: detail_check1\nPASS: agent1: detail_agent1\nsbx-selfcheck: 2 checks, 0 failed\n"
+    assert status == 1
+    assert captured.out == f"FAIL: layout: SBX_PREFIX is not set\n      fix: {LAYOUT_FIX_TEXT}\n"
     assert captured.err == ""
 
 

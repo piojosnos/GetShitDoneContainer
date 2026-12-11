@@ -4,9 +4,10 @@
 # The image puts this file in /usr/local/lib/sbx-selfcheck/checks/.
 # --------------------------------------------------------------------------------
 
-from image_ownership import image_ownership_result
+from image_ownership import image_ownership_result, image_rules_for
 from image_roots import base_root_list
 from sbx_core.check_result import Check, CheckResult
+from sbx_core.layout import layout_from_environment
 
 
 # --------------------------------------------------------------------------------
@@ -14,7 +15,9 @@ from sbx_core.check_result import Check, CheckResult
 # --------------------------------------------------------------------------------
 
 def _check_image_root_owned() -> CheckResult:
-    return image_ownership_result(base_root_list())
+    layout = layout_from_environment()
+
+    return image_ownership_result(base_root_list(layout), image_rules_for(layout))
 
 
 CHECK_LIST = [Check("image-root-owned", _check_image_root_owned)]

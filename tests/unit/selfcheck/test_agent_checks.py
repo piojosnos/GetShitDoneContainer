@@ -141,7 +141,7 @@ def test_the_gsd_synced_check_reports_on_the_config_dir_of_the_description(tmp_p
 
     result = check_named(agent_check_list(agent1, environment_for(layout)), "agent1-gsd-synced").function()
 
-    assert result == gsd_synced_result(agent1.config_dir(layout))
+    assert result == gsd_synced_result(agent1.config_dir(layout), layout.versions_file)
 
 
 # --------------------------------------------------------------------------------

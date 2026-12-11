@@ -7,8 +7,7 @@
 import os
 from pathlib import Path
 
-from mounts import MOUNTINFO_FILE, read_mount_point_set
-from paths import WORKSPACE_DIR
+from mounts import MOUNTINFO_FILE, WORKSPACE_DIR, read_mount_point_set
 from sbx_core.check_result import Check, CheckResult, failed, passed
 from sbx_core.hints import restart_hint, start_hint
 from sbx_core.users import user_name_of

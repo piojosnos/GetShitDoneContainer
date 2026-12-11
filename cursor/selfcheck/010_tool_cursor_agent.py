@@ -60,7 +60,7 @@ def cursor_off_path_result(
 # --------------------------------------------------------------------------------
 
 def _check_tool_cursor_agent() -> CheckResult:
-    pin_map, missing_result = pin_map_or_missing(["CURSOR_AGENT_VERSION"])
+    pin_map, missing_result = pin_map_or_missing(["CURSOR_AGENT_VERSION"], layout_from_environment().versions_file)
 
     if missing_result:
         return missing_result

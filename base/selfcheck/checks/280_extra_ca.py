@@ -2,9 +2,9 @@
 # Checks: the extra root certificates are trusted
 # --------------------------------------------------------------------------------
 # build.sh records the SHA-256 fingerprint of each root certificate it adds in
-# /etc/sbx/extra-ca-fingerprints, one per line. No certificate installed (no
-# /etc/sbx/extra-ca.pem) and no fingerprint means none was requested; a
-# certificate without a recorded fingerprint fails. The image puts this file in
+# the extra-ca-fingerprints file, one per line. No certificate installed (no
+# extra-ca.pem) and no fingerprint means none was requested; a certificate
+# without a recorded fingerprint fails. The image puts this file in
 # /usr/local/lib/sbx-selfcheck/checks/.
 # --------------------------------------------------------------------------------
 
@@ -15,9 +15,8 @@ from pathlib import Path
 from commands import first_output_line, run_command
 from sbx_core.check_result import Check, CheckResult, failed, passed, problem_list_result
 from sbx_core.hints import rebuild_hint
+from sbx_core.layout import layout_from_environment
 
-_EXPECTED_FINGERPRINTS_FILE = Path("/etc/sbx/extra-ca-fingerprints")
-_INSTALLED_CERTIFICATES_FILE = Path("/etc/sbx/extra-ca.pem")
 _SYSTEM_BUNDLE_FILE = Path("/etc/ssl/certs/ca-certificates.crt")
 _KEYTOOL_STORE_ARGUMENT_TUPLE = ("-cacerts", "-storepass", "changeit")
 _NOT_REQUESTED_TEXT = "no extra root certificate requested"
@@ -122,9 +121,9 @@ def _missing_result(
 # --------------------------------------------------------------------------------
 
 def system_bundle_result(
-    expected_file: Path = _EXPECTED_FINGERPRINTS_FILE,
+    expected_file: Path,
+    installed_file: Path,
     bundle_file: Path = _SYSTEM_BUNDLE_FILE,
-    installed_file: Path = _INSTALLED_CERTIFICATES_FILE,
 ) -> CheckResult:
     expected_list, early_result = _expected_list_or_result(expected_file, installed_file)
 
@@ -147,9 +146,9 @@ def system_bundle_result(
 # --------------------------------------------------------------------------------
 
 def java_cacerts_result(
-    expected_file: Path = _EXPECTED_FINGERPRINTS_FILE,
+    expected_file: Path,
+    installed_file: Path,
     keytool_argument_tuple: tuple[str, ...] = _KEYTOOL_STORE_ARGUMENT_TUPLE,
-    installed_file: Path = _INSTALLED_CERTIFICATES_FILE,
 ) -> CheckResult:
     expected_list, early_result = _expected_list_or_result(expected_file, installed_file)
 
@@ -169,13 +168,17 @@ def java_cacerts_result(
 # --------------------------------------------------------------------------------
 
 def _check_extra_ca_system_bundle() -> CheckResult:
-    return system_bundle_result()
+    layout = layout_from_environment()
+
+    return system_bundle_result(layout.extra_ca_fingerprints_file, layout.extra_ca_file)
 
 
 # --------------------------------------------------------------------------------
 
 def _check_extra_ca_java_cacerts() -> CheckResult:
-    return java_cacerts_result()
+    layout = layout_from_environment()
+
+    return java_cacerts_result(layout.extra_ca_fingerprints_file, layout.extra_ca_file)
 
 
 CHECK_LIST = [
