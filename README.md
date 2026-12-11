@@ -179,6 +179,7 @@ Three roots hold every path. `sbx_core/layout.py` derives each other path and va
 
 - `sbx-install` writes every path and variable into `<prefix>/etc/sbx-env.sh`, with the three roots in it. Only the installer has defaults (the user-install column).
 - Every bash loads that file: `BASH_ENV` for `bash -c` and scripts, `/etc/bash.bashrc` for interactive shells, and `sbx-run-agent` before an agent starts.
+- It loads once per process tree: a bash that inherits a loaded environment (`SBX_ENV_LOADED=1`) skips the file, so `NAME=value some-script` reaches the script.
 - The image sets only the three roots and `BASH_ENV` as Docker ENV. A `docker exec` that runs no bash (`sh -c`, a bare command) gets neither the variables nor `/opt/sbx/bin` on the PATH. Open a shell with `sbx-shell`, or run the command through `bash -c`.
 - `sbx-init`, `sbx-run-agent` and `sbx-selfcheck` refuse with a `layout` line and a `fix:` line when a root is unset or relative, when the file is missing, or when this shell did not load it.
 - The base build stops when a shell does not load the file, so a broken image is not produced.
