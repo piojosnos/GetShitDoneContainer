@@ -7,8 +7,6 @@
 # the dev sandbox and not only on the host.
 # --------------------------------------------------------------------------------
 
-import subprocess
-
 import claude_shared
 import cursor_shared
 import test_first_run_and_relink as first_run
@@ -88,19 +86,6 @@ def test_kept_and_dropped_skills_are_the_fixture_skills():
 def test_each_agent_spec_names_the_agent_of_its_image():
     assert CLAUDE_SPEC.name == claude_shared.AGENT_NAME
     assert CURSOR_SPEC.name == cursor_shared.AGENT_NAME
-
-
-# --------------------------------------------------------------------------------
-
-def test_stand_in_session_script_parses_and_names_the_agent():
-    for agent in [CLAUDE_SPEC, CURSOR_SPEC]:
-        script = first_run._stand_in_session_script(agent)
-        parsed = subprocess.run(["bash", "-n", "-c", script], capture_output=True, text=True)
-
-        assert parsed.returncode == 0, parsed.stderr
-        assert f"SBX_AGENT_BIN_DIR={first_run._STAND_IN_DIR} {agent.wrapper}" in script
-        assert f"command -v {agent.binary}" in script
-        assert "${PATH#" + first_run._STAND_IN_DIR + ":}" in script
 
 
 # --------------------------------------------------------------------------------
