@@ -21,7 +21,7 @@ from sbx_core import check_result
 
 NAME_PATTERN = re.compile(r"^[a-z0-9]+(-[a-z0-9]+)*$")
 NAME_FILE_PATTERN = re.compile(r"^[0-9]{3}_[a-z0-9_]+\.py$")
-SHARED_CHECK_COUNT = 42
+SHARED_CHECK_COUNT = 41
 CLAUDE_CHECK_COUNT = 13
 CURSOR_CHECK_COUNT = 11
 
@@ -110,9 +110,8 @@ def test_the_shared_list_holds_the_checks_in_file_name_order(shared_check_list, 
         "architecture",
         "git-safe-directory",
         "git-identity",
-        "env-state-paths",
+        "env-layout",
         "env-best-practices",
-        "java-home",
         "tool-git",
         "tool-bash",
         "tool-keytool",

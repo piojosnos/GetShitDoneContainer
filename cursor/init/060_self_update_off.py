@@ -12,9 +12,10 @@ import os
 import tempfile
 from pathlib import Path
 
-from cursor_shared import CLI_CONFIG_FILE
+from cursor_shared import cli_config_file
 from sbx_core.check_result import Check, CheckResult, failed, make_state_dir, passed
 from sbx_core.hints import state_writable_hint
+from sbx_core.layout import layout_from_environment
 
 
 # --------------------------------------------------------------------------------
@@ -104,7 +105,7 @@ def _write_config_map(config_file: Path, config_map: dict) -> CheckResult | None
 # --------------------------------------------------------------------------------
 
 def _step_cursor_self_update_off() -> CheckResult:
-    return static_channel_result(CLI_CONFIG_FILE)
+    return static_channel_result(cli_config_file(layout_from_environment()))
 
 
 STEP_LIST = [Check("cursor-self-update-off", _step_cursor_self_update_off)]

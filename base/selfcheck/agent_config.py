@@ -7,7 +7,6 @@
 
 from pathlib import Path
 
-from paths import VERSIONS_FILE
 from pins import pin_map_or_missing
 from sbx_core.check_result import CheckResult, failed, passed
 from sbx_core.hints import init_hint
@@ -28,7 +27,7 @@ def login_file_result(login_file: Path, login_hint: str) -> CheckResult:
 # GSD sync
 # --------------------------------------------------------------------------------
 
-def gsd_synced_result(config_dir: Path, versions_file: Path = VERSIONS_FILE) -> CheckResult:
+def gsd_synced_result(config_dir: Path, versions_file: Path) -> CheckResult:
     pin_map, missing_result = pin_map_or_missing(["GSD_CORE_VERSION"], versions_file)
 
     if missing_result:

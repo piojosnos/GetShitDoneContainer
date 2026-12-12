@@ -15,8 +15,9 @@ import pytest
 
 import init_runner
 from agent_steps import best_practices_links_step_list, gsd_sync_step_list
-from init_helpers import REPO_DIR
+from init_helpers import REPO_DIR, write_layout
 from sbx_core.agent_description import AgentDescription
+from sbx_core.layout import Layout, layout_value_by_name_map
 
 SHARED_STEPS_DIR = REPO_DIR / "base" / "init" / "steps"
 LAUNCHER_PATH_CODE = """import sys
@@ -26,7 +27,6 @@ sys.dont_write_bytecode = True
 sys.path.insert(0, sys.argv[1])
 sys.path.append(str(Path(sys.argv[1]).parent / "sbx-core"))
 sys.path.append(sys.argv[2])
-sys.path.append(sys.argv[2] + "/agents")
 
 import init_runner
 
@@ -38,7 +38,8 @@ for step in init_runner.collect_steps(Path(sys.argv[1]) / "steps", Path(sys.argv
 # --------------------------------------------------------------------------------
 
 def test_the_gsd_sync_step_syncs_the_config_dir_with_the_agent_option_of_the_description(tmp_path):
-    agent1 = agent1_description(tmp_path)
+    agent1 = agent1_description()
+    layout1 = write_layout(tmp_path)
     call_list = []
 
     def record_call(config_dir, agent_option):
@@ -46,36 +47,39 @@ def test_the_gsd_sync_step_syncs_the_config_dir_with_the_agent_option_of_the_des
 
         return "recorded"
 
-    step_list = gsd_sync_step_list(agent1, record_call)
+    step_list = gsd_sync_step_list(agent1, record_call, environment_for(layout1))
 
     assert [step.name for step in step_list] == ["agent1-gsd-sync"]
     assert step_list[0].function() == "recorded"
-    assert call_list == [(agent1.config_dir, "--agent1")]
+    assert call_list == [(layout1.state_dir / "agent1", "--agent1")]
 
 
 # --------------------------------------------------------------------------------
 
 def test_the_best_practices_links_step_links_the_config_dir_for_the_name_of_the_description(tmp_path):
-    agent1 = agent1_description(tmp_path)
-    clone1 = make_clone(tmp_path, "agent1")
-    agent1.config_dir.mkdir(parents=True)
+    agent1 = agent1_description()
+    # The links hold relative texts that name a clone directory called best-practices.
+    layout1 = Layout(tmp_path / "prefix1", tmp_path / "state1", tmp_path / "best-practices", tmp_path / "home1")
+    clone1 = make_clone(layout1.best_practices_dir, "agent1")
+    config_dir1 = layout1.state_dir / "agent1"
+    config_dir1.mkdir(parents=True)
 
-    step_list = best_practices_links_step_list(agent1, best_practices_dir=clone1)
+    step_list = best_practices_links_step_list(agent1, environment_for(layout1))
     result = step_list[0].function()
 
     assert [step.name for step in step_list] == ["agent1-best-practices-links"]
     assert result.passed
-    assert (agent1.config_dir / "rules").resolve() == clone1 / "generated" / "agent1" / "rules"
-    assert (agent1.config_dir / "skills" / "skill1").is_symlink()
+    assert (config_dir1 / "rules").resolve() == clone1 / "generated" / "agent1" / "rules"
+    assert (config_dir1 / "skills" / "skill1").is_symlink()
 
 
 # --------------------------------------------------------------------------------
 
 @pytest.mark.parametrize("agent_name", ["claude", "cursor"])
 def test_the_agent_step_files_load_with_the_sbx_init_import_path(tmp_path, agent_name):
-    init_dir, selfcheck_dir, agent_steps_dir = copy_init_layout(tmp_path, agent_name)
+    init_dir, agents_dir, agent_steps_dir = copy_init_layout(tmp_path, agent_name)
 
-    printed_name_list = launcher_path_name_list(init_dir, selfcheck_dir, agent_steps_dir)
+    printed_name_list = launcher_path_name_list(init_dir, agents_dir, agent_steps_dir)
 
     expected_name_list = []
 
@@ -92,17 +96,14 @@ def test_the_agent_step_files_load_with_the_sbx_init_import_path(tmp_path, agent
 # TDL
 # --------------------------------------------------------------------------------
 
-def agent1_description(tmp_path: Path) -> AgentDescription:
-    config_dir = tmp_path / "state1" / "agent1"
-
+def agent1_description() -> AgentDescription:
     return AgentDescription(
         name="agent1",
-        config_dir=config_dir,
-        home_link_list=[tmp_path / "home1" / "link1"],
-        login_file=config_dir / "login1.json",
+        home_link_name_list=["link1"],
+        login_file_name="login1.json",
         login_hint="hint1",
-        environment_value_by_name_map={"SBX_TEST_VAR1": "value1"},
-        image_root_list=[tmp_path / "root1"],
+        environment_name_list=["GH_CONFIG_DIR"],
+        image_root_list=[Path("/nonexistent1/root1")],
         versions_field_list=[("label1", "SBX_TEST_PIN1")],
         gsd_agent_option="--agent1",
     )
@@ -110,8 +111,16 @@ def agent1_description(tmp_path: Path) -> AgentDescription:
 
 # --------------------------------------------------------------------------------
 
-def make_clone(tmp_path: Path, agent_name: str) -> Path:
-    clone_dir = tmp_path / "best-practices"
+def environment_for(layout: Layout) -> dict[str, str]:
+    environment_map = layout_value_by_name_map(layout, False, False)
+    environment_map["HOME"] = str(layout.home_dir)
+
+    return environment_map
+
+
+# --------------------------------------------------------------------------------
+
+def make_clone(clone_dir: Path, agent_name: str) -> Path:
     generated_dir = clone_dir / "generated" / agent_name
     (generated_dir / "rules").mkdir(parents=True)
     (generated_dir / "rules" / "rule1.md").write_text("rule1\n")
@@ -125,11 +134,11 @@ def make_clone(tmp_path: Path, agent_name: str) -> Path:
 
 def copy_init_layout(tmp_path: Path, agent_name: str) -> tuple[Path, Path, Path]:
     init_dir = tmp_path / "lib1" / "sbx-init"
-    selfcheck_dir = tmp_path / "lib1" / "sbx-selfcheck"
+    agents_dir = tmp_path / "lib1" / "sbx-agents"
     core_dir = tmp_path / "lib1" / "sbx-core" / "sbx_core"
     agent_steps_dir = tmp_path / "agents1" / agent_name
     (init_dir / "steps").mkdir(parents=True)
-    (selfcheck_dir / "agents").mkdir(parents=True)
+    agents_dir.mkdir(parents=True)
     core_dir.mkdir(parents=True)
     agent_steps_dir.mkdir(parents=True)
 
@@ -139,26 +148,23 @@ def copy_init_layout(tmp_path: Path, agent_name: str) -> tuple[Path, Path, Path]
     for step_path in SHARED_STEPS_DIR.glob("*.py"):
         shutil.copy(step_path, init_dir / "steps" / step_path.name)
 
-    for module_path in (REPO_DIR / "base" / "selfcheck").glob("*.py"):
-        shutil.copy(module_path, selfcheck_dir / module_path.name)
-
     for module_path in (REPO_DIR / "sbx_core").glob("*.py"):
         shutil.copy(module_path, core_dir / module_path.name)
 
     for module_path in (REPO_DIR / agent_name / "selfcheck" / "lib").glob("*.py"):
-        shutil.copy(module_path, selfcheck_dir / "agents" / module_path.name)
+        shutil.copy(module_path, agents_dir / module_path.name)
 
     for step_path in (REPO_DIR / agent_name / "init").glob("*.py"):
         shutil.copy(step_path, agent_steps_dir / step_path.name)
 
-    return init_dir, selfcheck_dir, tmp_path / "agents1"
+    return init_dir, agents_dir, tmp_path / "agents1"
 
 
 # --------------------------------------------------------------------------------
 
-def launcher_path_name_list(init_dir: Path, selfcheck_dir: Path, agent_steps_dir: Path) -> list[str]:
+def launcher_path_name_list(init_dir: Path, agents_dir: Path, agent_steps_dir: Path) -> list[str]:
     completed = subprocess.run(
-        [sys.executable, "-I", "-c", LAUNCHER_PATH_CODE, str(init_dir), str(selfcheck_dir), str(agent_steps_dir)],
+        [sys.executable, "-I", "-c", LAUNCHER_PATH_CODE, str(init_dir), str(agents_dir), str(agent_steps_dir)],
         capture_output=True,
         text=True,
         timeout=60,

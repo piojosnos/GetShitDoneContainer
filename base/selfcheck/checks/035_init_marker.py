@@ -7,9 +7,9 @@
 
 from pathlib import Path
 
-from paths import INIT_MARKER_FILE
 from sbx_core.check_result import Check, CheckResult, failed, passed
 from sbx_core.hints import init_hint
+from sbx_core.layout import layout_from_environment
 
 
 # --------------------------------------------------------------------------------
@@ -31,7 +31,7 @@ def init_marker_result(marker_file: Path) -> CheckResult:
 # --------------------------------------------------------------------------------
 
 def _check_init_marker() -> CheckResult:
-    return init_marker_result(INIT_MARKER_FILE)
+    return init_marker_result(layout_from_environment().init_marker_file)
 
 
 CHECK_LIST = [Check("init-marker", _check_init_marker)]

@@ -6,15 +6,17 @@
 # --------------------------------------------------------------------------------
 
 import fcntl
+import os
 import signal
 import sys
+from collections.abc import Mapping
 from pathlib import Path
 from types import ModuleType
 from typing import Callable, TextIO
 
-import paths
 from sbx_core.check_result import Check, CheckResult, failed
 from sbx_core.hints import rebuild_hint
+from sbx_core.layout import LayoutError, layout_from_environment, require_env_file
 from sbx_core.step_files import StepFileKind, load_failure_check, load_list, load_module, run_one, write_outcome
 
 
@@ -31,6 +33,7 @@ _FILE_KIND = StepFileKind(
     pass_word="OK",
 )
 _USAGE_TEXT = "Usage: sbx-init (no arguments)"
+_LAYOUT_STEP_NAME = "layout"
 _LOCK_STEP_NAME = "lock"
 _MARKER_STEP_NAME = "marker"
 _AGENT_STEPS_STEP_NAME = "load-agent-steps"
@@ -249,8 +252,11 @@ def _report_interrupted() -> None:
 # --------------------------------------------------------------------------------
 # The launcher's entry
 # --------------------------------------------------------------------------------
+# The layout is checked before the lock is taken, so a refusal leaves no lock, marker
+# or state directory behind.
+# --------------------------------------------------------------------------------
 
-def main(argument_list: list[str]) -> int:
+def main(argument_list: list[str], environment_map: Mapping[str, str] = os.environ) -> int:
     if argument_list:
         print(_USAGE_TEXT, file=sys.stderr)
 
@@ -259,7 +265,19 @@ def main(argument_list: list[str]) -> int:
     _raise_on_stop_signals()
 
     try:
-        return run_init(SHARED_STEPS_DIR, paths.AGENT_STEPS_DIR, paths.INIT_MARKER_FILE, paths.INIT_LOCK_FILE, sys.stdout)
+        layout = layout_from_environment(environment_map)
+        require_env_file(layout, environment_map)
+    except LayoutError as e:
+        return _stop_at(_LAYOUT_STEP_NAME, failed(e.problem_text, e.fix_text), sys.stdout)
+
+    try:
+        return run_init(
+            SHARED_STEPS_DIR,
+            layout.agent_steps_dir,
+            layout.init_marker_file,
+            layout.init_lock_file,
+            sys.stdout,
+        )
     except KeyboardInterrupt:
         _report_interrupted()
 

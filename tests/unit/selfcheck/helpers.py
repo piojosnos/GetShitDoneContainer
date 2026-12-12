@@ -8,16 +8,27 @@
 
 import io
 import os
+import subprocess
+import sys
 from pathlib import Path
 
 import runner
 from sbx_core.check_result import Check
+from sbx_core.layout import Layout, layout_value_by_name_map
 
 REPO_DIR = Path(__file__).resolve().parents[3]
 SHARED_CHECKS_DIR = REPO_DIR / "base" / "selfcheck" / "checks"
 ROOT_MOUNT_LINE = "1 0 8:1 / / rw - ext4 /dev/sda1 rw"
 MOUNT_LINE_TEMPLATE = "{number} 1 8:2 / {mount_point} rw,noatime - ext4 /dev/sda2 rw"
 TEMURIN_VERSION1 = "21.0.12_8"
+ENTRY_CODE = """import sys
+from pathlib import Path
+
+import runner
+
+result = runner.load_check_module(Path(sys.argv[1])).CHECK_LIST[0].function()
+print(result.detail, result.hint)
+"""
 AGENT_FILE_TEMPLATE = """from sbx_core.check_result import Check, passed
 
 
@@ -134,3 +145,25 @@ def run_lines(check_list: list[Check], agent_checks_dir: Path) -> tuple[int, lis
 def write_agent_file(checks_dir: Path, name: str) -> None:
     checks_dir.mkdir(parents=True, exist_ok=True)
     (checks_dir / f"{name}.py").write_text(AGENT_FILE_TEMPLATE.format(name=name))
+
+
+# --------------------------------------------------------------------------------
+
+def run_check_entry(agent_name: str, name: str, tmp_path: Path) -> str:
+    layout = Layout(tmp_path / "prefix1", tmp_path / "state1", tmp_path / "best-practices1", tmp_path / "home1")
+    environment_map = dict(os.environ)
+    environment_map.update(layout_value_by_name_map(layout, False, False))
+    environment_map["HOME"] = str(layout.home_dir)
+    environment_map["PYTHONPATH"] = os.pathsep.join(sys.path)
+    completed = subprocess.run(
+        [sys.executable, "-c", ENTRY_CODE, str(agent_checks_dir(agent_name) / f"{name}.py")],
+        capture_output=True,
+        text=True,
+        timeout=60,
+        env=environment_map,
+        check=False,
+    )
+
+    assert completed.returncode == 0, completed.stderr
+
+    return completed.stdout

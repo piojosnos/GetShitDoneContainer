@@ -1,5 +1,5 @@
 # --------------------------------------------------------------------------------
-# Check: the best-practices environment matches the pin and the clone
+# Check: the pin variables match the versions record
 # --------------------------------------------------------------------------------
 # The image puts this file in /usr/local/lib/sbx-selfcheck/checks/.
 # --------------------------------------------------------------------------------
@@ -9,28 +9,25 @@ from pathlib import Path
 from typing import Mapping
 
 from environment_values import environment_values_result
-from paths import BEST_PRACTICES_DIR, VERSIONS_FILE
 from pins import pin_map_or_missing
 from sbx_core.check_result import Check, CheckResult
+from sbx_core.layout import PIN_NAME_LIST, layout_from_environment
 
 
 # --------------------------------------------------------------------------------
-# Best-practices environment
+# Pin variables
 # --------------------------------------------------------------------------------
 
 def best_practices_env_result(
-    versions_file: Path = VERSIONS_FILE,
+    versions_file: Path,
     environment_map: Mapping[str, str] = os.environ,
 ) -> CheckResult:
-    pin_map, missing_result = pin_map_or_missing(["BEST_PRACTICES_REPO_URL"], versions_file)
+    pin_map, missing_result = pin_map_or_missing(PIN_NAME_LIST, versions_file)
 
     if missing_result:
         return missing_result
 
-    return environment_values_result(
-        {"BEST_PRACTICES_REPO_URL": pin_map["BEST_PRACTICES_REPO_URL"], "SBX_BEST_PRACTICES_DIR": str(BEST_PRACTICES_DIR)},
-        environment_map,
-    )
+    return environment_values_result(pin_map, environment_map)
 
 
 # --------------------------------------------------------------------------------
@@ -38,7 +35,7 @@ def best_practices_env_result(
 # --------------------------------------------------------------------------------
 
 def _check_env_best_practices() -> CheckResult:
-    return best_practices_env_result()
+    return best_practices_env_result(layout_from_environment().versions_file)
 
 
 CHECK_LIST = [Check("env-best-practices", _check_env_best_practices)]

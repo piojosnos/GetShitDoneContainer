@@ -8,9 +8,9 @@ import os
 import tempfile
 from pathlib import Path
 
-from paths import STATE_DIR, state_dir_name_list
 from sbx_core.check_result import Check, CheckResult, failed, passed
 from sbx_core.hints import init_hint, state_writable_hint
+from sbx_core.layout import STATE_DIR_NAME_LIST, layout_from_environment
 
 _STATE_WRITE_PROBE_PREFIX = ".sbx-selfcheck-"
 
@@ -19,11 +19,10 @@ _STATE_WRITE_PROBE_PREFIX = ".sbx-selfcheck-"
 # State directories
 # --------------------------------------------------------------------------------
 
-def state_dirs_result(state_dir: Path, state_dirs_text: str) -> CheckResult:
-    dir_name_list = state_dir_name_list(state_dirs_text)
+def state_dirs_result(state_dir: Path) -> CheckResult:
     missing_list = []
 
-    for dir_name in dir_name_list:
+    for dir_name in STATE_DIR_NAME_LIST:
         if not (state_dir / dir_name).is_dir():
             missing_list.append(dir_name)
 
@@ -33,7 +32,7 @@ def state_dirs_result(state_dir: Path, state_dirs_text: str) -> CheckResult:
             init_hint(),
         )
 
-    return passed(f"{', '.join(dir_name_list)} exist under {state_dir}")
+    return passed(f"{', '.join(STATE_DIR_NAME_LIST)} exist under {state_dir}")
 
 
 # --------------------------------------------------------------------------------
@@ -62,13 +61,13 @@ def state_writable_result(state_dir: Path) -> CheckResult:
 # --------------------------------------------------------------------------------
 
 def _check_state_dirs() -> CheckResult:
-    return state_dirs_result(STATE_DIR, os.environ.get("SBX_STATE_DIRS", ""))
+    return state_dirs_result(layout_from_environment().state_dir)
 
 
 # --------------------------------------------------------------------------------
 
 def _check_state_writable() -> CheckResult:
-    return state_writable_result(STATE_DIR)
+    return state_writable_result(layout_from_environment().state_dir)
 
 
 CHECK_LIST = [

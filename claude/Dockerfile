@@ -7,6 +7,8 @@
 ARG BASE_IMAGE=sbx-base:local
 FROM ${BASE_IMAGE}
 
+SHELL ["/bin/bash", "-o", "pipefail", "-c"]
+
 # --------------------------------------------------------------------------------
 # Claude Code: exact npm version, as root into /usr/local (no mount hides it)
 # --------------------------------------------------------------------------------
@@ -21,9 +23,9 @@ RUN : "${CLAUDE_CODE_VERSION:?CLAUDE_CODE_VERSION is not set; build with ./build
     && export NPM_CONFIG_CACHE=/tmp/npm-cache \
     && npm install -g --allow-scripts=@anthropic-ai/claude-code "@anthropic-ai/claude-code@${CLAUDE_CODE_VERSION}" \
     && rm -rf /tmp/npm-cache \
-    && ln -s "$(readlink -f /usr/local/bin/claude)" /opt/sbx/agents/bin/claude \
+    && ln -s "$(readlink -f /usr/local/bin/claude)" "$SBX_AGENT_BIN_DIR/claude" \
     && rm /usr/local/bin/claude \
-    && ln -s /home/sandbox/workspace/state/claude /home/sandbox/.claude \
+    && ln -s "$SBX_STATE_DIR/claude" /home/sandbox/.claude \
     && chown -h sandbox:sandbox /home/sandbox/.claude
 
 # --------------------------------------------------------------------------------
@@ -40,13 +42,14 @@ RUN : "${CCUSAGE_VERSION:?CCUSAGE_VERSION is not set; build with ./build.sh}" \
     && rm -rf /tmp/npm-cache
 
 # --------------------------------------------------------------------------------
-# Claude settings as image ENV
+# The agent description sbx-init and sbx-selfcheck read
 # --------------------------------------------------------------------------------
-# So every docker exec shell gets them; SBX_STATE_DIRS appends claude.
+# The library the Claude steps and checks share goes to /usr/local/lib/sbx-agents,
+# which both launchers put on the import path. Neither loads it as a step or check.
 # --------------------------------------------------------------------------------
-ENV CLAUDE_CONFIG_DIR=/home/sandbox/workspace/state/claude \
-    SBX_STATE_DIRS="${SBX_STATE_DIRS} claude" \
-    DISABLE_UPDATES=1
+COPY --chmod=644 claude/selfcheck/lib/*.py /usr/local/lib/sbx-agents/
+RUN PYTHONPYCACHEPREFIX=/tmp/sbx-pycache python3 -m py_compile /usr/local/lib/sbx-agents/*.py \
+    && rm -rf /tmp/sbx-pycache
 
 # --------------------------------------------------------------------------------
 # sbx-init steps, sbx-claude and managed settings
@@ -68,14 +71,11 @@ RUN PYTHONPYCACHEPREFIX=/tmp/sbx-pycache python3 -m py_compile /etc/sbx/init.d/c
 # The Claude checks for sbx-selfcheck
 # --------------------------------------------------------------------------------
 # The runner in the base image runs every file in each directory under
-# /etc/sbx/selfcheck.d, here /etc/sbx/selfcheck.d/claude. What those checks share
-# goes to /usr/local/lib/sbx-selfcheck/agents, which the runner never loads as a
-# check; the launcher puts it on the import path.
+# /etc/sbx/selfcheck.d, here /etc/sbx/selfcheck.d/claude.
 # --------------------------------------------------------------------------------
-RUN mkdir -p /etc/sbx/selfcheck.d/claude /usr/local/lib/sbx-selfcheck/agents
+RUN mkdir -p /etc/sbx/selfcheck.d/claude
 COPY --chmod=644 claude/selfcheck/*.py /etc/sbx/selfcheck.d/claude/
-COPY --chmod=644 claude/selfcheck/lib/*.py /usr/local/lib/sbx-selfcheck/agents/
-RUN PYTHONPYCACHEPREFIX=/tmp/sbx-pycache python3 -m py_compile /etc/sbx/selfcheck.d/claude/*.py /usr/local/lib/sbx-selfcheck/agents/*.py \
+RUN PYTHONPYCACHEPREFIX=/tmp/sbx-pycache python3 -m py_compile /etc/sbx/selfcheck.d/claude/*.py \
     && rm -rf /tmp/sbx-pycache
 
 # --------------------------------------------------------------------------------
@@ -96,7 +96,8 @@ USER sandbox
 # The agent must not be on the PATH, so it runs by full path. Last RUN: the mount
 # point must stay empty; a mount hides what the image holds.
 # --------------------------------------------------------------------------------
-RUN test "$(/opt/sbx/agents/bin/claude --version)" = "${CLAUDE_CODE_VERSION} (Claude Code)" \
+RUN test "${SBX_ENV_LOADED:-}" = 1 \
+    && test "$("$SBX_AGENT_BIN_DIR/claude" --version)" = "${CLAUDE_CODE_VERSION} (Claude Code)" \
     && ! command -v claude >/dev/null \
     && test "$(ccusage --version)" = "ccusage ${CCUSAGE_VERSION}" \
     && { test -z "$(ls -A /home/sandbox/workspace)" || { echo "Files under the mount point:"; find /home/sandbox/workspace; exit 1; }; }

@@ -19,6 +19,7 @@ from best_practices_linker import link_best_practices
 from helpers import REPO_DIR, agent_lib_dir, agent_checks_dir
 from sbx_core.agent_description import AgentDescription
 from sbx_core.check_result import Check
+from sbx_core.layout import Layout, layout_value_by_name_map
 
 AGENT_CHECK_SUFFIX_LIST = [
     "env",
@@ -35,8 +36,8 @@ from pathlib import Path
 
 sys.dont_write_bytecode = True
 sys.path.insert(0, sys.argv[1])
-sys.path.append(sys.argv[1] + "/agents")
 sys.path.append(str(Path(sys.argv[1]).parent / "sbx-core"))
+sys.path.append(str(Path(sys.argv[1]).parent / "sbx-agents"))
 
 import runner
 
@@ -53,32 +54,40 @@ def test_the_builder_makes_the_eight_checks_named_after_the_agent(tmp_path, chec
     for suffix in AGENT_CHECK_SUFFIX_LIST:
         expected_name_list.append(f"agent1-{suffix}")
 
-    assert check_name_list_of(agent_check_list(agent1_description(tmp_path))) == expected_name_list
+    check_list = agent_check_list(agent1_description(), environment_for(layout1(tmp_path)))
+
+    assert check_name_list_of(check_list) == expected_name_list
 
 
 # --------------------------------------------------------------------------------
 
-def test_the_env_check_reads_the_environment_values_of_the_description_from_the_given_map(tmp_path):
-    agent1 = agent1_description(tmp_path)
-    environment1 = {"SBX_TEST_VAR1": "value1"}
+def test_the_env_check_compares_the_variables_of_the_description_with_the_values_of_the_layout(tmp_path):
+    environment1 = environment_for(layout1(tmp_path))
+    check = check_named(agent_check_list(agent1_description(), environment1), "agent1-env")
 
-    result = check_named(agent_check_list(agent1, environment_map=environment1), "agent1-env").function()
+    passing_result = check.function()
+    environment1["GH_CONFIG_DIR"] = "/elsewhere1"
+    failing_result = check.function()
 
-    assert result.passed
-    assert "SBX_TEST_VAR1=value1" in result.detail
+    assert passing_result.passed
+    assert f"GH_CONFIG_DIR={layout1(tmp_path).gh_config_dir}" in passing_result.detail
+    assert not failing_result.passed
+    assert "GH_CONFIG_DIR is '/elsewhere1'" in failing_result.detail
 
 
 # --------------------------------------------------------------------------------
 
 def test_the_home_links_check_walks_every_home_link_of_the_description(tmp_path):
-    agent1 = agent1_description(tmp_path)
-    link1 = agent1.home_link_list[0]
-    link2 = agent1.home_link_list[1]
-    agent1.config_dir.mkdir(parents=True)
+    agent1 = agent1_description()
+    layout = layout1(tmp_path)
+    link1 = layout.home_dir / "link1"
+    link2 = layout.home_dir / "link2"
+    config_dir1 = agent1.config_dir(layout)
+    config_dir1.mkdir(parents=True)
     link1.parent.mkdir(parents=True)
-    os.symlink(str(agent1.config_dir), link1)
+    os.symlink(str(config_dir1), link1)
 
-    result = check_named(agent_check_list(agent1), "agent1-home-links").function()
+    result = check_named(agent_check_list(agent1, environment_for(layout)), "agent1-home-links").function()
 
     assert not result.passed
     assert result.detail == f"{link2} is not a link"
@@ -87,21 +96,22 @@ def test_the_home_links_check_walks_every_home_link_of_the_description(tmp_path)
 # --------------------------------------------------------------------------------
 
 def test_the_credentials_check_fails_with_the_login_hint_of_the_description(tmp_path):
-    agent1 = agent1_description(tmp_path)
+    agent1 = agent1_description()
+    layout = layout1(tmp_path)
 
-    result = check_named(agent_check_list(agent1), "agent1-credentials").function()
+    result = check_named(agent_check_list(agent1, environment_for(layout)), "agent1-credentials").function()
 
     assert not result.passed
-    assert str(agent1.login_file) in result.detail
+    assert str(agent1.login_file(layout)) in result.detail
     assert result.hint == "hint1"
 
 
 # --------------------------------------------------------------------------------
 
 def test_both_image_checks_walk_the_image_roots_of_the_description(tmp_path):
-    agent1 = agent1_description(tmp_path)
+    agent1 = agent1_description()
     root1 = agent1.image_root_list[0]
-    check_list = agent_check_list(agent1)
+    check_list = agent_check_list(agent1, environment_for(layout1(tmp_path)))
 
     owned_result = check_named(check_list, "agent1-image-root-owned").function()
     protected_result = check_named(check_list, "agent1-image-paths-protected").function()
@@ -115,7 +125,9 @@ def test_both_image_checks_walk_the_image_roots_of_the_description(tmp_path):
 # --------------------------------------------------------------------------------
 
 def test_the_versions_line_check_reads_the_pins_of_the_description(tmp_path):
-    result = check_named(agent_check_list(agent1_description(tmp_path)), "agent1-versions-line").function()
+    check_list = agent_check_list(agent1_description(), environment_for(layout1(tmp_path)))
+
+    result = check_named(check_list, "agent1-versions-line").function()
 
     assert not result.passed
     assert result.detail.startswith("SBX_TEST_PIN1 is not in")
@@ -124,23 +136,26 @@ def test_the_versions_line_check_reads_the_pins_of_the_description(tmp_path):
 # --------------------------------------------------------------------------------
 
 def test_the_gsd_synced_check_reports_on_the_config_dir_of_the_description(tmp_path):
-    agent1 = agent1_description(tmp_path)
+    agent1 = agent1_description()
+    layout = layout1(tmp_path)
 
-    result = check_named(agent_check_list(agent1), "agent1-gsd-synced").function()
+    result = check_named(agent_check_list(agent1, environment_for(layout)), "agent1-gsd-synced").function()
 
-    assert result == gsd_synced_result(agent1.config_dir)
+    assert result == gsd_synced_result(agent1.config_dir(layout), layout.versions_file)
 
 
 # --------------------------------------------------------------------------------
 
 def test_the_links_check_reads_the_config_dir_and_name_of_the_description_in_the_given_clone(tmp_path):
-    agent1 = agent1_description(tmp_path)
-    clone1 = make_clone(tmp_path, "agent1")
-    agent1.config_dir.mkdir(parents=True)
-    check = check_named(agent_check_list(agent1, best_practices_dir=clone1), "agent1-best-practices-links")
+    agent1 = agent1_description()
+    layout = layout1(tmp_path)
+    clone1 = make_clone(layout.best_practices_dir, "agent1")
+    config_dir1 = agent1.config_dir(layout)
+    config_dir1.mkdir(parents=True)
+    check = check_named(agent_check_list(agent1, environment_for(layout)), "agent1-best-practices-links")
 
     unlinked_result = check.function()
-    link_best_practices(agent1.config_dir, clone1, "agent1")
+    link_best_practices(config_dir1, clone1, "agent1")
     linked_result = check.function()
 
     assert not unlinked_result.passed
@@ -167,17 +182,14 @@ def test_the_agent_check_file_loads_with_the_sbx_selfcheck_import_path(
 # TDL
 # --------------------------------------------------------------------------------
 
-def agent1_description(tmp_path: Path) -> AgentDescription:
-    config_dir = tmp_path / "state1" / "agent1"
-
+def agent1_description() -> AgentDescription:
     return AgentDescription(
         name="agent1",
-        config_dir=config_dir,
-        home_link_list=[tmp_path / "home1" / "link1", tmp_path / "home1" / "link2"],
-        login_file=config_dir / "login1.json",
+        home_link_name_list=["link1", "link2"],
+        login_file_name="login1.json",
         login_hint="hint1",
-        environment_value_by_name_map={"SBX_TEST_VAR1": "value1"},
-        image_root_list=[tmp_path / "root1"],
+        environment_name_list=["GH_CONFIG_DIR"],
+        image_root_list=[Path("/nonexistent1/root1")],
         versions_field_list=[("label1", "SBX_TEST_PIN1")],
         gsd_agent_option="--agent1",
     )
@@ -185,8 +197,22 @@ def agent1_description(tmp_path: Path) -> AgentDescription:
 
 # --------------------------------------------------------------------------------
 
-def make_clone(tmp_path: Path, agent_name: str) -> Path:
-    clone_dir = tmp_path / "best-practices"
+def layout1(tmp_path: Path) -> Layout:
+    return Layout(tmp_path / "prefix1", tmp_path / "state1", tmp_path / "best-practices", tmp_path / "home1")
+
+
+# --------------------------------------------------------------------------------
+
+def environment_for(layout: Layout) -> dict[str, str]:
+    environment_map = layout_value_by_name_map(layout, False, False)
+    environment_map["HOME"] = str(layout.home_dir)
+
+    return environment_map
+
+
+# --------------------------------------------------------------------------------
+
+def make_clone(clone_dir: Path, agent_name: str) -> Path:
     generated_dir = clone_dir / "generated" / agent_name
     (generated_dir / "rules").mkdir(parents=True)
     (generated_dir / "rules" / "rule1.md").write_text("rule1\n")
@@ -210,9 +236,10 @@ def check_named(check_list: list[Check], name: str) -> Check:
 
 def copy_selfcheck_layout(tmp_path: Path, agent_name: str) -> tuple[Path, Path]:
     lib_dir = tmp_path / "lib1" / "sbx-selfcheck"
-    agents_dir = lib_dir / "agents"
+    agents_dir = tmp_path / "lib1" / "sbx-agents"
     core_dir = tmp_path / "lib1" / "sbx-core" / "sbx_core"
     agent_dir = tmp_path / "etc1" / agent_name
+    lib_dir.mkdir(parents=True)
     agents_dir.mkdir(parents=True)
     core_dir.mkdir(parents=True)
     agent_dir.mkdir(parents=True)

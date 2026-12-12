@@ -9,8 +9,8 @@ import os
 from pathlib import Path
 from typing import Mapping
 
-from paths import STATE_DIR
 from sbx_core.check_result import Check, CheckResult, capped_list_text, failed, passed
+from sbx_core.layout import layout_from_environment
 from sbx_core.root_owned_scan import SKIPPED_STATE_DIR_SET, owner_fix_hint, scan_owned_state
 
 
@@ -40,7 +40,7 @@ def root_owned_state_result(
 # --------------------------------------------------------------------------------
 
 def _check_no_root_owned_state() -> CheckResult:
-    return root_owned_state_result(STATE_DIR, 0)
+    return root_owned_state_result(layout_from_environment().state_dir, 0)
 
 
 CHECK_LIST = [Check("no-root-owned-state", _check_no_root_owned_state)]

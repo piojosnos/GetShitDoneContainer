@@ -1,7 +1,7 @@
 # --------------------------------------------------------------------------------
 # The versions line of an image
 # --------------------------------------------------------------------------------
-# /etc/sbx/tool-versions holds the line a shell prints. The base fields come
+# The tool-versions file holds the line a shell prints. The base fields come
 # from the pins; an agent image puts its own fields in front. The image puts this
 # file in /usr/local/lib/sbx-selfcheck/.
 # --------------------------------------------------------------------------------
@@ -9,7 +9,6 @@
 import platform
 from pathlib import Path
 
-from paths import TOOL_VERSIONS_FILE, VERSIONS_FILE
 from pins import jdk_version, missing_pin_result, pin_value
 from sbx_core.check_result import CheckResult, failed, one_line, passed
 from sbx_core.hints import rebuild_hint
@@ -19,7 +18,7 @@ from sbx_core.hints import rebuild_hint
 # The expected line
 # --------------------------------------------------------------------------------
 
-def expected_base_versions_text(versions_file: Path = VERSIONS_FILE, python_version: str | None = None) -> str:
+def expected_base_versions_text(versions_file: Path, python_version: str | None = None) -> str:
     if python_version is None:
         python_version = platform.python_version()
 
@@ -49,13 +48,13 @@ def expected_base_versions_text(versions_file: Path = VERSIONS_FILE, python_vers
 
 def versions_line_result(
     prefix_text: str,
-    versions_line_file: Path = TOOL_VERSIONS_FILE,
-    versions_file: Path = VERSIONS_FILE,
+    versions_line_file: Path,
+    versions_file: Path,
 ) -> CheckResult:
     try:
         expected_line = prefix_text + expected_base_versions_text(versions_file)
     except KeyError as e:
-        return missing_pin_result(e.args[0])
+        return missing_pin_result(e.args[0], versions_file)
 
     if not versions_line_file.is_file():
         return failed(f"{versions_line_file} is missing", rebuild_hint())

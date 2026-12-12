@@ -84,38 +84,51 @@ RUN if [ -n "$EXTRA_CA_FINGERPRINTS" ]; then \
     fi
 
 # --------------------------------------------------------------------------------
+# The three roots of the layout
+# --------------------------------------------------------------------------------
+# Every other path and variable comes from sbx-env.sh, which sbx-install writes;
+# nothing else is set as ENV. They sit below the RUN steps that use bash features,
+# because hadolint stops reading the SHELL line after the first ENV.
+# --------------------------------------------------------------------------------
+ENV SBX_PREFIX=/opt/sbx \
+    SBX_STATE_DIR=/home/sandbox/workspace/state \
+    SBX_BEST_PRACTICES_DIR=/home/sandbox/workspace/best-practices
+
+# --------------------------------------------------------------------------------
 # The pinned tools, from versions.env
 # --------------------------------------------------------------------------------
 # sbx-install checks every download against its sha256 pin and puts each tool in
-# /opt/sbx/tools/NAME with links in /opt/sbx/bin. Any change to versions.env
-# downloads all of them again.
+# $SBX_PREFIX/tools/NAME with links in $SBX_PREFIX/bin. It also writes
+# $SBX_PREFIX/etc/sbx-env.sh. Any change to versions.env downloads all of them again.
 # --------------------------------------------------------------------------------
 RUN --mount=type=bind,source=versions.env,target=/tmp/versions.env \
-    sbx-install tools --prefix /opt/sbx --versions /tmp/versions.env
+    sbx-install tools --prefix "$SBX_PREFIX" --state-dir "$SBX_STATE_DIR" --best-practices-dir "$SBX_BEST_PRACTICES_DIR" --image --versions /tmp/versions.env
 
 # --------------------------------------------------------------------------------
-# The tools on the PATH
+# Every bash loads sbx-env.sh
 # --------------------------------------------------------------------------------
-# npm keeps its global packages in /usr/local, apart from the Node that a pin bump
-# replaces.
+# Bash skips a missing BASH_ENV file silently, so the RUN after the ENV stops the
+# build when the file did not load. Interactive shells read bash.bashrc instead; a
+# shell started from a loaded one keeps its values, so the selfcheck probe keeps its
+# own HISTFILE.
 # --------------------------------------------------------------------------------
-ENV PATH=/opt/sbx/bin:${PATH} \
-    JAVA_HOME=/opt/sbx/tools/jdk \
-    NPM_CONFIG_PREFIX=/usr/local
+ENV BASH_ENV=${SBX_PREFIX}/etc/sbx-env.sh
+RUN : "${SBX_ENV_LOADED:?${BASH_ENV} was not loaded; sbx-install writes it}" \
+    && printf '%s\n' '[ "${SBX_ENV_LOADED:-}" = 1 ] || . "$SBX_PREFIX/etc/sbx-env.sh"' >> /etc/bash.bashrc
 
 # --------------------------------------------------------------------------------
 # gh at its old path, for git configs written before
 # --------------------------------------------------------------------------------
 # gh auth setup-git wrote /usr/local/bin/gh into each sandbox's persisted git config.
 # --------------------------------------------------------------------------------
-RUN ln -s /opt/sbx/bin/gh /usr/local/bin/gh
+RUN ln -s "$SBX_PREFIX/bin/gh" /usr/local/bin/gh
 
 # --------------------------------------------------------------------------------
 # Optional extra root certificate: the tools that keep their own store
 # --------------------------------------------------------------------------------
 # Only when the step above found a certificate. Java: cacerts. npm: cafile.
-# pip and uv: their own config files. Node programs: the variable, for
-# interactive shells.
+# pip and uv: their own config files. Node programs: sbx-env.sh sets the variable
+# when the certificate file exists.
 # --------------------------------------------------------------------------------
 RUN if [ -f /etc/sbx/extra-ca.pem ]; then \
       for certFile in /usr/local/share/ca-certificates/sbx-extra-ca-*.crt; do \
@@ -124,8 +137,7 @@ RUN if [ -f /etc/sbx/extra-ca.pem ]; then \
       && mkdir -p /usr/local/etc /etc/uv \
       && echo 'cafile=/etc/ssl/certs/ca-certificates.crt' >> /usr/local/etc/npmrc \
       && printf '[global]\ncert = /etc/ssl/certs/ca-certificates.crt\n' > /etc/pip.conf \
-      && echo 'system-certs = true' > /etc/uv/uv.toml \
-      && echo 'export NODE_EXTRA_CA_CERTS=/etc/sbx/extra-ca.pem' >> /etc/bash.bashrc; \
+      && echo 'system-certs = true' > /etc/uv/uv.toml; \
     fi
 
 # --------------------------------------------------------------------------------
@@ -145,22 +157,6 @@ RUN (userdel -r ubuntu || true) \
 RUN git config --system safe.directory '*'
 
 # --------------------------------------------------------------------------------
-# Per-shell settings as image ENV
-# --------------------------------------------------------------------------------
-# Every shell, docker exec ones included, gets these from ENV.
-# GIT_CONFIG_GLOBAL points into a directory: git replaces the file by rename.
-# --------------------------------------------------------------------------------
-ENV HISTFILE=/home/sandbox/workspace/state/shell/bash_history \
-    PROMPT_COMMAND="history -a" \
-    GH_CONFIG_DIR=/home/sandbox/workspace/state/gh \
-    GIT_CONFIG_GLOBAL=/home/sandbox/workspace/state/git/config \
-    NPM_CONFIG_CACHE=/home/sandbox/workspace/state/cache/npm \
-    UV_CACHE_DIR=/home/sandbox/workspace/state/cache/uv \
-    UV_LINK_MODE=copy \
-    SBX_STATE_DIRS="cache/npm cache/uv m2" \
-    LANG=C.UTF-8
-
-# --------------------------------------------------------------------------------
 # GSD from @opengsd/gsd-core at the exact pin
 # --------------------------------------------------------------------------------
 # sbx-init syncs it into the agent config directory (its GSD step), so the
@@ -176,13 +172,9 @@ RUN : "${GSD_CORE_VERSION:?GSD_CORE_VERSION is not set; build with ./build.sh}" 
 # --------------------------------------------------------------------------------
 # Best-practices clone settings
 # --------------------------------------------------------------------------------
-# SBX_BEST_PRACTICES_DIR is where a sandbox keeps its clone of BEST_PRACTICES_REPO_URL;
-# sbx-init links the clone.
+# The clone settings (SBX_BEST_PRACTICES_DIR and BEST_PRACTICES_REPO_URL) come from
+# sbx-env.sh; sbx-init links the clone.
 # --------------------------------------------------------------------------------
-ARG BEST_PRACTICES_REPO_URL
-RUN : "${BEST_PRACTICES_REPO_URL:?BEST_PRACTICES_REPO_URL is not set; build with ./build.sh}"
-ENV SBX_BEST_PRACTICES_DIR=/home/sandbox/workspace/best-practices \
-    BEST_PRACTICES_REPO_URL=${BEST_PRACTICES_REPO_URL}
 
 # --------------------------------------------------------------------------------
 # Shared helpers: sbx-gh-login, sbx-best-practices-clone and sbx-run-agent
@@ -229,9 +221,11 @@ RUN ln -s /usr/local/lib/sbx-selfcheck/sbx-selfcheck /usr/local/bin/sbx-selfchec
 # sbx-init: the runner, its libraries and the shared steps
 # --------------------------------------------------------------------------------
 # Root-owned and read-only to the sandbox user. Each agent image adds its steps
-# directory to /etc/sbx/init.d. A syntax error in any file stops the build here.
+# directory to /etc/sbx/init.d, and the library its steps and checks share to
+# /usr/local/lib/sbx-agents, which both launchers put on their import path. A syntax
+# error in any file stops the build here.
 # --------------------------------------------------------------------------------
-RUN mkdir -p /usr/local/lib/sbx-init/steps /etc/sbx/init.d /opt/sbx/agents/bin
+RUN mkdir -p /usr/local/lib/sbx-init/steps /usr/local/lib/sbx-agents /etc/sbx/init.d "$SBX_AGENT_BIN_DIR"
 COPY --chmod=755 base/init/sbx-init /usr/local/lib/sbx-init/sbx-init
 COPY --chmod=644 base/init/*.py /usr/local/lib/sbx-init/
 COPY --chmod=644 base/init/steps/*.py /usr/local/lib/sbx-init/steps/
@@ -247,7 +241,7 @@ RUN ln -s /usr/local/lib/sbx-init/sbx-init /usr/local/bin/sbx-init \
 # --------------------------------------------------------------------------------
 USER sandbox
 RUN mkdir -p /home/sandbox/workspace /home/sandbox/.local/state \
-    && ln -s /home/sandbox/workspace/state/m2 /home/sandbox/.m2
+    && ln -s "$SBX_STATE_DIR/m2" /home/sandbox/.m2
 
 # --------------------------------------------------------------------------------
 # Build-time smoke test: every tool runs for the sandbox user
@@ -255,7 +249,8 @@ RUN mkdir -p /home/sandbox/workspace /home/sandbox/.local/state \
 # sbx-install compared each version with its pin as root. Last RUN: the mount point
 # must stay empty; a mount hides what the image holds.
 # --------------------------------------------------------------------------------
-RUN node -v >/dev/null \
+RUN test "${SBX_ENV_LOADED:-}" = 1 \
+    && node -v >/dev/null \
     && test "$(gsd-tools runtime-identity --raw)" = "{\"packageName\":\"@opengsd/gsd-core\",\"version\":\"${GSD_CORE_VERSION}\"}" \
     && gh --version >/dev/null \
     && /usr/local/bin/gh --version >/dev/null \
@@ -265,7 +260,7 @@ RUN node -v >/dev/null \
     && python3 --version \
     && shellcheck --version >/dev/null \
     && hadolint --version >/dev/null \
-    && test "$(bash -lc 'command -v java')" = /opt/sbx/bin/java \
+    && test "$(bash -lc 'command -v java')" = "$SBX_PREFIX/bin/java" \
     && { test -z "$(ls -A /home/sandbox/workspace)" || { echo "Files under the mount point:"; find /home/sandbox/workspace; exit 1; }; }
 
 WORKDIR /home/sandbox/workspace

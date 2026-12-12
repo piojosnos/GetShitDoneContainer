@@ -6,9 +6,9 @@
 
 from pathlib import Path
 
-from paths import VERSIONS_FILE
 from sbx_core.check_result import Check, CheckResult, failed, passed
 from sbx_core.hints import rebuild_hint
+from sbx_core.layout import layout_from_environment
 from sbx_core.pins import read_pins
 
 _SHARED_PIN_NAME_LIST = [
@@ -28,7 +28,7 @@ _SHARED_PIN_NAME_LIST = [
 # Versions record
 # --------------------------------------------------------------------------------
 
-def versions_record_result(versions_file: Path = VERSIONS_FILE) -> CheckResult:
+def versions_record_result(versions_file: Path) -> CheckResult:
     if not versions_file.is_file():
         return failed(f"{versions_file} is missing", rebuild_hint())
 
@@ -50,7 +50,7 @@ def versions_record_result(versions_file: Path = VERSIONS_FILE) -> CheckResult:
 # --------------------------------------------------------------------------------
 
 def _check_versions_record() -> CheckResult:
-    return versions_record_result()
+    return versions_record_result(layout_from_environment().versions_file)
 
 
 CHECK_LIST = [Check("versions-record", _check_versions_record)]

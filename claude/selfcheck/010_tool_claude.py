@@ -10,9 +10,9 @@ import os
 from pathlib import Path
 from typing import Mapping
 
-from paths import AGENT_BIN_DIR
 from pins import pin_map_or_missing
 from sbx_core.check_result import Check, CheckResult
+from sbx_core.layout import layout_from_environment
 from tools import agent_path_environment, off_path_result, tool_result
 
 
@@ -22,7 +22,7 @@ from tools import agent_path_environment, off_path_result, tool_result
 
 def claude_version_result(
     expected_version: str,
-    agent_bin_dir: Path = AGENT_BIN_DIR,
+    agent_bin_dir: Path,
     environment_map: Mapping[str, str] = os.environ,
 ) -> CheckResult:
     return tool_result(
@@ -36,7 +36,7 @@ def claude_version_result(
 # --------------------------------------------------------------------------------
 
 def claude_off_path_result(
-    agent_bin_dir: Path = AGENT_BIN_DIR,
+    agent_bin_dir: Path,
     environment_map: Mapping[str, str] = os.environ,
 ) -> CheckResult:
     return off_path_result("claude", agent_bin_dir, environment_map)
@@ -47,18 +47,18 @@ def claude_off_path_result(
 # --------------------------------------------------------------------------------
 
 def _check_tool_claude() -> CheckResult:
-    pin_map, missing_result = pin_map_or_missing(["CLAUDE_CODE_VERSION"])
+    pin_map, missing_result = pin_map_or_missing(["CLAUDE_CODE_VERSION"], layout_from_environment().versions_file)
 
     if missing_result:
         return missing_result
 
-    return claude_version_result(pin_map["CLAUDE_CODE_VERSION"])
+    return claude_version_result(pin_map["CLAUDE_CODE_VERSION"], layout_from_environment().agent_bin_dir)
 
 
 # --------------------------------------------------------------------------------
 
 def _check_claude_off_path() -> CheckResult:
-    return claude_off_path_result()
+    return claude_off_path_result(layout_from_environment().agent_bin_dir)
 
 
 CHECK_LIST = [

@@ -8,12 +8,13 @@
 
 import os
 import stat
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from pathlib import Path
 
-from image_roots import COMMAND_DIR, COMMAND_PREFIX, LAUNCHER_FILE_LIST
+from image_roots import COMMAND_PREFIX, launcher_file_list
 from sbx_core.check_result import CheckResult, capped_problem_detail, failed, passed
 from sbx_core.hints import rebuild_hint
+from sbx_core.layout import Layout
 from sbx_core.tree_walk import ProblemKind, WalkProblem, walk_tree
 
 _EXECUTABLE_BITS = 0o111
@@ -29,10 +30,16 @@ _GROUP_OTHER_WRITE_BITS = 0o022
 
 @dataclass(frozen=True)
 class ImageRules:
+    command_dir: Path
+    launcher_file_list: list[Path]
     owner_uid: int = 0
     owner_gid: int = 0
-    command_dir: Path = COMMAND_DIR
-    launcher_file_list: list[Path] = field(default_factory=lambda: list(LAUNCHER_FILE_LIST))
+
+
+# --------------------------------------------------------------------------------
+
+def image_rules_for(layout: Layout) -> ImageRules:
+    return ImageRules(layout.command_dir, launcher_file_list(layout))
 
 
 # --------------------------------------------------------------------------------
@@ -81,7 +88,7 @@ def _walk_problem_text(walk_problem: WalkProblem) -> str:
 
 # --------------------------------------------------------------------------------
 
-def image_ownership_problem_list(root_list: list[Path], rules: ImageRules = ImageRules()) -> list[str]:
+def image_ownership_problem_list(root_list: list[Path], rules: ImageRules) -> list[str]:
     problem_list = []
 
     def check_entry(path: Path, entry_stat: os.stat_result) -> bool:
@@ -97,7 +104,7 @@ def image_ownership_problem_list(root_list: list[Path], rules: ImageRules = Imag
 
 # --------------------------------------------------------------------------------
 
-def image_ownership_result(root_list: list[Path], rules: ImageRules = ImageRules()) -> CheckResult:
+def image_ownership_result(root_list: list[Path], rules: ImageRules) -> CheckResult:
     problem_list = image_ownership_problem_list(root_list, rules)
 
     if problem_list:

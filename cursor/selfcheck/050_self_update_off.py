@@ -8,16 +8,17 @@
 import json
 from pathlib import Path
 
-from cursor_shared import CLI_CONFIG_FILE
+from cursor_shared import cli_config_file
 from sbx_core.check_result import Check, CheckResult, failed, passed
 from sbx_core.hints import init_hint
+from sbx_core.layout import layout_from_environment
 
 
 # --------------------------------------------------------------------------------
 # Self-update
 # --------------------------------------------------------------------------------
 
-def self_update_result(config_file: Path = CLI_CONFIG_FILE) -> CheckResult:
+def self_update_result(config_file: Path) -> CheckResult:
     hint = init_hint()
 
     try:
@@ -41,7 +42,7 @@ def self_update_result(config_file: Path = CLI_CONFIG_FILE) -> CheckResult:
 # --------------------------------------------------------------------------------
 
 def _check_cursor_self_update_off() -> CheckResult:
-    return self_update_result()
+    return self_update_result(cli_config_file(layout_from_environment()))
 
 
 CHECK_LIST = [Check("cursor-self-update-off", _check_cursor_self_update_off)]

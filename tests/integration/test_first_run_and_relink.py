@@ -36,7 +36,6 @@ _ORIGIN_URL = f"{_WORKSPACE}/{_ORIGIN_DIR_NAME}"
 _CLONE_DIR_NAME = "best-practices"
 _CLONE_DIR = f"{_WORKSPACE}/{_CLONE_DIR_NAME}"
 _AGENTS_BIN_DIR = "/opt/sbx/agents/bin"
-_STAND_IN_DIR = "/tmp/sbx-stand-in-bin"
 _PUSHED_BRANCH = "first-run-change"
 _KEPT_SKILL = "sbx-fixture-one"
 _DROPPED_SKILL = "sbx-fixture-two"
@@ -244,28 +243,6 @@ def _start_sandbox_with_origin(
 
 
 # --------------------------------------------------------------------------------
-# The stand-in agent
-# --------------------------------------------------------------------------------
-# A stand-in binary in a directory of its own replaces that directory at the front
-# of the PATH with the agents directory, which is the PATH the agent wrapper hands
-# the real agent, then starts a login shell that reports where it finds the agent.
-# The image's login files run for real, so a login file that reset the PATH shows.
-# --------------------------------------------------------------------------------
-
-def _stand_in_session_script(agent: AgentSpec) -> str:
-    stand_in_file = f"{_STAND_IN_DIR}/{agent.binary}"
-
-    return (
-        f"mkdir -p {_STAND_IN_DIR} && "
-        f"printf '%s\\n' '#!/bin/sh' 'PATH={_AGENTS_BIN_DIR}:${{PATH#{_STAND_IN_DIR}:}}' 'export PATH' "
-        f"\"exec bash -lc 'command -v {agent.binary}'\" > {stand_in_file} && "
-        f"chmod 755 {stand_in_file}; "
-        f"SBX_AGENT_BIN_DIR={_STAND_IN_DIR} {agent.wrapper}; "
-        f"session_status=$?; rm -rf {_STAND_IN_DIR}; exit $session_status"
-    )
-
-
-# --------------------------------------------------------------------------------
 # test_first_run_refuses_then_inits_from_the_clone
 # --------------------------------------------------------------------------------
 # fresh sandbox: wrapper refuses -> sbx-init stops at the links step -> clone runs
@@ -380,7 +357,7 @@ def test_first_run_refuses_then_inits_from_the_clone(
         )
 
     with step("a login shell inside an agent session finds the agents directory"):
-        session = docker_exec(container, _stand_in_session_script(agent))
+        session = docker_exec(container, f"sbx-run-agent {agent.wrapper} bash -lc 'command -v {agent.binary}'")
         plain_login = docker_exec(container, f"bash -lc 'command -v {agent.binary}'")
 
         assert session.returncode == 0 and session.stdout.strip() == f"{_AGENTS_BIN_DIR}/{agent.binary}", (

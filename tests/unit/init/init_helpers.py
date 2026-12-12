@@ -2,7 +2,7 @@
 # Plain helpers the init tests share
 # --------------------------------------------------------------------------------
 # The repo directory, step files, stand-in executables, a PATH that puts a directory
-# first, step file loading and a runner call.
+# first, step file loading, a runner call, a temp layout and a bash environment.
 # --------------------------------------------------------------------------------
 
 import io
@@ -11,6 +11,8 @@ import subprocess
 from pathlib import Path
 
 import init_runner
+from sbx_core.layout import Layout, layout_value_by_name_map
+from sbx_install.env_file import write_env_file
 
 REPO_DIR = Path(__file__).resolve().parents[3]
 PASSING_STEP_TEMPLATE = """from sbx_core.check_result import Check, passed
@@ -102,3 +104,25 @@ def run_lines(
     status = init_runner.run_init(shared_steps_dir, agent_steps_dir, marker_file, lock_file, output)
 
     return status, output.getvalue().splitlines()
+
+
+# --------------------------------------------------------------------------------
+
+def write_layout(tmp_path: Path) -> Layout:
+    layout = Layout(tmp_path / "prefix1", tmp_path / "state1", tmp_path / "best-practices1", tmp_path / "home1")
+    layout.home_dir.mkdir()
+    write_env_file(layout, {"BEST_PRACTICES_REPO_URL": "url1"}, False)
+
+    return layout
+
+
+# --------------------------------------------------------------------------------
+
+def bash_environment(layout: Layout, extra_map: dict[str, str]) -> dict[str, str]:
+    environment = dict(os.environ)
+    environment.update(layout_value_by_name_map(layout, False, False))
+    environment["HOME"] = str(layout.home_dir)
+    environment["BASH_ENV"] = str(layout.env_file)
+    environment.update(extra_map)
+
+    return environment

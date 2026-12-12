@@ -7,6 +7,7 @@
 
 from pins import pin_map_or_missing
 from sbx_core.check_result import Check, CheckResult
+from sbx_core.layout import layout_from_environment
 from tools import tool_result
 
 
@@ -15,7 +16,7 @@ from tools import tool_result
 # --------------------------------------------------------------------------------
 
 def _check_tool_ccusage() -> CheckResult:
-    pin_map, missing_result = pin_map_or_missing(["CCUSAGE_VERSION"])
+    pin_map, missing_result = pin_map_or_missing(["CCUSAGE_VERSION"], layout_from_environment().versions_file)
 
     if missing_result:
         return missing_result

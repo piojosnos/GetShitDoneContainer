@@ -6,6 +6,8 @@
 
 from pathlib import Path
 
+# The mount point compose.yml binds the project to: a container fact, not part of the layout.
+WORKSPACE_DIR = Path("/home/sandbox/workspace")
 MOUNTINFO_FILE = Path("/proc/self/mountinfo")
 
 

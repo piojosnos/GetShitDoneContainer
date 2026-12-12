@@ -7,6 +7,7 @@
 from image_roots import base_root_list
 from protected_paths import protected_paths_result
 from sbx_core.check_result import Check, CheckResult
+from sbx_core.layout import layout_from_environment
 
 
 # --------------------------------------------------------------------------------
@@ -14,7 +15,7 @@ from sbx_core.check_result import Check, CheckResult
 # --------------------------------------------------------------------------------
 
 def _check_image_paths_protected() -> CheckResult:
-    return protected_paths_result(base_root_list())
+    return protected_paths_result(base_root_list(layout_from_environment()))
 
 
 CHECK_LIST = [Check("image-paths-protected", _check_image_paths_protected)]

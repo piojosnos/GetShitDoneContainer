@@ -8,23 +8,35 @@
 
 from pathlib import Path
 
-from paths import PREFIX_DIR
+from sbx_core.layout import Layout
 
-COMMAND_DIR = Path("/usr/local/bin")
 COMMAND_PREFIX = "sbx-"
-LAUNCHER_FILE_LIST = [
-    Path("/usr/local/lib/sbx-selfcheck/sbx-selfcheck"),
-    Path("/usr/local/lib/sbx-init/sbx-init"),
-    Path("/usr/local/lib/sbx-install/sbx-install"),
-]
-BASE_DIR_LIST = [
-    Path("/usr/local/lib/sbx-core"),
-    Path("/usr/local/lib/sbx-install"),
-    Path("/usr/local/lib/sbx-init"),
-    Path("/usr/local/lib/sbx-selfcheck"),
-    Path("/etc/sbx"),
-    PREFIX_DIR,
-]
+
+
+# --------------------------------------------------------------------------------
+# The directories and launchers of the base image
+# --------------------------------------------------------------------------------
+
+def base_dir_list(layout: Layout) -> list[Path]:
+    return [
+        layout.lib_dir / "sbx-core",
+        layout.lib_dir / "sbx-agents",
+        layout.lib_dir / "sbx-install",
+        layout.lib_dir / "sbx-init",
+        layout.lib_dir / "sbx-selfcheck",
+        layout.etc_dir,
+        layout.prefix_dir,
+    ]
+
+
+# --------------------------------------------------------------------------------
+
+def launcher_file_list(layout: Layout) -> list[Path]:
+    return [
+        layout.lib_dir / "sbx-selfcheck" / "sbx-selfcheck",
+        layout.lib_dir / "sbx-init" / "sbx-init",
+        layout.lib_dir / "sbx-install" / "sbx-install",
+    ]
 
 
 # --------------------------------------------------------------------------------
@@ -34,11 +46,11 @@ BASE_DIR_LIST = [
 # tools of the toolchains.
 # --------------------------------------------------------------------------------
 
-def sbx_command_list(command_dir: Path = COMMAND_DIR) -> list[Path]:
+def sbx_command_list(command_dir: Path) -> list[Path]:
     return sorted(command_dir.glob(COMMAND_PREFIX + "*"))
 
 
 # --------------------------------------------------------------------------------
 
-def base_root_list(command_dir: Path = COMMAND_DIR) -> list[Path]:
-    return BASE_DIR_LIST + sbx_command_list(command_dir)
+def base_root_list(layout: Layout) -> list[Path]:
+    return base_dir_list(layout) + sbx_command_list(layout.command_dir)

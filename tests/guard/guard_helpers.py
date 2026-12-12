@@ -14,6 +14,7 @@ from pathlib import Path
 REPO_DIR = Path(__file__).resolve().parents[2]
 
 _LINTER_IMAGE = "sbx-base:test"
+_LINTER_IMAGE_BIN_DIR = "/opt/sbx/bin"
 _LAUNCHER_SHEBANG = "#!/bin/sh"
 ROOT_SCRIPT_NAME_LIST = ["build.sh", "clean.sh", "host-test.sh"]
 
@@ -147,6 +148,39 @@ def line_list(path: Path) -> list[str]:
 
 
 # --------------------------------------------------------------------------------
+# final_stage_instruction_list PATH: (line number, text) of each instruction after the last FROM
+# --------------------------------------------------------------------------------
+# A continued instruction is one text; a comment line is skipped.
+# --------------------------------------------------------------------------------
+
+def final_stage_instruction_list(path: Path) -> list[tuple[int, str]]:
+    instruction_list = []
+    current_text = ""
+    current_line_number = 0
+    line_number = 0
+
+    for line in line_list(path):
+        line_number += 1
+
+        if not current_text:
+            current_line_number = line_number
+
+        current_text += line.rstrip("\\").strip() + " "
+
+        if line.endswith("\\"):
+            continue
+
+        if current_text.startswith("FROM "):
+            instruction_list = []
+        elif current_text.strip() and not current_text.startswith("#"):
+            instruction_list.append((current_line_number, current_text.strip()))
+
+        current_text = ""
+
+    return instruction_list
+
+
+# --------------------------------------------------------------------------------
 # nowhere_matches PATTERN PATH_LIST: the lines that match, as hits; none is a pass
 # --------------------------------------------------------------------------------
 # An empty list is an error, so a rule never passes by scanning nothing. A file
@@ -182,7 +216,8 @@ def nowhere_matches(pattern: str, path_list: list[Path]) -> list[str]:
 # run_linter TOOL ARGUMENT_LIST: runs a linter here, else from the test base image
 # --------------------------------------------------------------------------------
 # The host needs neither shellcheck nor hadolint: the test base image ships both,
-# and the repo is mounted read-only. Returns the exit status and the output.
+# and the repo is mounted read-only. The image has no PATH setting, so the tool runs
+# by its full path in the prefix. Returns the exit status and the output.
 # --------------------------------------------------------------------------------
 
 def run_linter(tool: str, argument_list: list[str]) -> tuple[int, str]:
@@ -196,7 +231,7 @@ def run_linter(tool: str, argument_list: list[str]) -> tuple[int, str]:
             "docker", "run", "--rm",
             "-v", f"{repo}:{repo}:ro",
             "-w", repo,
-            "--entrypoint", tool,
+            "--entrypoint", f"{_LINTER_IMAGE_BIN_DIR}/{tool}",
             _LINTER_IMAGE,
             *argument_list,
         ])

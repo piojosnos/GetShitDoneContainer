@@ -5,26 +5,33 @@
 # step runs between them. The image puts this file in /usr/local/lib/sbx-init/.
 # --------------------------------------------------------------------------------
 
+import os
+from collections.abc import Mapping
 from pathlib import Path
 from typing import Callable
 
 from best_practices_linker import link_best_practices
 from gsd_sync import gsd_sync_result
-from paths import BEST_PRACTICES_DIR
 from sbx_core.agent_description import AgentDescription
 from sbx_core.check_result import Check, CheckResult
+from sbx_core.layout import layout_from_environment
 
 
 # --------------------------------------------------------------------------------
 # The GSD sync step
 # --------------------------------------------------------------------------------
+# The sync makes the agent config directory itself; the state-dirs step does not.
+# --------------------------------------------------------------------------------
 
 def gsd_sync_step_list(
     agent: AgentDescription,
     sync_function: Callable[[Path, str], CheckResult] = gsd_sync_result,
+    environment_map: Mapping[str, str] = os.environ,
 ) -> list[Check]:
     def step_gsd_sync() -> CheckResult:
-        return sync_function(agent.config_dir, agent.gsd_agent_option)
+        layout = layout_from_environment(environment_map)
+
+        return sync_function(agent.config_dir(layout), agent.gsd_agent_option)
 
     return [Check(f"{agent.name}-gsd-sync", step_gsd_sync)]
 
@@ -35,9 +42,11 @@ def gsd_sync_step_list(
 
 def best_practices_links_step_list(
     agent: AgentDescription,
-    best_practices_dir: Path = BEST_PRACTICES_DIR,
+    environment_map: Mapping[str, str] = os.environ,
 ) -> list[Check]:
     def step_best_practices_links() -> CheckResult:
-        return link_best_practices(agent.config_dir, best_practices_dir, agent.name)
+        layout = layout_from_environment(environment_map)
+
+        return link_best_practices(agent.config_dir(layout), layout.best_practices_dir, agent.name)
 
     return [Check(f"{agent.name}-best-practices-links", step_best_practices_links)]

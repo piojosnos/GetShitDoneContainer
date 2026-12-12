@@ -8,8 +8,8 @@ import os
 from pathlib import Path
 from typing import Callable, Mapping
 
-from paths import STATE_DIR
 from sbx_core.check_result import Check, CheckResult, capped_problem_detail, failed, passed
+from sbx_core.layout import layout_from_environment
 from sbx_core.root_owned_scan import SKIPPED_STATE_DIR_SET, UNREADABLE_SUFFIX, owner_fix_hint, scan_owned_state
 from sbx_core.users import SANDBOX_GID, SANDBOX_UID
 
@@ -97,7 +97,7 @@ def give_back_state_result(
 # --------------------------------------------------------------------------------
 
 def _step_state_owner() -> CheckResult:
-    return give_back_state_result(STATE_DIR, 0, SANDBOX_UID, SANDBOX_GID)
+    return give_back_state_result(layout_from_environment().state_dir, 0, SANDBOX_UID, SANDBOX_GID)
 
 
 STEP_LIST = [Check("state-owner", _step_state_owner)]

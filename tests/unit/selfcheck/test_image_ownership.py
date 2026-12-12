@@ -13,6 +13,7 @@ import image_ownership
 import image_roots
 from helpers import write_file
 from image_ownership import ImageRules
+from sbx_core.layout import Layout
 
 
 # --------------------------------------------------------------------------------
@@ -65,7 +66,7 @@ def test_a_tree_with_the_right_owner_and_modes_passes(tmp_path):
 
 def test_a_file_the_test_user_made_fails_when_the_expected_owner_is_root(tmp_path):
     make_good_tree(tmp_path)
-    rules = ImageRules(command_dir=tmp_path / "bin1")
+    rules = ImageRules(tmp_path / "bin1", [])
 
     result = image_ownership.image_ownership_result([tmp_path / "root1" / "sub1" / "file1"], rules)
 
@@ -138,8 +139,14 @@ def test_a_file_outside_the_launcher_list_is_not_reported_as_a_launcher(tmp_path
 
 # --------------------------------------------------------------------------------
 
-def test_the_default_rules_name_both_launchers():
-    assert ImageRules().launcher_file_list == image_roots.LAUNCHER_FILE_LIST
+def test_the_rules_of_a_layout_name_the_command_dir_and_the_three_launchers(tmp_path):
+    layout1 = Layout(tmp_path / "prefix1", tmp_path / "state1", tmp_path / "best-practices1", tmp_path / "home1")
+
+    rules = image_ownership.image_rules_for(layout1)
+
+    assert rules.command_dir == layout1.command_dir
+    assert rules.launcher_file_list == image_roots.launcher_file_list(layout1)
+    assert len(rules.launcher_file_list) == 3
 
 
 # --------------------------------------------------------------------------------
