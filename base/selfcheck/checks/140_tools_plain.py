@@ -1,7 +1,7 @@
 # --------------------------------------------------------------------------------
 # Checks: the tools with no pinned version
 # --------------------------------------------------------------------------------
-# The image puts this file in /usr/local/lib/sbx-selfcheck/checks/.
+# The image puts this file in <prefix>/lib/sbx-selfcheck/checks/.
 # --------------------------------------------------------------------------------
 
 from sbx_core.check_result import Check, CheckResult

@@ -2,7 +2,7 @@
 # The checks every agent has, built from its agent description
 # --------------------------------------------------------------------------------
 # Each agent image loads them through one thin check file. The image puts this
-# file in /usr/local/lib/sbx-selfcheck/.
+# file in <prefix>/lib/sbx-selfcheck/.
 # --------------------------------------------------------------------------------
 
 import os

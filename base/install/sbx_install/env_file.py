@@ -3,7 +3,7 @@
 # --------------------------------------------------------------------------------
 # BASH_ENV, bash.bashrc and sbx-run-agent load it; it must stay quiet, idempotent
 # and safe under set -eu. The image puts this file in
-# /usr/local/lib/sbx-install/sbx_install/.
+# <prefix>/lib/sbx-install/sbx_install/.
 # --------------------------------------------------------------------------------
 
 import os

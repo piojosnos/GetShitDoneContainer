@@ -2,7 +2,7 @@
 # The fix hints
 # --------------------------------------------------------------------------------
 # Every hint that tells the user to run a command on the host names the sandbox
-# from SBX_NAME. The image puts this file in /usr/local/lib/sbx-core/sbx_core/.
+# from SBX_NAME. The image puts this file in <prefix>/lib/sbx-core/sbx_core/.
 # --------------------------------------------------------------------------------
 
 import os

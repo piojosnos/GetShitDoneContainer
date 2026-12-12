@@ -4,7 +4,7 @@
 # The image is the version. The static channel makes the CLI skip its update
 # check and refuse an update. The setting lives in cli-config.json under
 # state/cursor, which the image cannot ship, so this step sets it. The image
-# copies this file to /etc/sbx/init.d/cursor/.
+# copies this file to <prefix>/etc/init.d/cursor/.
 # --------------------------------------------------------------------------------
 
 import json

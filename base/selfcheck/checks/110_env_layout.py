@@ -3,7 +3,7 @@
 # --------------------------------------------------------------------------------
 # The selfcheck runs in the image, so the image's shell settings are expected; a
 # user install gets its own mode later. The image puts this file in
-# /usr/local/lib/sbx-selfcheck/checks/.
+# <prefix>/lib/sbx-selfcheck/checks/.
 # --------------------------------------------------------------------------------
 
 import os

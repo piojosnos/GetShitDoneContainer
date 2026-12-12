@@ -1,7 +1,7 @@
 # --------------------------------------------------------------------------------
 # Small path helpers the core, the init steps and the checks share
 # --------------------------------------------------------------------------------
-# The image puts this file in /usr/local/lib/sbx-core/sbx_core/.
+# The image puts this file in <prefix>/lib/sbx-core/sbx_core/.
 # --------------------------------------------------------------------------------
 
 from pathlib import Path

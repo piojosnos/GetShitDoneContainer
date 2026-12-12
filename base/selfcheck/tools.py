@@ -3,7 +3,7 @@
 # --------------------------------------------------------------------------------
 # A tool must come from the image, not from a copy under /home, must be built for
 # the machine it runs on and must report its pinned version. The image puts this
-# file in /usr/local/lib/sbx-selfcheck/.
+# file in <prefix>/lib/sbx-selfcheck/.
 # --------------------------------------------------------------------------------
 
 import os

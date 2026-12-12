@@ -5,7 +5,7 @@
 # the extra-ca-fingerprints file, one per line. No certificate installed (no
 # extra-ca.pem) and no fingerprint means none was requested; a certificate
 # without a recorded fingerprint fails. The image puts this file in
-# /usr/local/lib/sbx-selfcheck/checks/.
+# <prefix>/lib/sbx-selfcheck/checks/.
 # --------------------------------------------------------------------------------
 
 import hashlib

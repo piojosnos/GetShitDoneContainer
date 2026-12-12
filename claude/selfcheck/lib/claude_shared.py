@@ -1,7 +1,7 @@
 # --------------------------------------------------------------------------------
 # What the Claude checks and steps share: the agent description and its constants
 # --------------------------------------------------------------------------------
-# The image puts this file in /usr/local/lib/sbx-agents/, which both launchers put
+# The image puts this file in <prefix>/lib/sbx-agents/, which both launchers put
 # on the import path. The runner does not load it as a check.
 # --------------------------------------------------------------------------------
 

@@ -1,7 +1,7 @@
 # --------------------------------------------------------------------------------
 # Check: the shell runs as the sandbox user
 # --------------------------------------------------------------------------------
-# The image puts this file in /usr/local/lib/sbx-selfcheck/checks/.
+# The image puts this file in <prefix>/lib/sbx-selfcheck/checks/.
 # --------------------------------------------------------------------------------
 
 import os

@@ -1,9 +1,9 @@
 # --------------------------------------------------------------------------------
 # The pins of the image
 # --------------------------------------------------------------------------------
-# /etc/sbx/versions.env holds one NAME=value pin per line, read by sbx_core.pins.
+# <prefix>/etc/versions.env holds one NAME=value pin per line, read by sbx_core.pins.
 # A missing file reads as no pins, so a check names the missing pin. The image puts
-# this file in /usr/local/lib/sbx-selfcheck/.
+# this file in <prefix>/lib/sbx-selfcheck/.
 # --------------------------------------------------------------------------------
 
 from pathlib import Path

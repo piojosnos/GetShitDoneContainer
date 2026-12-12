@@ -1,7 +1,7 @@
 # --------------------------------------------------------------------------------
 # Checks: the checks every agent has, built from the Cursor agent description
 # --------------------------------------------------------------------------------
-# The image copies this file to /etc/sbx/selfcheck.d/cursor/; the runner loads it
+# The image copies this file to <prefix>/etc/selfcheck.d/cursor/; the runner loads it
 # after the shared checks.
 # --------------------------------------------------------------------------------
 

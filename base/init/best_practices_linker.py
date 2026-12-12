@@ -6,7 +6,7 @@
 # way (a directory, a file, a copy, a link elsewhere) is left as it is and reported.
 # The only removal in this file is Path.unlink on an own link. The step does not
 # check that a link resolves; sbx-selfcheck does. The image puts this file in
-# /usr/local/lib/sbx-init/.
+# <prefix>/lib/sbx-init/.
 # --------------------------------------------------------------------------------
 
 from pathlib import Path

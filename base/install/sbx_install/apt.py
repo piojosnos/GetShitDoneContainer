@@ -3,7 +3,7 @@
 # --------------------------------------------------------------------------------
 # The image and a user install read the same list. apt-get runs directly as root and
 # through sudo otherwise. The caller deletes the apt lists when it wants to. The image
-# puts apt-packages.json next to this file in /usr/local/lib/sbx-install/sbx_install/.
+# puts apt-packages.json next to this file in <prefix>/lib/sbx-install/sbx_install/.
 # --------------------------------------------------------------------------------
 
 import json

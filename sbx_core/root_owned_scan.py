@@ -1,7 +1,7 @@
 # --------------------------------------------------------------------------------
 # The scan for root-owned state paths
 # --------------------------------------------------------------------------------
-# The image puts this file in /usr/local/lib/sbx-core/sbx_core/; sbx-init and
+# The image puts this file in <prefix>/lib/sbx-core/sbx_core/; sbx-init and
 # sbx-selfcheck both use it.
 # --------------------------------------------------------------------------------
 

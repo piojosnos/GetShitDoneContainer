@@ -3,7 +3,7 @@
 # --------------------------------------------------------------------------------
 # Runs the image's own installer, offline, and reports only its outcome;
 # sbx-selfcheck compares the synced version with the pin. The image puts this file
-# in /usr/local/lib/sbx-init/.
+# in <prefix>/lib/sbx-init/.
 # --------------------------------------------------------------------------------
 
 import os

@@ -1,7 +1,7 @@
 # --------------------------------------------------------------------------------
 # Check: git has a name and an email
 # --------------------------------------------------------------------------------
-# The image puts this file in /usr/local/lib/sbx-selfcheck/checks/.
+# The image puts this file in <prefix>/lib/sbx-selfcheck/checks/.
 # --------------------------------------------------------------------------------
 
 import os

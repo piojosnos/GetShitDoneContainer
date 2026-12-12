@@ -2,7 +2,7 @@
 # Protected paths
 # --------------------------------------------------------------------------------
 # Nothing under a protected path may be writable by the sandbox user or be a
-# mount point. The image puts this file in /usr/local/lib/sbx-selfcheck/.
+# mount point. The image puts this file in <prefix>/lib/sbx-selfcheck/.
 # --------------------------------------------------------------------------------
 
 import os

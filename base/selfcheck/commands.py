@@ -2,7 +2,7 @@
 # Running commands
 # --------------------------------------------------------------------------------
 # One place for the flags every command the checks run gets. The image puts this
-# file in /usr/local/lib/sbx-selfcheck/.
+# file in <prefix>/lib/sbx-selfcheck/.
 # --------------------------------------------------------------------------------
 
 import os

@@ -2,7 +2,7 @@
 # The sbx-init runner: loads the step files, runs them in order and prints
 # --------------------------------------------------------------------------------
 # Prints one OK or FAIL line per step, and a fix line under each FAIL. The image
-# puts this file in /usr/local/lib/sbx-init/.
+# puts this file in <prefix>/lib/sbx-init/.
 # --------------------------------------------------------------------------------
 
 import fcntl

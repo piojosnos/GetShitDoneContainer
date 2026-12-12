@@ -1,7 +1,7 @@
 # --------------------------------------------------------------------------------
 # Checks: the checks every agent has, built from the Claude agent description
 # --------------------------------------------------------------------------------
-# The image copies this file to /etc/sbx/selfcheck.d/claude/; the runner loads it
+# The image copies this file to <prefix>/etc/selfcheck.d/claude/; the runner loads it
 # after the shared checks.
 # --------------------------------------------------------------------------------
 

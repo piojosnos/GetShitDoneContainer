@@ -1,7 +1,7 @@
 # --------------------------------------------------------------------------------
 # Check: sbx-init passed in this container
 # --------------------------------------------------------------------------------
-# The image puts this file in /usr/local/lib/sbx-selfcheck/checks/. It reports
+# The image puts this file in <prefix>/lib/sbx-selfcheck/checks/. It reports
 # the marker; it never runs sbx-init.
 # --------------------------------------------------------------------------------
 
