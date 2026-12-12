@@ -3,7 +3,7 @@
 # --------------------------------------------------------------------------------
 # The roots of the base image, shared by the checks that walk them. Each agent
 # keeps the roots it adds in its own library. The image puts this file in
-# /usr/local/lib/sbx-selfcheck/.
+# $SBX_PREFIX/lib/sbx-selfcheck/.
 # --------------------------------------------------------------------------------
 
 from pathlib import Path
@@ -14,21 +14,7 @@ COMMAND_PREFIX = "sbx-"
 
 
 # --------------------------------------------------------------------------------
-# The directories and launchers of the base image
-# --------------------------------------------------------------------------------
-
-def base_dir_list(layout: Layout) -> list[Path]:
-    return [
-        layout.lib_dir / "sbx-core",
-        layout.lib_dir / "sbx-agents",
-        layout.lib_dir / "sbx-install",
-        layout.lib_dir / "sbx-init",
-        layout.lib_dir / "sbx-selfcheck",
-        layout.etc_dir,
-        layout.prefix_dir,
-    ]
-
-
+# The launchers of the base image
 # --------------------------------------------------------------------------------
 
 def launcher_file_list(layout: Layout) -> list[Path]:
@@ -42,15 +28,9 @@ def launcher_file_list(layout: Layout) -> list[Path]:
 # --------------------------------------------------------------------------------
 # The roots of the base image
 # --------------------------------------------------------------------------------
-# The sbx commands are roots of their own because /usr/local/bin also holds the
-# tools of the toolchains.
-# --------------------------------------------------------------------------------
-
-def sbx_command_list(command_dir: Path) -> list[Path]:
-    return sorted(command_dir.glob(COMMAND_PREFIX + "*"))
-
-
+# The prefix holds every file the base image ships: the commands, the libraries, the
+# data, the tools and the agents directory sit under it.
 # --------------------------------------------------------------------------------
 
 def base_root_list(layout: Layout) -> list[Path]:
-    return base_dir_list(layout) + sbx_command_list(layout.command_dir)
+    return [layout.prefix_dir]

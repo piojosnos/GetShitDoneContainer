@@ -235,7 +235,7 @@ def _bash_env_index(instruction_list: list[tuple[int, str]]) -> int | None:
 
 def _tools_run_before(instruction_list: list[tuple[int, str]], env_index: int) -> bool:
     for _, instruction in instruction_list[:env_index]:
-        if not instruction.startswith("RUN ") or "sbx-install tools" not in instruction:
+        if not instruction.startswith("RUN ") or 'sbx-install" tools' not in instruction:
             continue
 
         has_all_options = True

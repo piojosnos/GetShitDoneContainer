@@ -3,7 +3,7 @@
 # --------------------------------------------------------------------------------
 # Everything under the roots of an image belongs to root and cannot be changed by
 # group or others. Directories, the sbx commands and the launchers are executable.
-# The image puts this file in /usr/local/lib/sbx-selfcheck/.
+# The image puts this file in $SBX_PREFIX/lib/sbx-selfcheck/.
 # --------------------------------------------------------------------------------
 
 import os

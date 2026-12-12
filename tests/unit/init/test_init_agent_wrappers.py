@@ -259,12 +259,12 @@ def test_sbx_run_agent_names_no_agent():
 # The image puts the agent wrappers and sbx-run-agent in one directory on the PATH
 # --------------------------------------------------------------------------------
 
-def test_the_dockerfiles_copy_the_bin_dirs_into_usr_local_bin():
+def test_the_dockerfiles_copy_the_bin_dirs_into_the_prefix_bin_dir():
     base_text = (REPO_DIR / "base/Dockerfile").read_text()
 
-    assert "COPY --chmod=755 base/bin/ /usr/local/bin/" in base_text
+    assert "COPY --chmod=755 base/bin/ ${SBX_PREFIX}/bin/" in base_text
 
     for agent_dir in ["claude", "cursor"]:
         agent_text = (REPO_DIR / agent_dir / "Dockerfile").read_text()
 
-        assert f"COPY --chmod=755 {agent_dir}/bin/ /usr/local/bin/" in agent_text
+        assert f"COPY --chmod=755 {agent_dir}/bin/ ${{SBX_PREFIX}}/bin/" in agent_text

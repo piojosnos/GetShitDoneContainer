@@ -1,7 +1,7 @@
 # --------------------------------------------------------------------------------
 # Check: the image's scripts and directories are root-owned
 # --------------------------------------------------------------------------------
-# The image puts this file in /usr/local/lib/sbx-selfcheck/checks/.
+# The image puts this file in $SBX_PREFIX/lib/sbx-selfcheck/checks/.
 # --------------------------------------------------------------------------------
 
 from image_ownership import image_ownership_result, image_rules_for

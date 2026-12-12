@@ -1,7 +1,7 @@
 # --------------------------------------------------------------------------------
 # Check: nothing under the image's directories is writable or mounted
 # --------------------------------------------------------------------------------
-# The image puts this file in /usr/local/lib/sbx-selfcheck/checks/.
+# The image puts this file in $SBX_PREFIX/lib/sbx-selfcheck/checks/.
 # --------------------------------------------------------------------------------
 
 from image_roots import base_root_list

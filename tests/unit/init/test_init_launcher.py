@@ -3,7 +3,7 @@
 # --------------------------------------------------------------------------------
 # The launcher runs from a copy of the image layout in a temp directory, with a
 # real sbx-env.sh for temp roots that a bash loads before the launcher starts.
-# Nothing here touches /home/sandbox or /etc/sbx. One test interrupts a real run
+# Nothing here touches /home/sandbox or /opt/sbx. One test interrupts a real run
 # while a stand-in installer sleeps.
 # --------------------------------------------------------------------------------
 
@@ -48,7 +48,6 @@ echo $$ > "$STAND_IN_PID_FILE"
 wait
 """
 INTERRUPTED_LINE = "sbx-init: interrupted; run sbx-init again"
-IMAGE_ETC_LINE = "\n_IMAGE_ETC_DIR = Path({etc_dir!r})\n"
 LOAD_AND_RUN_SCRIPT = '. "$1" && shift && exec /usr/bin/python3 -I "$@"'
 
 
@@ -58,11 +57,14 @@ LOAD_AND_RUN_SCRIPT = '. "$1" && shift && exec /usr/bin/python3 -I "$@"'
 
 @pytest.fixture
 def layout1(tmp_path) -> dict:
-    init_dir = tmp_path / "lib1" / "sbx-init"
-    core_dir = tmp_path / "lib1" / "sbx-core" / "sbx_core"
+    layout = write_layout(tmp_path)
+    init_dir = layout.lib_dir / "sbx-init"
+    core_dir = layout.lib_dir / "sbx-core" / "sbx_core"
+    agent_dir = layout.agent_steps_dir / "agent1"
     (init_dir / "steps").mkdir(parents=True)
     core_dir.mkdir(parents=True)
-    (tmp_path / "lib1" / "sbx-agents").mkdir()
+    (layout.lib_dir / "sbx-agents").mkdir()
+    agent_dir.mkdir(parents=True)
 
     shutil.copy(REPO_DIR / "base" / "init" / "sbx-init", init_dir / "sbx-init")
 
@@ -75,23 +77,13 @@ def layout1(tmp_path) -> dict:
     for module_path in (REPO_DIR / "sbx_core").glob("*.py"):
         shutil.copy(module_path, core_dir / module_path.name)
 
-    etc_dir = tmp_path / "etc1"
-    agent_dir = etc_dir / "init.d" / "agent1"
-    agent_dir.mkdir(parents=True)
     (agent_dir / "020_step1.py").write_text(AGENT_STEP_TEXT)
-
-    # The image keeps its agent steps in /etc/sbx, which a test cannot write; the staged
-    # copy of the layout points that one directory into tmp_path.
-    with open(core_dir / "layout.py", "a") as layout_file:
-        layout_file.write(IMAGE_ETC_LINE.format(etc_dir=str(etc_dir)))
-
-    layout = write_layout(tmp_path)
 
     return {
         "launcher": init_dir / "sbx-init",
-        "agents": tmp_path / "lib1" / "sbx-agents",
+        "agents": layout.lib_dir / "sbx-agents",
         "layout": layout,
-        "agent_steps": etc_dir / "init.d",
+        "agent_steps": layout.agent_steps_dir,
         "home": layout.home_dir,
         "marker": layout.init_marker_file,
         "lock": layout.init_lock_file,
