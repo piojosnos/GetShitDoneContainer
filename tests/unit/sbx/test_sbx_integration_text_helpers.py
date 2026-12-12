@@ -110,7 +110,7 @@ def test_diff_text_names_the_image_and_stops_at_the_limit():
     repo_text = "".join(f"A_{number}=2\n" for number in range(100))
     diff_text = images_match._diff_text(record_text, repo_text, "image-1")
 
-    assert "image-1:/etc/sbx/versions.env" in diff_text
+    assert "image-1:$SBX_PREFIX/etc/versions.env" in diff_text
     assert len(diff_text.splitlines()) == images_match._DIFF_LINE_LIMIT
 
 

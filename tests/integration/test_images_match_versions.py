@@ -13,7 +13,7 @@ from sbx.names import agent_image
 from scenario_helpers import REPO_DIR, describe_result, run_timeout, step
 
 _TEST_TAG = "test"
-_RECORD_PATH = "/etc/sbx/versions.env"
+_RECORD_PATH = "$SBX_PREFIX/etc/versions.env"
 _DIFF_LINE_LIMIT = 20
 
 
@@ -38,14 +38,16 @@ def _diff_text(record_text: str, repo_text: str, image: str) -> str:
 # --------------------------------------------------------------------------------
 # test_image_versions_match_the_repo
 # --------------------------------------------------------------------------------
-# /etc/sbx/versions.env in the agent image == versions.env in the repo
+# $SBX_PREFIX/etc/versions.env in the agent image == versions.env in the repo
 # --------------------------------------------------------------------------------
 
 def test_image_versions_match_the_repo(agent: AgentSpec, test_images: None):
     image = agent_image(agent.name, _TEST_TAG)
 
     with step("the image's record equals the repo's file"):
-        record = run_timeout(["docker", "run", "--rm", "--entrypoint", "cat", image, _RECORD_PATH], 120)
+        record = run_timeout(
+            ["docker", "run", "--rm", "--entrypoint", "sh", image, "-c", f'cat "{_RECORD_PATH}"'], 120
+        )
         repo_text = (REPO_DIR / "versions.env").read_text(encoding="utf-8")
 
         assert record.returncode == 0, f"could not read {_RECORD_PATH} in {image}: {describe_result(record)}"

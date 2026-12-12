@@ -15,10 +15,11 @@ import pytest
 from sbx import build as build_module
 from sbx import upgrade as upgrade_module
 from sbx.docker import DockerResult
+from sbx_core.layout import Layout
 from sbx_helpers import REPO_DIR, environ_for, write_json_entry
 
 RULE_TEXT = "breaks the sandbox name rule"
-VERSIONS_PREFIX = ["exec", "sbx-sbx1", "cat", "/etc/sbx/tool-versions"]
+VERSIONS_PREFIX = ["exec", "sbx-sbx1", "sh", "-c", 'cat "$SBX_PREFIX/etc/tool-versions"']
 
 
 # --------------------------------------------------------------------------------
@@ -247,7 +248,16 @@ def test_a_failing_tool_versions_read_is_named(run_upgrade, sandbox_dir, build_s
     exit_code, _, err = run_upgrade(["sbx1"])
 
     assert exit_code == 1
-    assert err == "sbx-upgrade: could not read /etc/sbx/tool-versions in sbx-sbx1\n"
+    assert err == "sbx-upgrade: could not read $SBX_PREFIX/etc/tool-versions in sbx-sbx1\n"
+
+
+# --------------------------------------------------------------------------------
+
+def test_the_versions_line_is_read_where_the_layout_keeps_it():
+    layout1 = Layout(Path("/prefix1"), Path("/state1"), Path("/best-practices1"), Path("/home1"))
+    relative_file = layout1.tool_versions_file.relative_to(layout1.prefix_dir)
+
+    assert upgrade_module._TOOL_VERSIONS_COMMAND_LIST[-1] == f'cat "$SBX_PREFIX/{relative_file}"'
 
 
 # --------------------------------------------------------------------------------

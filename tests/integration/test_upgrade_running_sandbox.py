@@ -91,7 +91,7 @@ def test_upgrade_of_a_running_sandbox(sandbox: RunSandbox, hosttest_env: dict[st
         )
 
     with step("the run ends with the marker line, the images line and the tool versions"):
-        versions = docker_exec(container, "cat /etc/sbx/tool-versions")
+        versions = docker_exec(container, 'cat "$SBX_PREFIX/etc/tool-versions"')
         closing_list = upgrade.stdout.strip().splitlines()[-_CLOSING_LINE_COUNT:]
 
         assert versions.returncode == 0, describe_result(versions)
