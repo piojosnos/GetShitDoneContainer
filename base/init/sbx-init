@@ -5,7 +5,7 @@
 # Prints one OK or FAIL line per step, with a fix line under each FAIL. Exit 0
 # when every step passed, 1 when one failed, 2 for a usage error, 130 when the run
 # was interrupted (Ctrl-C, a closed terminal or a stop). The image puts this
-# launcher in /usr/local/lib/sbx-init/ and links it at /usr/local/bin/sbx-init.
+# launcher in <prefix>/lib/sbx-init/ and links it at <prefix>/bin/sbx-init.
 # --------------------------------------------------------------------------------
 
 import sys

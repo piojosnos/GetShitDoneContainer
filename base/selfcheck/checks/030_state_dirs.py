@@ -1,7 +1,7 @@
 # --------------------------------------------------------------------------------
 # Checks: the state directories exist and can be written
 # --------------------------------------------------------------------------------
-# The image puts this file in /usr/local/lib/sbx-selfcheck/checks/.
+# The image puts this file in <prefix>/lib/sbx-selfcheck/checks/.
 # --------------------------------------------------------------------------------
 
 import os

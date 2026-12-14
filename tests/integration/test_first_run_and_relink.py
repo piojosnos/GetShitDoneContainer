@@ -35,7 +35,6 @@ _ORIGIN_DIR_NAME = "origin.git"
 _ORIGIN_URL = f"{_WORKSPACE}/{_ORIGIN_DIR_NAME}"
 _CLONE_DIR_NAME = "best-practices"
 _CLONE_DIR = f"{_WORKSPACE}/{_CLONE_DIR_NAME}"
-_AGENTS_BIN_DIR = "/opt/sbx/agents/bin"
 _PUSHED_BRANCH = "first-run-change"
 _KEPT_SKILL = "sbx-fixture-one"
 _DROPPED_SKILL = "sbx-fixture-two"
@@ -357,11 +356,13 @@ def test_first_run_refuses_then_inits_from_the_clone(
         )
 
     with step("a login shell inside an agent session finds the agents directory"):
+        agents_bin_dir = docker_exec(container, 'printf %s "$SBX_AGENT_BIN_DIR"').stdout.strip()
         session = docker_exec(container, f"sbx-run-agent {agent.wrapper} bash -lc 'command -v {agent.binary}'")
         plain_login = docker_exec(container, f"bash -lc 'command -v {agent.binary}'")
 
-        assert session.returncode == 0 and session.stdout.strip() == f"{_AGENTS_BIN_DIR}/{agent.binary}", (
-            f"a login shell inside a {agent.wrapper} session did not find {_AGENTS_BIN_DIR}/{agent.binary}; "
+        assert agents_bin_dir, "the container has no SBX_AGENT_BIN_DIR"
+        assert session.returncode == 0 and session.stdout.strip() == f"{agents_bin_dir}/{agent.binary}", (
+            f"a login shell inside a {agent.wrapper} session did not find {agents_bin_dir}/{agent.binary}; "
             f"a login file may have reset the PATH the wrapper set: {describe_result(session)}"
         )
         assert plain_login.returncode != 0 and not plain_login.stdout.strip(), (

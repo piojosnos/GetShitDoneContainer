@@ -3,7 +3,7 @@
 # --------------------------------------------------------------------------------
 # The tool-versions file holds the line a shell prints. The base fields come
 # from the pins; an agent image puts its own fields in front. The image puts this
-# file in /usr/local/lib/sbx-selfcheck/.
+# file in <prefix>/lib/sbx-selfcheck/.
 # --------------------------------------------------------------------------------
 
 import platform

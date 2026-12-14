@@ -2,7 +2,7 @@
 # Check: no state path is owned by root
 # --------------------------------------------------------------------------------
 # A root-owned path breaks the agent's next write. The image puts this file in
-# /usr/local/lib/sbx-selfcheck/checks/.
+# <prefix>/lib/sbx-selfcheck/checks/.
 # --------------------------------------------------------------------------------
 
 import os

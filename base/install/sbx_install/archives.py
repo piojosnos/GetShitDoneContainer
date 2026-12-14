@@ -5,7 +5,7 @@
 # refuses members that leave the target, absolute links and device files, and
 # clears setuid and group or other write bits; the filter here only strips the
 # leading directories first. The image puts this file in
-# /usr/local/lib/sbx-install/sbx_install/.
+# <prefix>/lib/sbx-install/sbx_install/.
 # --------------------------------------------------------------------------------
 
 import hashlib

@@ -1,7 +1,7 @@
 # --------------------------------------------------------------------------------
 # Check: git trusts every directory
 # --------------------------------------------------------------------------------
-# The image puts this file in /usr/local/lib/sbx-selfcheck/checks/.
+# The image puts this file in <prefix>/lib/sbx-selfcheck/checks/.
 # --------------------------------------------------------------------------------
 
 import os

@@ -1,7 +1,7 @@
 # --------------------------------------------------------------------------------
 # Step: link the best-practices clone into the agent config directory
 # --------------------------------------------------------------------------------
-# The image copies this file to /etc/sbx/init.d/cursor/; it runs last, after the
+# The image copies this file to <prefix>/etc/init.d/cursor/; it runs last, after the
 # ownership step.
 # --------------------------------------------------------------------------------
 

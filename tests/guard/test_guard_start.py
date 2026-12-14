@@ -37,8 +37,8 @@ def test_container_runs_no_entrypoint():
 # Rule agents_stay_off_the_path: only the agent wrappers start an agent
 # --------------------------------------------------------------------------------
 # The agents live in the agents bin directory ($SBX_AGENT_BIN_DIR) so only their agent
-# wrappers start them; a link in /usr/local/bin would let a plain shell run an
-# uninitialized agent.
+# wrappers start them; a link in /usr/local/bin or in the prefix bin directory
+# would let a plain shell run an uninitialized agent.
 # --------------------------------------------------------------------------------
 
 def test_agents_stay_off_the_path():
@@ -61,11 +61,12 @@ def test_agents_stay_off_the_path():
         )
 
     link_hit_list = nowhere_matches(
-        r"ln -s [^ ]+ /usr/local/bin/(claude|cursor-agent)", [claude_dockerfile, cursor_dockerfile]
+        r"ln -s [^ ]+ (/usr/local/bin|\"?\$\{?SBX_PREFIX\}?/bin)/(claude|cursor-agent)",
+        [claude_dockerfile, cursor_dockerfile],
     )
 
     if link_hit_list:
-        problem_list.append("an agent Dockerfile links its agent into /usr/local/bin")
+        problem_list.append("an agent Dockerfile links its agent into a directory on the PATH")
         problem_list += link_hit_list
 
     assert not problem_list, "\n".join(problem_list)

@@ -2,7 +2,7 @@
 # The installer's checks on the pins it reads
 # --------------------------------------------------------------------------------
 # A pin must be there; a sha256 pin is 64 lowercase hex characters. sbx_core.pins
-# reads versions.env. The image puts this file in /usr/local/lib/sbx-install/sbx_install/.
+# reads versions.env. The image puts this file in <prefix>/lib/sbx-install/sbx_install/.
 # --------------------------------------------------------------------------------
 
 import re

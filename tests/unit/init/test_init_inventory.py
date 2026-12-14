@@ -31,10 +31,10 @@ STEP_ORDER_BY_AGENT_MAP = {
     ],
 }
 BASE_DOCKERFILE_LINE_LIST = [
-    "COPY --chmod=755 base/init/sbx-init /usr/local/lib/sbx-init/sbx-init",
-    "COPY --chmod=644 base/init/*.py /usr/local/lib/sbx-init/",
-    "COPY --chmod=644 base/init/steps/*.py /usr/local/lib/sbx-init/steps/",
-    "ln -s /usr/local/lib/sbx-init/sbx-init /usr/local/bin/sbx-init",
+    "COPY --chmod=755 base/init/sbx-init ${SBX_PREFIX}/lib/sbx-init/sbx-init",
+    "COPY --chmod=644 base/init/*.py ${SBX_PREFIX}/lib/sbx-init/",
+    "COPY --chmod=644 base/init/steps/*.py ${SBX_PREFIX}/lib/sbx-init/steps/",
+    'ln -s "$SBX_PREFIX/lib/sbx-init/sbx-init" "$SBX_PREFIX/bin/sbx-init"',
 ]
 
 
@@ -147,7 +147,10 @@ def test_the_base_dockerfile_installs_sbx_init_and_has_no_entrypoint():
     for line in BASE_DOCKERFILE_LINE_LIST:
         assert line in text
 
-    assert "mkdir -p /usr/local/lib/sbx-init/steps /usr/local/lib/sbx-agents /etc/sbx/init.d \"$SBX_AGENT_BIN_DIR\"" in text
+    assert (
+        'mkdir -p "$SBX_PREFIX/lib/sbx-init/steps" "$SBX_PREFIX/lib/sbx-agents" "$SBX_PREFIX/etc/init.d" "$SBX_AGENT_BIN_DIR"'
+        in text
+    )
     assert "ENTRYPOINT" not in text
 
 
@@ -157,9 +160,9 @@ def test_the_shared_step_file_module_reaches_the_image_and_sbx_init_can_import_i
     base_text = dockerfile_text("base")
 
     assert (REPO_DIR / "sbx_core" / "step_files.py").is_file()
-    assert "COPY --chmod=644 sbx_core/*.py /usr/local/lib/sbx-core/sbx_core/" in base_text
+    assert "COPY --chmod=644 sbx_core/*.py ${SBX_PREFIX}/lib/sbx-core/sbx_core/" in base_text
     assert "python3 -m py_compile" in base_text
-    assert "/usr/local/lib/sbx-core/sbx_core/*.py" in base_text
+    assert '"$SBX_PREFIX"/lib/sbx-core/sbx_core/*.py' in base_text
 
 
 # --------------------------------------------------------------------------------
@@ -167,9 +170,10 @@ def test_the_shared_step_file_module_reaches_the_image_and_sbx_init_can_import_i
 @pytest.mark.parametrize("agent_name", ["claude", "cursor"])
 def test_each_agent_dockerfile_copies_its_own_steps(agent_name):
     text = dockerfile_text(agent_name)
-    agent_steps_dir = Layout(Path("/prefix1"), Path("/state1"), Path("/best-practices1"), Path("/home1")).agent_steps_dir
+    layout1 = Layout(Path("/prefix1"), Path("/state1"), Path("/best-practices1"), Path("/home1"))
+    relative_steps_dir = layout1.agent_steps_dir.relative_to(layout1.prefix_dir)
 
-    assert f"COPY --chmod=644 {agent_name}/init/*.py {agent_steps_dir}/{agent_name}/" in text
+    assert f"COPY --chmod=644 {agent_name}/init/*.py ${{SBX_PREFIX}}/{relative_steps_dir}/{agent_name}/" in text
 
 
 # --------------------------------------------------------------------------------

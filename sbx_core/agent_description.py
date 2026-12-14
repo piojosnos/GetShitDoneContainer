@@ -3,7 +3,7 @@
 # --------------------------------------------------------------------------------
 # Data only: the paths come from a layout when a step or check runs, so building
 # a description reads no environment variable. The image puts this file in
-# /usr/local/lib/sbx-core/sbx_core/, so both launchers reach it through the core.
+# <prefix>/lib/sbx-core/sbx_core/, so both launchers reach it through the core.
 # --------------------------------------------------------------------------------
 
 from dataclasses import dataclass

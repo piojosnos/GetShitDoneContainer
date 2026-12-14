@@ -5,7 +5,7 @@
 # into place, link it into bin/, run its version command. A tool already in
 # tools/<name> is linked again and kept when its version command prints the pinned
 # version. Every pin is read before the first download. The image puts this file in
-# /usr/local/lib/sbx-install/sbx_install/.
+# <prefix>/lib/sbx-install/sbx_install/.
 # --------------------------------------------------------------------------------
 
 import os

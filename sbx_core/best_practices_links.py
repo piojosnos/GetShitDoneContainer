@@ -5,7 +5,7 @@
 # link per skill. Init and the check share the link texts, the skill listing, the
 # own-link test (a link whose target lies anywhere under the clone's directory), the
 # clone failures and the passed detail. The image puts this file in
-# /usr/local/lib/sbx-core/sbx_core/.
+# <prefix>/lib/sbx-core/sbx_core/.
 # --------------------------------------------------------------------------------
 
 import os

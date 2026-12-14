@@ -1,7 +1,7 @@
 # --------------------------------------------------------------------------------
 # The mount points of the sandbox
 # --------------------------------------------------------------------------------
-# The image puts this file in /usr/local/lib/sbx-selfcheck/.
+# The image puts this file in <prefix>/lib/sbx-selfcheck/.
 # --------------------------------------------------------------------------------
 
 from pathlib import Path

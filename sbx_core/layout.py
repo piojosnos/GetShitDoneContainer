@@ -3,7 +3,7 @@
 # --------------------------------------------------------------------------------
 # The image sets the roots as ENV; a user install gets them from the sbx-env.sh the
 # installer writes. No root has a default here. The host imports this file from the
-# tools clone; the image puts it in /usr/local/lib/sbx-core/sbx_core/.
+# tools clone; the image puts it in $SBX_PREFIX/lib/sbx-core/sbx_core/.
 # --------------------------------------------------------------------------------
 
 import os
@@ -39,11 +39,6 @@ SHELL_SETTING_BY_NAME_MAP = {
     "LANG": "C.UTF-8",
     "PROMPT_COMMAND": "history -a",
 }
-
-# The files of sbx itself sit at these image paths until they move under the prefix.
-_IMAGE_ETC_DIR = Path("/etc/sbx")
-_IMAGE_LIB_DIR = Path("/usr/local/lib")
-_IMAGE_COMMAND_DIR = Path("/usr/local/bin")
 
 
 # --------------------------------------------------------------------------------
@@ -96,25 +91,25 @@ class Layout:
 
     @property
     def env_file(self) -> Path:
-        return self.prefix_dir / "etc" / "sbx-env.sh"
+        return self.etc_dir / "sbx-env.sh"
 
     # --------------------------------------------------------------------------------
 
     @property
     def etc_dir(self) -> Path:
-        return _IMAGE_ETC_DIR
+        return self.prefix_dir / "etc"
 
     # --------------------------------------------------------------------------------
 
     @property
     def lib_dir(self) -> Path:
-        return _IMAGE_LIB_DIR
+        return self.prefix_dir / "lib"
 
     # --------------------------------------------------------------------------------
 
     @property
     def command_dir(self) -> Path:
-        return _IMAGE_COMMAND_DIR
+        return self.prefix_dir / "bin"
 
     # --------------------------------------------------------------------------------
 

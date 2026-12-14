@@ -2,7 +2,7 @@
 # The result of a check
 # --------------------------------------------------------------------------------
 # The types and builders every check file and the runner share. The image puts
-# this file in /usr/local/lib/sbx-core/sbx_core/.
+# this file in <prefix>/lib/sbx-core/sbx_core/.
 # --------------------------------------------------------------------------------
 
 from dataclasses import dataclass

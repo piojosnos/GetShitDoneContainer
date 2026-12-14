@@ -2,7 +2,7 @@
 # The init steps every agent has, built from its agent description
 # --------------------------------------------------------------------------------
 # Each agent image loads them through two thin step files, so the shared ownership
-# step runs between them. The image puts this file in /usr/local/lib/sbx-init/.
+# step runs between them. The image puts this file in <prefix>/lib/sbx-init/.
 # --------------------------------------------------------------------------------
 
 import os

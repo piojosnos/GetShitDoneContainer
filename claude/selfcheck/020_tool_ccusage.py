@@ -1,7 +1,7 @@
 # --------------------------------------------------------------------------------
 # Check: ccusage is the pinned version
 # --------------------------------------------------------------------------------
-# The image copies this file to /etc/sbx/selfcheck.d/claude/; the runner loads it
+# The image copies this file to <prefix>/etc/selfcheck.d/claude/; the runner loads it
 # after the shared checks.
 # --------------------------------------------------------------------------------
 

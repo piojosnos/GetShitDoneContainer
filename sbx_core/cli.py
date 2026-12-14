@@ -5,7 +5,7 @@
 # prints one "Usage:" line on stderr and exits 2. An OS error is a refusal too,
 # and Ctrl-C prints "interrupted" and exits 130; neither shows a traceback. Any
 # other error is a bug and ends with Python's traceback. The host imports this
-# file from the tools clone; the image puts it in /usr/local/lib/sbx-core/sbx_core/.
+# file from the tools clone; the image puts it in <prefix>/lib/sbx-core/sbx_core/.
 # --------------------------------------------------------------------------------
 
 import sys

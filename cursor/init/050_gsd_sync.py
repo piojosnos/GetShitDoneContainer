@@ -1,7 +1,7 @@
 # --------------------------------------------------------------------------------
 # Step: sync the image's GSD into the agent config directory
 # --------------------------------------------------------------------------------
-# The image copies this file to /etc/sbx/init.d/cursor/; the runner sorts it in
+# The image copies this file to <prefix>/etc/init.d/cursor/; the runner sorts it in
 # by file name.
 # --------------------------------------------------------------------------------
 

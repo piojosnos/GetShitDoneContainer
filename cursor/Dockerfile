@@ -37,11 +37,11 @@ WORKDIR /home/sandbox/workspace
 # --------------------------------------------------------------------------------
 # The agent description sbx-init and sbx-selfcheck read
 # --------------------------------------------------------------------------------
-# The library the Cursor steps and checks share goes to /usr/local/lib/sbx-agents,
+# The library the Cursor steps and checks share goes to $SBX_PREFIX/lib/sbx-agents,
 # which both launchers put on the import path. Neither loads it as a step or check.
 # --------------------------------------------------------------------------------
-COPY --chmod=644 cursor/selfcheck/lib/*.py /usr/local/lib/sbx-agents/
-RUN PYTHONPYCACHEPREFIX=/tmp/sbx-pycache python3 -m py_compile /usr/local/lib/sbx-agents/*.py \
+COPY --chmod=644 cursor/selfcheck/lib/*.py ${SBX_PREFIX}/lib/sbx-agents/
+RUN PYTHONPYCACHEPREFIX=/tmp/sbx-pycache python3 -m py_compile "$SBX_PREFIX"/lib/sbx-agents/*.py \
     && rm -rf /tmp/sbx-pycache
 
 # --------------------------------------------------------------------------------
@@ -50,21 +50,21 @@ RUN PYTHONPYCACHEPREFIX=/tmp/sbx-pycache python3 -m py_compile /usr/local/lib/sb
 # Root-owned, so the sandbox user cannot change them. A syntax error in a step
 # file stops the build here.
 # --------------------------------------------------------------------------------
-RUN mkdir -p /etc/sbx/init.d/cursor
-COPY --chmod=644 cursor/init/*.py /etc/sbx/init.d/cursor/
-COPY --chmod=755 cursor/bin/ /usr/local/bin/
-RUN PYTHONPYCACHEPREFIX=/tmp/sbx-pycache python3 -m py_compile /etc/sbx/init.d/cursor/*.py \
+RUN mkdir -p "$SBX_PREFIX/etc/init.d/cursor"
+COPY --chmod=644 cursor/init/*.py ${SBX_PREFIX}/etc/init.d/cursor/
+COPY --chmod=755 cursor/bin/ ${SBX_PREFIX}/bin/
+RUN PYTHONPYCACHEPREFIX=/tmp/sbx-pycache python3 -m py_compile "$SBX_PREFIX"/etc/init.d/cursor/*.py \
     && rm -rf /tmp/sbx-pycache
 
 # --------------------------------------------------------------------------------
 # The Cursor checks for sbx-selfcheck
 # --------------------------------------------------------------------------------
 # The runner in the base image runs every file in each directory under
-# /etc/sbx/selfcheck.d, here /etc/sbx/selfcheck.d/cursor.
+# $SBX_PREFIX/etc/selfcheck.d, here $SBX_PREFIX/etc/selfcheck.d/cursor.
 # --------------------------------------------------------------------------------
-RUN mkdir -p /etc/sbx/selfcheck.d/cursor
-COPY --chmod=644 cursor/selfcheck/*.py /etc/sbx/selfcheck.d/cursor/
-RUN PYTHONPYCACHEPREFIX=/tmp/sbx-pycache python3 -m py_compile /etc/sbx/selfcheck.d/cursor/*.py \
+RUN mkdir -p "$SBX_PREFIX/etc/selfcheck.d/cursor"
+COPY --chmod=644 cursor/selfcheck/*.py ${SBX_PREFIX}/etc/selfcheck.d/cursor/
+RUN PYTHONPYCACHEPREFIX=/tmp/sbx-pycache python3 -m py_compile "$SBX_PREFIX"/etc/selfcheck.d/cursor/*.py \
     && rm -rf /tmp/sbx-pycache
 
 # --------------------------------------------------------------------------------
@@ -72,10 +72,10 @@ RUN PYTHONPYCACHEPREFIX=/tmp/sbx-pycache python3 -m py_compile /etc/sbx/selfchec
 # --------------------------------------------------------------------------------
 # From the same pin the smoke test below checks, so the line cannot disagree.
 # --------------------------------------------------------------------------------
-RUN { printf 'cursor-agent %s | ' "${CURSOR_AGENT_VERSION}"; cat /etc/sbx/tool-versions; } > /tmp/tool-versions \
-    && mv /tmp/tool-versions /etc/sbx/tool-versions \
-    && chmod 644 /etc/sbx/tool-versions \
-    && grep -Eq '^cursor-agent [0-9]{4}\.[0-9]{2}\.[0-9]{2}-[0-9a-f]+ \| gsd [0-9.]+ \| node [0-9.]+ \| jdk [0-9.]+ \| mvn [0-9.]+ \| python [0-9.]+$' /etc/sbx/tool-versions
+RUN { printf 'cursor-agent %s | ' "${CURSOR_AGENT_VERSION}"; cat "$SBX_PREFIX/etc/tool-versions"; } > /tmp/tool-versions \
+    && mv /tmp/tool-versions "$SBX_PREFIX/etc/tool-versions" \
+    && chmod 644 "$SBX_PREFIX/etc/tool-versions" \
+    && grep -Eq '^cursor-agent [0-9]{4}\.[0-9]{2}\.[0-9]{2}-[0-9a-f]+ \| gsd [0-9.]+ \| node [0-9.]+ \| jdk [0-9.]+ \| mvn [0-9.]+ \| python [0-9.]+$' "$SBX_PREFIX/etc/tool-versions"
 
 USER sandbox
 
@@ -111,4 +111,4 @@ RUN test "${SBX_ENV_LOADED:-}" = 1 \
 # --------------------------------------------------------------------------------
 # Last, so a pin bump changes only this layer. sbx-selfcheck reads the pins.
 # --------------------------------------------------------------------------------
-COPY --chmod=644 versions.env /etc/sbx/versions.env
+COPY --chmod=644 versions.env ${SBX_PREFIX}/etc/versions.env

@@ -33,6 +33,9 @@ from sbx_core.cli import SbxError, UsageError, run_command
 
 COMMAND_NAME = "sbx-upgrade"
 
+# The container's own root says where the line is, so the host holds no image path.
+_TOOL_VERSIONS_COMMAND_LIST = ["sh", "-c", 'cat "$SBX_PREFIX/etc/tool-versions"']
+
 BuildFunction = Callable[[list[str], Mapping[str, str], Docker, Path], int]
 
 
@@ -55,10 +58,10 @@ def _recreate_sandbox(docker: Docker, entry: Entry, tag: str, repo_dir: Path, en
 # --------------------------------------------------------------------------------
 
 def _print_tool_versions(docker: Docker, name: str) -> None:
-    result = docker(["exec", container_name(name), "cat", "/etc/sbx/tool-versions"], None, False)
+    result = docker(["exec", container_name(name), *_TOOL_VERSIONS_COMMAND_LIST], None, False)
 
     if result.returncode != 0:
-        raise SbxError(f"could not read /etc/sbx/tool-versions in {container_name(name)}")
+        raise SbxError(f"could not read $SBX_PREFIX/etc/tool-versions in {container_name(name)}")
 
 
 # --------------------------------------------------------------------------------

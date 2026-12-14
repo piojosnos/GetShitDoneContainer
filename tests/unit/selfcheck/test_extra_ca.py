@@ -2,7 +2,7 @@
 # Tests of the extra root certificate checks
 # --------------------------------------------------------------------------------
 # The certificates are made by openssl and the keystores by keytool, both real,
-# inside tmp_path. A file stands for /etc/sbx/extra-ca.pem, the sign that a
+# inside tmp_path. A file stands for <prefix>/etc/extra-ca.pem, the sign that a
 # certificate was installed.
 # --------------------------------------------------------------------------------
 

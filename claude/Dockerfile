@@ -44,11 +44,11 @@ RUN : "${CCUSAGE_VERSION:?CCUSAGE_VERSION is not set; build with ./build.sh}" \
 # --------------------------------------------------------------------------------
 # The agent description sbx-init and sbx-selfcheck read
 # --------------------------------------------------------------------------------
-# The library the Claude steps and checks share goes to /usr/local/lib/sbx-agents,
+# The library the Claude steps and checks share goes to $SBX_PREFIX/lib/sbx-agents,
 # which both launchers put on the import path. Neither loads it as a step or check.
 # --------------------------------------------------------------------------------
-COPY --chmod=644 claude/selfcheck/lib/*.py /usr/local/lib/sbx-agents/
-RUN PYTHONPYCACHEPREFIX=/tmp/sbx-pycache python3 -m py_compile /usr/local/lib/sbx-agents/*.py \
+COPY --chmod=644 claude/selfcheck/lib/*.py ${SBX_PREFIX}/lib/sbx-agents/
+RUN PYTHONPYCACHEPREFIX=/tmp/sbx-pycache python3 -m py_compile "$SBX_PREFIX"/lib/sbx-agents/*.py \
     && rm -rf /tmp/sbx-pycache
 
 # --------------------------------------------------------------------------------
@@ -58,11 +58,11 @@ RUN PYTHONPYCACHEPREFIX=/tmp/sbx-pycache python3 -m py_compile /usr/local/lib/sb
 # under state/claude/skills (not a security boundary) and pin the default
 # terminal renderer. A syntax error in a step file stops the build here.
 # --------------------------------------------------------------------------------
-RUN mkdir -p /etc/sbx/init.d/claude
-COPY --chmod=644 claude/init/*.py /etc/sbx/init.d/claude/
-COPY --chmod=755 claude/bin/ /usr/local/bin/
+RUN mkdir -p "$SBX_PREFIX/etc/init.d/claude"
+COPY --chmod=644 claude/init/*.py ${SBX_PREFIX}/etc/init.d/claude/
+COPY --chmod=755 claude/bin/ ${SBX_PREFIX}/bin/
 COPY claude/managed-settings.json /etc/claude-code/managed-settings.json
-RUN PYTHONPYCACHEPREFIX=/tmp/sbx-pycache python3 -m py_compile /etc/sbx/init.d/claude/*.py \
+RUN PYTHONPYCACHEPREFIX=/tmp/sbx-pycache python3 -m py_compile "$SBX_PREFIX"/etc/init.d/claude/*.py \
     && rm -rf /tmp/sbx-pycache \
     && chmod 644 /etc/claude-code/managed-settings.json \
     && node -e 'JSON.parse(require("fs").readFileSync("/etc/claude-code/managed-settings.json", "utf8"))'
@@ -71,11 +71,11 @@ RUN PYTHONPYCACHEPREFIX=/tmp/sbx-pycache python3 -m py_compile /etc/sbx/init.d/c
 # The Claude checks for sbx-selfcheck
 # --------------------------------------------------------------------------------
 # The runner in the base image runs every file in each directory under
-# /etc/sbx/selfcheck.d, here /etc/sbx/selfcheck.d/claude.
+# $SBX_PREFIX/etc/selfcheck.d, here $SBX_PREFIX/etc/selfcheck.d/claude.
 # --------------------------------------------------------------------------------
-RUN mkdir -p /etc/sbx/selfcheck.d/claude
-COPY --chmod=644 claude/selfcheck/*.py /etc/sbx/selfcheck.d/claude/
-RUN PYTHONPYCACHEPREFIX=/tmp/sbx-pycache python3 -m py_compile /etc/sbx/selfcheck.d/claude/*.py \
+RUN mkdir -p "$SBX_PREFIX/etc/selfcheck.d/claude"
+COPY --chmod=644 claude/selfcheck/*.py ${SBX_PREFIX}/etc/selfcheck.d/claude/
+RUN PYTHONPYCACHEPREFIX=/tmp/sbx-pycache python3 -m py_compile "$SBX_PREFIX"/etc/selfcheck.d/claude/*.py \
     && rm -rf /tmp/sbx-pycache
 
 # --------------------------------------------------------------------------------
@@ -83,10 +83,10 @@ RUN PYTHONPYCACHEPREFIX=/tmp/sbx-pycache python3 -m py_compile /etc/sbx/selfchec
 # --------------------------------------------------------------------------------
 # From the same pins the smoke test below checks, so the line cannot disagree.
 # --------------------------------------------------------------------------------
-RUN { printf 'claude %s | ccusage %s | ' "${CLAUDE_CODE_VERSION}" "${CCUSAGE_VERSION}"; cat /etc/sbx/tool-versions; } > /tmp/tool-versions \
-    && mv /tmp/tool-versions /etc/sbx/tool-versions \
-    && chmod 644 /etc/sbx/tool-versions \
-    && grep -Eq '^claude [0-9.]+ \| ccusage [0-9.]+ \| gsd [0-9.]+ \| node [0-9.]+ \| jdk [0-9.]+ \| mvn [0-9.]+ \| python [0-9.]+$' /etc/sbx/tool-versions
+RUN { printf 'claude %s | ccusage %s | ' "${CLAUDE_CODE_VERSION}" "${CCUSAGE_VERSION}"; cat "$SBX_PREFIX/etc/tool-versions"; } > /tmp/tool-versions \
+    && mv /tmp/tool-versions "$SBX_PREFIX/etc/tool-versions" \
+    && chmod 644 "$SBX_PREFIX/etc/tool-versions" \
+    && grep -Eq '^claude [0-9.]+ \| ccusage [0-9.]+ \| gsd [0-9.]+ \| node [0-9.]+ \| jdk [0-9.]+ \| mvn [0-9.]+ \| python [0-9.]+$' "$SBX_PREFIX/etc/tool-versions"
 
 USER sandbox
 
@@ -107,4 +107,4 @@ RUN test "${SBX_ENV_LOADED:-}" = 1 \
 # --------------------------------------------------------------------------------
 # Last, so a pin bump changes only this layer. sbx-selfcheck reads the pins.
 # --------------------------------------------------------------------------------
-COPY --chmod=644 versions.env /etc/sbx/versions.env
+COPY --chmod=644 versions.env ${SBX_PREFIX}/etc/versions.env

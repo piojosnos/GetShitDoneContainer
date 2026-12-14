@@ -299,7 +299,7 @@ def test_planted_files_survive_one_upgrade(
     with step("upgrade the stopped sandbox"):
         upgrade = run_sbx("sbx-upgrade", [sandbox.name], hosttest_env, _UPGRADE_SECONDS)
         after = inspect_container(sandbox.container)
-        versions = docker_exec(sandbox.container, "cat /etc/sbx/tool-versions")
+        versions = docker_exec(sandbox.container, 'cat "$SBX_PREFIX/etc/tool-versions"')
         last_list = _last_lines(upgrade.stdout, 2)
 
         assert upgrade.returncode == 0, f"sbx-upgrade exited {upgrade.returncode}\n{upgrade.stdout}\n{upgrade.stderr}"

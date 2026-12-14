@@ -1,7 +1,7 @@
 # --------------------------------------------------------------------------------
 # Check: gh is the pinned version
 # --------------------------------------------------------------------------------
-# The image puts this file in /usr/local/lib/sbx-selfcheck/checks/.
+# The image puts this file in <prefix>/lib/sbx-selfcheck/checks/.
 # --------------------------------------------------------------------------------
 
 from pathlib import Path

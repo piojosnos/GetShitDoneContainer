@@ -3,7 +3,7 @@
 # --------------------------------------------------------------------------------
 # One ToolSpec per tool, in install order. The image installs TOOL_SPEC_LIST; tests
 # pass their own specs with local URLs. The image puts this file in
-# /usr/local/lib/sbx-install/sbx_install/.
+# <prefix>/lib/sbx-install/sbx_install/.
 # --------------------------------------------------------------------------------
 
 from dataclasses import dataclass

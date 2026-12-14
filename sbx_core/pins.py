@@ -3,7 +3,7 @@
 # --------------------------------------------------------------------------------
 # NAME=value lines are read as text and never run. A pin is never a default. The
 # host imports this file from the tools clone; the image puts it in
-# /usr/local/lib/sbx-core/sbx_core/.
+# <prefix>/lib/sbx-core/sbx_core/.
 # --------------------------------------------------------------------------------
 
 import re

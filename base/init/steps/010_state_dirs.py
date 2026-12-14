@@ -1,7 +1,7 @@
 # --------------------------------------------------------------------------------
 # Step: the state directories
 # --------------------------------------------------------------------------------
-# The image puts this file in /usr/local/lib/sbx-init/steps/.
+# The image puts this file in <prefix>/lib/sbx-init/steps/.
 # --------------------------------------------------------------------------------
 
 from pathlib import Path

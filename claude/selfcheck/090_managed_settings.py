@@ -1,7 +1,7 @@
 # --------------------------------------------------------------------------------
 # Check: the managed settings name the clone, deny skill edits and pin the tui
 # --------------------------------------------------------------------------------
-# The image copies this file to /etc/sbx/selfcheck.d/claude/; the runner loads it
+# The image copies this file to <prefix>/etc/selfcheck.d/claude/; the runner loads it
 # after the shared checks.
 # --------------------------------------------------------------------------------
 

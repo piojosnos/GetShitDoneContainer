@@ -2,7 +2,7 @@
 # sbx-install: reads the arguments and runs the subcommand
 # --------------------------------------------------------------------------------
 # The launcher calls main; apt.py, tools.py and env_file.py hold the work. The image puts this file
-# in /usr/local/lib/sbx-install/sbx_install/.
+# in <prefix>/lib/sbx-install/sbx_install/.
 # --------------------------------------------------------------------------------
 
 import os
