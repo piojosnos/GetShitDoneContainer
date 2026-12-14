@@ -31,7 +31,7 @@ def root_owned_state_result(
     return failed(
         f"{len(reported_list)} paths under state/ are owned by uid {owner_uid} or unreadable: "
         + capped_list_text(reported_list, ", "),
-        owner_fix_hint(state_dir, environment_map),
+        owner_fix_hint(state_dir, os.getuid(), os.getgid(), environment_map),
     )
 
 

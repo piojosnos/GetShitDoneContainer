@@ -6,6 +6,7 @@
 # launcher.
 # --------------------------------------------------------------------------------
 
+import os
 import shutil
 import subprocess
 import sys
@@ -13,8 +14,9 @@ from pathlib import Path
 
 import pytest
 
+import cursor_shared
 import init_runner
-from agent_steps import best_practices_links_step_list, gsd_sync_step_list
+from agent_steps import best_practices_links_step_list, gsd_sync_step_list, home_links_step_list
 from init_helpers import REPO_DIR, write_layout
 from sbx_core.agent_description import AgentDescription
 from sbx_core.layout import Layout, layout_value_by_name_map
@@ -33,6 +35,24 @@ import init_runner
 for step in init_runner.collect_steps(Path(sys.argv[1]) / "steps", Path(sys.argv[3])):
     print(step.name)
 """
+
+
+# --------------------------------------------------------------------------------
+
+def test_the_home_links_step_links_every_home_link_of_the_description_to_the_config_dir(tmp_path):
+    layout1 = write_layout(tmp_path)
+
+    step_list = home_links_step_list(cursor_shared.AGENT, environment_for(layout1))
+    result = step_list[0].function()
+
+    config_dir1 = layout1.state_dir / "cursor"
+    assert [step.name for step in step_list] == ["cursor-home-links"]
+    assert result.passed
+    assert result.detail == (
+        f"{layout1.home_dir}/.cursor -> {config_dir1}, {layout1.home_dir}/.config/cursor -> {config_dir1}"
+    )
+    assert os.readlink(layout1.home_dir / ".cursor") == str(config_dir1)
+    assert os.readlink(layout1.home_dir / ".config" / "cursor") == str(config_dir1)
 
 
 # --------------------------------------------------------------------------------

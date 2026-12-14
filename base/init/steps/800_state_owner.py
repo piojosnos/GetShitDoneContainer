@@ -1,5 +1,5 @@
 # --------------------------------------------------------------------------------
-# Step: give root-owned state back to the sandbox user
+# Step: give root-owned state back to the user running sbx-init
 # --------------------------------------------------------------------------------
 # The image puts this file in <prefix>/lib/sbx-init/steps/.
 # --------------------------------------------------------------------------------
@@ -11,7 +11,7 @@ from typing import Callable, Mapping
 from sbx_core.check_result import Check, CheckResult, capped_problem_detail, failed, passed
 from sbx_core.layout import layout_from_environment
 from sbx_core.root_owned_scan import SKIPPED_STATE_DIR_SET, UNREADABLE_SUFFIX, owner_fix_hint, scan_owned_state
-from sbx_core.users import SANDBOX_GID, SANDBOX_UID
+from sbx_core.users import user_name_of
 
 _GIVE_BACK_ROUND_LIMIT = 3
 
@@ -76,7 +76,7 @@ def give_back_state_result(
         given_back_count += done_count
 
         if problem_list:
-            return failed(capped_problem_detail(problem_list), owner_fix_hint(state_dir, environment_map))
+            return failed(capped_problem_detail(problem_list), owner_fix_hint(state_dir, to_uid, to_gid, environment_map))
 
         round_count += 1
         name_list = _scanned_name_list(state_dir, from_uid)
@@ -87,9 +87,28 @@ def give_back_state_result(
         for name in name_list:
             problem_list.append(f"{name}: still owned by uid {from_uid}")
 
-        return failed(capped_problem_detail(problem_list), owner_fix_hint(state_dir, environment_map))
+        return failed(capped_problem_detail(problem_list), owner_fix_hint(state_dir, to_uid, to_gid, environment_map))
 
-    return passed(f"{given_back_count} paths given back to sandbox")
+    return passed(f"{given_back_count} paths given back to {user_name_of(to_uid)}")
+
+
+# --------------------------------------------------------------------------------
+# State owner result
+# --------------------------------------------------------------------------------
+# Root-owned files go to the user running sbx-init; a root run has nothing to do.
+# --------------------------------------------------------------------------------
+
+def state_owner_result(
+    state_dir: Path,
+    running_uid: int,
+    running_gid: int,
+    chown_function: Callable[[Path, int, int], None] = os.lchown,
+    environment_map: Mapping[str, str] = os.environ,
+) -> CheckResult:
+    if running_uid == 0:
+        return passed("sbx-init runs as root; files owned by root are already its own")
+
+    return give_back_state_result(state_dir, 0, running_uid, running_gid, chown_function, environment_map)
 
 
 # --------------------------------------------------------------------------------
@@ -97,7 +116,7 @@ def give_back_state_result(
 # --------------------------------------------------------------------------------
 
 def _step_state_owner() -> CheckResult:
-    return give_back_state_result(layout_from_environment().state_dir, 0, SANDBOX_UID, SANDBOX_GID)
+    return state_owner_result(layout_from_environment().state_dir, os.getuid(), os.getgid())
 
 
 STEP_LIST = [Check("state-owner", _step_state_owner)]

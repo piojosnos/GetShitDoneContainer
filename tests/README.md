@@ -57,9 +57,9 @@ The integration suite is written as scenarios. A test function is one scenario, 
 
 | | |
 |---|---|
-| Runs | pytest on the `sbx-init` runner, its steps and libraries (`base/init/`, `claude/init/`, `cursor/init/`), the two agent wrappers `sbx-claude` and `sbx-cursor` with the `sbx-run-agent` script they share, `sbx-best-practices-clone` and `sbx-gh-login`, against real files, git and a real second process holding the lock, in a temp directory; the `sbx-init` launcher runs staged on a temp layout, with the env file loaded by a real bash |
+| Runs | pytest on the `sbx-init` runner, its steps and libraries (`base/init/`, `claude/init/`, `cursor/init/`), the two agent wrappers `sbx-claude` and `sbx-cursor` with the `sbx-run-agent` script they share, `sbx-best-practices-clone` and `sbx-gh-login`, against real files, git and a real second process holding the lock, in a temp directory; the home linker, which makes the links on a temp layout and never replaces a real directory, a file or another link; the owner step, run as the current user; the `sbx-init` launcher runs staged on a temp prefix, state directory and `HOME`, with the env file loaded by a real bash |
 | Where | The dev sandbox (Linux, with uv). `./host-test.sh` does not run it |
-| Catches | A step out of order, a missing root or env file that is not refused with a `layout` line, a lock or marker mistake, a user skill touched, an installer hang, an agent wrapper that starts an agent without init, an agent step file that does not load with the `sbx-init` import path |
+| Catches | A step out of order, a home link that replaces something of the user's, a root-owned file given to the wrong user, a missing root or env file that is not refused with a `layout` line, a lock or marker mistake, a user skill touched, an installer hang, an agent wrapper that starts an agent without init, an agent step file that does not load with the `sbx-init` import path |
 | Does not catch | Whether the steps work in a real image, which the first run, init and selfcheck and owner fix scenarios cover |
 
 ## tests/unit/sbx/

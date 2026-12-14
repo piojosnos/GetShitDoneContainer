@@ -80,24 +80,12 @@ RUN { printf 'cursor-agent %s | ' "${CURSOR_AGENT_VERSION}"; cat "$SBX_PREFIX/et
 USER sandbox
 
 # --------------------------------------------------------------------------------
-# Home links: the Cursor login and settings live in state/cursor
-# --------------------------------------------------------------------------------
-# The CLI keeps its login in ~/.config/cursor/auth.json and its settings,
-# skills and chats under ~/.cursor. Both links point into one state directory, so
-# both survive a recreate and an upgrade. Made as sandbox, so ~/.config is the
-# sandbox user's.
-# --------------------------------------------------------------------------------
-RUN mkdir -p /home/sandbox/.config \
-    && ln -s "$SBX_STATE_DIR/cursor" /home/sandbox/.cursor \
-    && ln -s "$SBX_STATE_DIR/cursor" /home/sandbox/.config/cursor
-
-# --------------------------------------------------------------------------------
 # Build-time smoke test: the installed version must equal the pin
 # --------------------------------------------------------------------------------
 # cursor-agent --version writes cli-config.json, so it runs with a throwaway HOME
-# and without CURSOR_CONFIG_DIR; otherwise it would write through the dangling
-# ~/.cursor link into the mount point. The agent must not be on the PATH, so it
-# runs by full path. Last RUN: the mount point must stay empty.
+# and without CURSOR_CONFIG_DIR; otherwise it would leave a file in the image's
+# home. The agent must not be on the PATH, so it runs by full path. Last RUN: the
+# mount point must stay empty.
 # --------------------------------------------------------------------------------
 RUN test "${SBX_ENV_LOADED:-}" = 1 \
     && smokeHome="$(mktemp -d)" \

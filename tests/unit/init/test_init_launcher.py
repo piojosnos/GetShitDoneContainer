@@ -20,6 +20,7 @@ import pytest
 
 from init_helpers import REPO_DIR, process_is_gone, write_layout, write_stand_in
 from sbx_core.layout import STATE_DIR_NAME_LIST, Layout
+from sbx_core.users import user_name_of
 
 AGENT_STEP_TEXT = """from sbx_core.check_result import Check, passed
 
@@ -136,21 +137,25 @@ def test_an_argument_exits_two_with_the_usage_line_and_touches_no_file(layout1):
 
 # --------------------------------------------------------------------------------
 
-def test_one_run_makes_the_state_dirs_runs_the_agent_step_gives_state_back_and_writes_the_marker(layout1):
+def test_sbx_init_runs_on_a_temp_prefix_state_dir_and_home(layout1):
     completed = run_launcher(layout1, [])
 
     state1 = layout1["state"]
+    home1 = layout1["home"]
     assert completed.stderr == ""
     assert completed.stdout.splitlines() == [
         f"OK: state-dirs: shell, gh, git, cache/npm, cache/uv, m2 exist under {state1}",
+        f"OK: home-links: {home1}/.m2 -> {state1}/m2",
         "OK: step1: detail_step1",
-        "OK: state-owner: 0 paths given back to sandbox",
-        "sbx-init: 3 steps passed; run sbx-selfcheck to check the sandbox",
+        f"OK: state-owner: 0 paths given back to {user_name_of(os.getuid())}",
+        "sbx-init: 4 steps passed; run sbx-selfcheck to check the sandbox",
     ]
     assert completed.returncode == 0
-    assert layout1["marker"] == layout1["home"] / ".sbx-init-done"
+    assert "/home/sandbox" not in completed.stdout
+    assert os.readlink(home1 / ".m2") == str(state1 / "m2")
+    assert layout1["marker"] == home1 / ".sbx-init-done"
     assert layout1["marker"].is_file()
-    assert layout1["lock"] == layout1["home"] / ".sbx-init.lock"
+    assert layout1["lock"] == home1 / ".sbx-init.lock"
     assert layout1["lock"].is_file()
 
     for name in STATE_DIR_NAME_LIST:
@@ -175,9 +180,10 @@ def test_a_real_agent_step_runs_from_the_staged_layout_and_reads_the_clone_path_
     assert completed.stderr == ""
     assert completed.returncode == 1
     assert stdout_line_list[0].startswith("OK: state-dirs: ")
-    assert stdout_line_list[1].startswith("OK: state-owner: ")
-    assert stdout_line_list[2] == f"FAIL: claude-best-practices-links: no best-practices clone at {clone1}"
-    assert stdout_line_list[3].lstrip().startswith("fix:")
+    assert stdout_line_list[1].startswith("OK: home-links: ")
+    assert stdout_line_list[2].startswith("OK: state-owner: ")
+    assert stdout_line_list[3] == f"FAIL: claude-best-practices-links: no best-practices clone at {clone1}"
+    assert stdout_line_list[4].lstrip().startswith("fix:")
     assert stdout_line_list[-1] == "sbx-init: stopped at claude-best-practices-links"
     assert not layout1["marker"].exists()
 

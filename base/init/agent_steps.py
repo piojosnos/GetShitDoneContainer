@@ -1,8 +1,8 @@
 # --------------------------------------------------------------------------------
 # The init steps every agent has, built from its agent description
 # --------------------------------------------------------------------------------
-# Each agent image loads them through two thin step files, so the shared ownership
-# step runs between them. The image puts this file in <prefix>/lib/sbx-init/.
+# Each agent image loads them through thin step files, so the shared steps run
+# between them. The image puts this file in <prefix>/lib/sbx-init/.
 # --------------------------------------------------------------------------------
 
 import os
@@ -12,9 +12,32 @@ from typing import Callable
 
 from best_practices_linker import link_best_practices
 from gsd_sync import gsd_sync_result
+from home_linker import link_home_result
 from sbx_core.agent_description import AgentDescription
 from sbx_core.check_result import Check, CheckResult
 from sbx_core.layout import layout_from_environment
+
+
+# --------------------------------------------------------------------------------
+# The home links step
+# --------------------------------------------------------------------------------
+# Each home link of the agent points at its config directory in the state directory.
+# --------------------------------------------------------------------------------
+
+def home_links_step_list(
+    agent: AgentDescription,
+    environment_map: Mapping[str, str] = os.environ,
+) -> list[Check]:
+    def step_home_links() -> CheckResult:
+        layout = layout_from_environment(environment_map)
+        link_target_list = []
+
+        for home_link in agent.home_link_list(layout):
+            link_target_list.append((home_link, agent.config_dir(layout)))
+
+        return link_home_result(link_target_list)
+
+    return [Check(f"{agent.name}-home-links", step_home_links)]
 
 
 # --------------------------------------------------------------------------------

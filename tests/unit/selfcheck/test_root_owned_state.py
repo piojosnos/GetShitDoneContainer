@@ -94,7 +94,7 @@ def test_root_owned_state_fails_with_the_total_and_at_most_ten_paths(tmp_path):
         "give the paths back to the sandbox user from a throwaway root container, "
         "since the sandbox cannot change owners: on the host run: "
         "docker run --rm --network none -u root --entrypoint chown "
-        f"--volumes-from sbx-name1 sbx-base:local -R 1000:1000 {state1}"
+        f"--volumes-from sbx-name1 sbx-base:local -R {os.getuid()}:{os.getgid()} {state1}"
     )
 
 
@@ -114,7 +114,7 @@ def test_root_owned_state_prints_the_host_owner_fix_under_its_fail_line(tmp_path
         "      fix: give the paths back to the sandbox user from a throwaway root container, "
         "since the sandbox cannot change owners: on the host run: "
         "docker run --rm --network none -u root --entrypoint chown "
-        f"--volumes-from sbx-name1 sbx-base:local -R 1000:1000 {state1}"
+        f"--volumes-from sbx-name1 sbx-base:local -R {os.getuid()}:{os.getgid()} {state1}"
     )
 
 
@@ -158,4 +158,4 @@ def test_root_owned_state_prints_the_owner_fix_for_a_dir_it_cannot_search(tmp_pa
     assert line_list[1].startswith(
         "      fix: give the paths back to the sandbox user from a throwaway root container"
     )
-    assert line_list[1].endswith(f"--volumes-from sbx-name1 sbx-base:local -R 1000:1000 {state1}")
+    assert line_list[1].endswith(f"--volumes-from sbx-name1 sbx-base:local -R {os.getuid()}:{os.getgid()} {state1}")

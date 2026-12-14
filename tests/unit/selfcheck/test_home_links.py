@@ -48,4 +48,4 @@ def test_home_links_result_fails_for_a_dir_in_place_of_a_link_and_for_another_ta
     assert str(dir1) in dir_result.detail
     assert not target_result.passed
     assert str(link2) in target_result.detail
-    assert target_result.hint == hints.rebuild_hint()
+    assert target_result.hint == hints.init_hint()

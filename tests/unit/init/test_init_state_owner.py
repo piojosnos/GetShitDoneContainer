@@ -12,8 +12,10 @@ from pathlib import Path
 import pytest
 
 from init_helpers import REPO_DIR, load_step
+from sbx_core.users import user_name_of
 
 state_owner_step = load_step(REPO_DIR / "base" / "init" / "steps" / "800_state_owner.py")
+RUNNING_USER_NAME = user_name_of(os.getuid())
 
 
 # --------------------------------------------------------------------------------
@@ -47,6 +49,22 @@ def removing_chown(chowned_list: list[Path]):
 
 # --------------------------------------------------------------------------------
 
+def owner_recording_chown(owner_list: list[tuple[int, int]]):
+    def record_owner_and_remove(path: Path, uid: int, gid: int) -> None:
+        owner_list.append((uid, gid))
+        path.unlink()
+
+    return record_owner_and_remove
+
+
+# --------------------------------------------------------------------------------
+
+def refusing_chown(path: Path, uid: int, gid: int) -> None:
+    raise PermissionError(1, "Operation not permitted")
+
+
+# --------------------------------------------------------------------------------
+
 @pytest.fixture
 def state_tree(tmp_path):
     state1 = tmp_path / "state1"
@@ -75,7 +93,7 @@ def test_the_owner_change_is_made_on_every_path_and_each_one_is_counted(tmp_path
     )
 
     assert result.passed
-    assert result.detail == "3 paths given back to sandbox"
+    assert result.detail == f"3 paths given back to {RUNNING_USER_NAME}"
     assert sorted(path.name for path in chowned_list) == ["file1", "file2", "link1"]
 
 
@@ -128,7 +146,7 @@ def test_a_tree_with_nothing_owned_by_the_old_owner_passes_with_zero_given_back(
     result = state_owner_step.give_back_state_result(state_tree, os.getuid() + 1, os.getuid(), os.getgid())
 
     assert result.passed
-    assert result.detail == "0 paths given back to sandbox"
+    assert result.detail == f"0 paths given back to {RUNNING_USER_NAME}"
 
 
 # --------------------------------------------------------------------------------
@@ -137,7 +155,7 @@ def test_a_missing_state_dir_passes_with_zero_given_back(tmp_path):
     result = state_owner_step.give_back_state_result(tmp_path / "state1", os.getuid(), os.getuid(), os.getgid())
 
     assert result.passed
-    assert result.detail == "0 paths given back to sandbox"
+    assert result.detail == f"0 paths given back to {RUNNING_USER_NAME}"
 
 
 # --------------------------------------------------------------------------------
@@ -151,9 +169,54 @@ def test_a_second_run_after_a_give_back_passes_with_zero_given_back(tmp_path):
     )
     second_result = state_owner_step.give_back_state_result(state1, os.getuid(), os.getuid(), os.getgid())
 
-    assert first_result.detail == "1 paths given back to sandbox"
+    assert first_result.detail == f"1 paths given back to {RUNNING_USER_NAME}"
     assert second_result.passed
-    assert second_result.detail == "0 paths given back to sandbox"
+    assert second_result.detail == f"0 paths given back to {RUNNING_USER_NAME}"
+
+
+# --------------------------------------------------------------------------------
+
+def test_every_scanned_path_goes_to_the_given_uid_and_gid_and_the_ok_line_names_that_user(tmp_path):
+    state1 = tmp_path / "state1"
+    write_file(state1 / "file1")
+    write_file(state1 / "file2")
+    owner_list = []
+
+    result = state_owner_step.give_back_state_result(
+        state1, os.getuid(), 4242, 4343, owner_recording_chown(owner_list), {}
+    )
+
+    assert result.passed
+    assert owner_list == [(4242, 4343), (4242, 4343)]
+    assert result.detail == f"2 paths given back to {user_name_of(4242)}"
+
+
+# --------------------------------------------------------------------------------
+
+def test_a_run_as_root_passes_at_once_and_changes_no_owner(tmp_path):
+    state1 = tmp_path / "state1"
+    write_file(state1 / "file1")
+    chowned_list = []
+
+    result = state_owner_step.state_owner_result(state1, 0, 0, recording_lchown(chowned_list), {})
+
+    assert result.passed
+    assert result.detail == "sbx-init runs as root; files owned by root are already its own"
+    assert chowned_list == []
+
+
+# --------------------------------------------------------------------------------
+
+def test_a_run_as_another_user_looks_for_root_owned_paths_and_names_that_user(tmp_path):
+    state1 = tmp_path / "state1"
+    write_file(state1 / "file1")
+    chowned_list = []
+
+    result = state_owner_step.state_owner_result(state1, 4242, 4343, recording_lchown(chowned_list), {})
+
+    assert result.passed
+    assert result.detail == f"0 paths given back to {user_name_of(4242)}"
+    assert chowned_list == []
 
 
 # --------------------------------------------------------------------------------
@@ -176,7 +239,37 @@ def test_the_real_lchown_to_root_fails_with_at_most_ten_paths_and_the_container_
     assert "Operation not permitted" in result.detail
     assert result.detail.count("file") == 10
     assert "--volumes-from sbx-name1" in result.hint
-    assert f"-R 1000:1000 {state1}" in result.hint
+    assert f"-R 0:0 {state1}" in result.hint
+
+
+# --------------------------------------------------------------------------------
+
+def test_a_refused_owner_change_outside_a_sandbox_fails_with_a_root_chown_of_the_state_dir(tmp_path):
+    state1 = tmp_path / "state1"
+    write_file(state1 / "file1")
+
+    result = state_owner_step.give_back_state_result(
+        state1, os.getuid(), 4242, 4343, refusing_chown, {}
+    )
+
+    assert not result.passed
+    assert result.detail == "1 problems: file1: Operation not permitted"
+    assert result.hint == f"give them back as root, then run sbx-init again: chown -R 4242:4343 {state1}"
+
+
+# --------------------------------------------------------------------------------
+
+def test_a_refused_owner_change_in_a_sandbox_names_the_container_and_the_uid_and_gid(tmp_path):
+    state1 = tmp_path / "state1"
+    write_file(state1 / "file1")
+
+    result = state_owner_step.give_back_state_result(
+        state1, os.getuid(), 4242, 4343, refusing_chown, {"SBX_NAME": "name1"}
+    )
+
+    assert not result.passed
+    assert "--volumes-from sbx-name1" in result.hint
+    assert f"-R 4242:4343 {state1}" in result.hint
 
 
 # --------------------------------------------------------------------------------

@@ -240,12 +240,10 @@ RUN ln -s "$SBX_PREFIX/lib/sbx-init/sbx-init" "$SBX_PREFIX/bin/sbx-init" \
 # --------------------------------------------------------------------------------
 # Home directories: the empty mount target and ~/.local/state
 # --------------------------------------------------------------------------------
-# Build time, so no mount exists yet. ~/.m2 links into state/m2: Maven has no
-# clean variable for its repository.
+# Build time, so no mount exists yet. The home links come from sbx-init.
 # --------------------------------------------------------------------------------
 USER sandbox
-RUN mkdir -p /home/sandbox/workspace /home/sandbox/.local/state \
-    && ln -s "$SBX_STATE_DIR/m2" /home/sandbox/.m2
+RUN mkdir -p /home/sandbox/workspace /home/sandbox/.local/state
 
 # --------------------------------------------------------------------------------
 # Build-time smoke test: every tool runs for the sandbox user
