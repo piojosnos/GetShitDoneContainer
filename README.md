@@ -264,7 +264,7 @@ A Cursor sandbox:
 | 3 | `claude-home-links` or `cursor-home-links` | Links the agent's home paths into its config directory in `state/` (`~/.claude`; `~/.cursor` and `~/.config/cursor`) | by agent |
 | 4 | `claude-gsd-sync` or `cursor-gsd-sync` | Syncs the image's GSD into the agent config directory, offline | by agent |
 | 5 | `cursor-self-update-off` | Sets the static channel in `cli-config.json` | Cursor |
-| 6 | `state-owner` | Gives root-owned files in `state/` back to `sandbox` | both |
+| 6 | `state-owner` | Gives root-owned files in `state/` back to the user running `sbx-init` (`sandbox` in a sandbox); does nothing when that user is root | both |
 | 7 | `claude-best-practices-links` or `cursor-best-practices-links` | Links the best-practices clone into the agent config directory | by agent |
 
 A Claude sandbox runs 6 steps (1, 2, 3, 4, 6, 7); a Cursor sandbox runs 7.
@@ -595,7 +595,8 @@ docker run --rm sbx-claude:local /opt/sbx/agents/bin/claude --version
 | `FAIL: claude-gsd-sync:` (or `cursor-gsd-sync:`) | Read the log file the line names, fix what it says, then run `sbx-init` again. A hand edit of a GSD file is kept in `state/claude/gsd-local-patches/`. |
 | `FAIL: claude-best-practices-links: no best-practices clone at ...` (or `cursor-...`) | Run `sbx-gh-login`, then `sbx-best-practices-clone`; it clones the repo and runs `sbx-init` again. |
 | `FAIL: claude-best-practices-links: ... exists but has no generated/claude/rules/ directory` or `... has no rule in generated/claude/rules/` (or `skills/` and `skill`, or `cursor-...` with `generated/cursor/`) | The clone predates the generated practices, its generated directory is empty, or it is not a clone. If it is a clone, run `git -C /home/sandbox/workspace/best-practices pull` in the sandbox shell, then `sbx-init`. If not, move it aside, then run `sbx-gh-login` and `sbx-best-practices-clone`. |
-| `FAIL: state-owner:` | Run the host command of its `fix:` line, then run `sbx-init` again. |
+| `FAIL: home-links:` or `FAIL: claude-home-links:` (or `cursor-home-links:`) `... exists and is not the link to ...` | A real directory, file or other link of yours sits where a home link goes. It was left as it is. Move it away (into `state/` to keep its content), then run `sbx-init` again. |
+| `FAIL: state-owner:` | Run the command of its `fix:` line (on the host in a sandbox, as root elsewhere), then run `sbx-init` again. |
 | Claude hangs at start after an unclean stop | Check no claude is running (`docker exec sbx-demo pgrep -a claude` prints nothing), then delete `$SBX_DIR/state/claude/.claude.json.lock`. Everything else in `state/claude` is safe on the host. |
 | Selecting text with the mouse in Claude copies nothing (only a drag with Fn held does) | Claude Code runs its fullscreen renderer, which takes the mouse and copies through OSC 52; macOS Terminal ignores that. The Claude image pins the default renderer in its managed settings: run `sbx-upgrade NAME` on the host. On an older image, `/tui default` in Claude switches back. |
 | Console keyless sign-in is lost on recreate | It is stored outside `CLAUDE_CONFIG_DIR`. Log in with a claude.ai account instead. |

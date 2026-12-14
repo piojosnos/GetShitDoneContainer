@@ -154,21 +154,25 @@ def test_scan_owned_state_marks_an_unreadable_sync_dir_like_any_other(tmp_path, 
 
 
 # --------------------------------------------------------------------------------
-# The host fix
+# The owner fix
 # --------------------------------------------------------------------------------
 
-def test_owner_fix_hint_names_the_container_and_the_state_dir(tmp_path):
+def test_owner_fix_hint_names_the_container_the_state_dir_and_the_user_in_a_sandbox(tmp_path):
     state1 = tmp_path / "state1"
 
-    assert root_owned_scan.owner_fix_hint(state1, {"SBX_NAME": "name1"}) == (
+    assert root_owned_scan.owner_fix_hint(state1, 4242, 4343, {"SBX_NAME": "name1"}) == (
         "give the paths back to the sandbox user from a throwaway root container, "
         "since the sandbox cannot change owners: on the host run: "
         "docker run --rm --network none -u root --entrypoint chown "
-        f"--volumes-from sbx-name1 sbx-base:local -R 1000:1000 {state1}"
+        f"--volumes-from sbx-name1 sbx-base:local -R 4242:4343 {state1}"
     )
 
 
 # --------------------------------------------------------------------------------
 
-def test_owner_fix_hint_says_name_when_sbx_name_is_unset(tmp_path):
-    assert "--volumes-from sbx-NAME sbx-base:local -R 1000:1000" in root_owned_scan.owner_fix_hint(tmp_path, {})
+def test_owner_fix_hint_is_a_root_chown_of_the_state_dir_outside_a_sandbox(tmp_path):
+    state1 = tmp_path / "state1"
+
+    assert root_owned_scan.owner_fix_hint(state1, 4242, 4343, {}) == (
+        f"give them back as root, then run sbx-init again: chown -R 4242:4343 {state1}"
+    )

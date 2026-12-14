@@ -11,7 +11,6 @@ from typing import Mapping
 
 from sbx_core.hints import host_hint, sandbox_name
 from sbx_core.tree_walk import ProblemKind, walk_tree
-from sbx_core.users import SANDBOX_GID, SANDBOX_UID
 
 _OWNER_FIX_IMAGE = "sbx-base:local"
 UNREADABLE_SUFFIX = " (unreadable)"
@@ -53,13 +52,24 @@ def scan_owned_state(state_dir: Path, owner_uid: int, skipped_relative_set: set[
 
 
 # --------------------------------------------------------------------------------
-# The host fix
+# The owner fix
+# --------------------------------------------------------------------------------
+# In a sandbox (SBX_NAME is set) the fix runs on the host; elsewhere the user runs
+# the chown as root.
 # --------------------------------------------------------------------------------
 
-def owner_fix_hint(state_dir: Path, environment_map: Mapping[str, str] = os.environ) -> str:
+def owner_fix_hint(
+    state_dir: Path,
+    to_uid: int,
+    to_gid: int,
+    environment_map: Mapping[str, str] = os.environ,
+) -> str:
+    if not environment_map.get("SBX_NAME"):
+        return f"give them back as root, then run sbx-init again: chown -R {to_uid}:{to_gid} {state_dir}"
+
     return host_hint(
         "give the paths back to the sandbox user from a throwaway root container, "
         "since the sandbox cannot change owners",
         "docker run --rm --network none -u root --entrypoint chown "
-        f"--volumes-from sbx-{sandbox_name(environment_map)} {_OWNER_FIX_IMAGE} -R {SANDBOX_UID}:{SANDBOX_GID} {state_dir}",
+        f"--volumes-from sbx-{sandbox_name(environment_map)} {_OWNER_FIX_IMAGE} -R {to_uid}:{to_gid} {state_dir}",
     )
