@@ -51,7 +51,7 @@ CLAUDE_SPEC = AgentSpec(
     binary="claude",
     version_pin="CLAUDE_CODE_VERSION",
     selfcheck_count=54,
-    init_step_count=4,
+    init_step_count=5,
     rules_extension=".md",
     links_step="claude-best-practices-links",
 )
@@ -67,7 +67,7 @@ CURSOR_SPEC = AgentSpec(
     binary="cursor-agent",
     version_pin="CURSOR_AGENT_VERSION",
     selfcheck_count=52,
-    init_step_count=5,
+    init_step_count=6,
     rules_extension=".mdc",
     links_step="cursor-best-practices-links",
 )

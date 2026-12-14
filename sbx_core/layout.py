@@ -28,6 +28,10 @@ AGENT_CONFIG_NAME_BY_AGENT_MAP = {"claude": "CLAUDE_CONFIG_DIR", "cursor": "CURS
 PIN_NAME_LIST = ["BEST_PRACTICES_REPO_URL"]
 HOME_RELATIVE_VALUE_BY_NAME_MAP = {"SBX_INIT_MARKER": ".sbx-init-done"}
 
+# Maven has no variable for its repository, so its home directory links into the
+# state directory. Each key is a name under HOME, each value a name under the state dir.
+SHARED_HOME_LINK_BY_NAME_MAP = {".m2": "m2"}
+
 # TODO(10.1.5): move the npm globals into the prefix and drop NPM_CONFIG_PREFIX
 TOOL_SETTING_BY_NAME_MAP = {
     "UV_LINK_MODE": "copy",
