@@ -7,7 +7,7 @@
 from pathlib import Path
 
 from sbx_core.check_result import CheckResult, problem_list_result
-from sbx_core.hints import rebuild_hint
+from sbx_core.hints import init_hint
 from sbx_core.path_helpers import link_text
 
 
@@ -29,4 +29,4 @@ def home_links_result(link_target_list: list[tuple[Path, Path]]) -> CheckResult:
         else:
             pair_list.append(f"{link} -> {target}")
 
-    return problem_list_result(problem_list, rebuild_hint(), ", ".join(pair_list))
+    return problem_list_result(problem_list, init_hint(), ", ".join(pair_list))

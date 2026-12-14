@@ -13,7 +13,6 @@ SHELL ["/bin/bash", "-o", "pipefail", "-c"]
 # Claude Code: exact npm version, as root into /usr/local (no mount hides it)
 # --------------------------------------------------------------------------------
 # The build uses a throwaway npm cache: the image's is under the mount.
-# ~/.claude links to state/claude only for tools that ignore CLAUDE_CONFIG_DIR.
 # Claude Code stays in /usr/local; only its link moves to the agents directory, off
 # the PATH, so only sbx-claude starts it.
 # --------------------------------------------------------------------------------
@@ -24,9 +23,7 @@ RUN : "${CLAUDE_CODE_VERSION:?CLAUDE_CODE_VERSION is not set; build with ./build
     && npm install -g --allow-scripts=@anthropic-ai/claude-code "@anthropic-ai/claude-code@${CLAUDE_CODE_VERSION}" \
     && rm -rf /tmp/npm-cache \
     && ln -s "$(readlink -f /usr/local/bin/claude)" "$SBX_AGENT_BIN_DIR/claude" \
-    && rm /usr/local/bin/claude \
-    && ln -s "$SBX_STATE_DIR/claude" /home/sandbox/.claude \
-    && chown -h sandbox:sandbox /home/sandbox/.claude
+    && rm /usr/local/bin/claude
 
 # --------------------------------------------------------------------------------
 # ccusage for usage reports (daily, monthly, session)

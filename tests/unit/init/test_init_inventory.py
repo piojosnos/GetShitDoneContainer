@@ -21,10 +21,18 @@ NAME_PATTERN = re.compile(r"^[a-z0-9]+(-[a-z0-9]+)*$")
 NAME_FILE_PATTERN = re.compile(r"^[0-9]{3}_[a-z0-9_]+\.py$")
 SHARED_STEPS_DIR = REPO_DIR / "base" / "init" / "steps"
 STEP_ORDER_BY_AGENT_MAP = {
-    "claude": ["state-dirs", "home-links", "claude-gsd-sync", "state-owner", "claude-best-practices-links"],
+    "claude": [
+        "state-dirs",
+        "home-links",
+        "claude-home-links",
+        "claude-gsd-sync",
+        "state-owner",
+        "claude-best-practices-links",
+    ],
     "cursor": [
         "state-dirs",
         "home-links",
+        "cursor-home-links",
         "cursor-gsd-sync",
         "cursor-self-update-off",
         "state-owner",

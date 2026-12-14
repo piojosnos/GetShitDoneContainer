@@ -260,27 +260,33 @@ A Cursor sandbox:
 | Order | Step | What it does | Agent |
 |---|---|---|---|
 | 1 | `state-dirs` | Makes the directories under `state/` that the tools write to | both |
-| 2 | `claude-gsd-sync` or `cursor-gsd-sync` | Syncs the image's GSD into the agent config directory, offline | by agent |
-| 3 | `cursor-self-update-off` | Sets the static channel in `cli-config.json` | Cursor |
-| 4 | `state-owner` | Gives root-owned files in `state/` back to `sandbox` | both |
-| 5 | `claude-best-practices-links` or `cursor-best-practices-links` | Links the best-practices clone into the agent config directory | by agent |
+| 2 | `home-links` | Links `~/.m2` into `state/m2` | both |
+| 3 | `claude-home-links` or `cursor-home-links` | Links the agent's home paths into its config directory in `state/` (`~/.claude`; `~/.cursor` and `~/.config/cursor`) | by agent |
+| 4 | `claude-gsd-sync` or `cursor-gsd-sync` | Syncs the image's GSD into the agent config directory, offline | by agent |
+| 5 | `cursor-self-update-off` | Sets the static channel in `cli-config.json` | Cursor |
+| 6 | `state-owner` | Gives root-owned files in `state/` back to `sandbox` | both |
+| 7 | `claude-best-practices-links` or `cursor-best-practices-links` | Links the best-practices clone into the agent config directory | by agent |
 
-A Claude sandbox runs 4 steps (1, 2, 4, 5); a Cursor sandbox runs 5.
+A Claude sandbox runs 6 steps (1, 2, 3, 4, 6, 7); a Cursor sandbox runs 7.
 
 A full pass in a Claude sandbox:
 
 ```text
 OK: state-dirs: shell, gh, git, cache/npm, cache/uv, m2 exist under /home/sandbox/workspace/state
+OK: home-links: /home/sandbox/.m2 -> /home/sandbox/workspace/state/m2
+OK: claude-home-links: /home/sandbox/.claude -> /home/sandbox/workspace/state/claude
 OK: claude-gsd-sync: the GSD installer finished into /home/sandbox/workspace/state/claude
 OK: state-owner: 0 paths given back to sandbox
 OK: claude-best-practices-links: 4 skills linked from /home/sandbox/workspace/best-practices/generated/claude, rules linked
-sbx-init: 4 steps passed; run sbx-selfcheck to check the sandbox
+sbx-init: 6 steps passed; run sbx-selfcheck to check the sandbox
 ```
 
 The same run with no clone yet:
 
 ```text
 OK: state-dirs: shell, gh, git, cache/npm, cache/uv, m2 exist under /home/sandbox/workspace/state
+OK: home-links: /home/sandbox/.m2 -> /home/sandbox/workspace/state/m2
+OK: claude-home-links: /home/sandbox/.claude -> /home/sandbox/workspace/state/claude
 OK: claude-gsd-sync: the GSD installer finished into /home/sandbox/workspace/state/claude
 OK: state-owner: 0 paths given back to sandbox
 FAIL: claude-best-practices-links: no best-practices clone at /home/sandbox/workspace/best-practices
@@ -289,7 +295,8 @@ sbx-init: stopped at claude-best-practices-links
 ```
 
 - Each step prints an `OK` or a `FAIL` line, and a `FAIL` has a `fix:` line under it. A full pass ends with `sbx-init: N steps passed; run sbx-selfcheck to check the sandbox`, and exit status 0.
-- It stops at the first `FAIL`, except that the best-practices step links every other skill before it reports a clash.
+- It stops at the first `FAIL`, except that the best-practices step links every other skill before it reports a clash, and a home links step makes every other link before it reports one.
+- A home link never replaces anything. A real directory, a file or a link to another place at `~/.m2`, `~/.claude`, `~/.cursor` or `~/.config/cursor` is left as it is and named in the `FAIL` line; move it away (into `state/` to keep its content) and run `sbx-init` again.
 - Run it once per new or recreated container. It removes the marker `/home/sandbox/.sbx-init-done` first and writes it, in the container's own layer, only when every step passed, so the agent wrappers refuse after a failed run. A recreate or `sbx-upgrade` wipes the marker, so run `sbx-init` again; `sbx-stop` and `sbx-start` keep the container and its marker.
 - A rerun redoes every step. It is also how to relink after a `git pull` of the clone that adds or removes a skill.
 - A second run while one runs prints `FAIL: lock: another sbx-init is running` and changes nothing.
@@ -472,7 +479,7 @@ sbx-selfcheck: 54 checks, 1 failed
 - Each FAIL line has a `fix:` line under it. When the fix is on the host, it says so and gives the command, such as `sbx-upgrade NAME`.
 - Exit status 0 means every check passed.
 - It changes nothing, apart from a test file it makes and removes in `state/`.
-- The base image holds the runner and the shared checks (tools and pins, the init marker, user and home, git, environment, state directory, image paths, extra root certificates), one file per concern in `/opt/sbx/lib/sbx-selfcheck/checks/`; the runner loads the files in name order. Adding a check is adding a file. The `env-layout` check compares each variable of the layout with the environment of the shell. The Claude and Cursor images add their own checks in `/opt/sbx/etc/selfcheck.d/claude/` and `/opt/sbx/etc/selfcheck.d/cursor/`. The checks every agent has (environment, home links, login file, GSD sync, best-practices links, image ownership, protected paths, versions line) come from one builder, `agent_check_list` in `agent_checks.py`, which turns the agent description into those eight checks; each agent image loads them through one file, `030_agent_checks.py`. Each agent keeps a file per concern only for its own checks: the CLI version and that the agent is off the PATH, and for Claude ccusage, no home copy and the managed settings, for Cursor self-update off. The agent description, `AGENT` (an `AgentDescription`: name, home link names, login file name and hint, environment variable names, image roots, versions line fields, GSD agent option; it holds names relative to the roots, and the layout turns them into paths when a step or check runs), sits in one library file per agent, `claude_shared.py` or `cursor_shared.py`, in `/opt/sbx/lib/sbx-agents/`; both launchers put that directory on the import path, and neither loads it as a step or check. `sbx-init` builds each agent's GSD sync and best-practices links steps from the same description (`agent_steps.py`), one file each, `050_gsd_sync.py` and `900_best_practices_links.py`, so the shared `800_state_owner` step runs between them. A new agent writes its description and its own checks. The checks that walk directories (the image ownership and protected-paths checks and the root-owned state scan) share one walker, `tree_walk.py` in the shared core, and keep their rule in a hook. `sbx-init` and `sbx-selfcheck` share one module of the shared core, `step_files.py`, that loads a numbered file's list, runs each entry so an error becomes a FAIL line, and prints the lines; only the words differ (`STEP_LIST` and `OK` for `sbx-init`, `CHECK_LIST` and `PASS` for `sbx-selfcheck`). The image checks walk root directories (base: the prefix `/opt/sbx` alone, which holds the `sbx-*` commands, our Python in `lib/sbx-*`, our data in `etc`, the tools and the agents directory; Claude: `/etc/claude-code`; Cursor: `/usr/local/lib/cursor-agent`) and require root ownership, no group or other write, and an executable bit on directories, `sbx-*` commands and the three launchers (`sbx-selfcheck`, `sbx-init` and `sbx-install`), so a new file is covered with no list to update.
+- The base image holds the runner and the shared checks (tools and pins, the init marker, user and home, git, environment, state directory, image paths, extra root certificates), one file per concern in `/opt/sbx/lib/sbx-selfcheck/checks/`; the runner loads the files in name order. Adding a check is adding a file. The `env-layout` check compares each variable of the layout with the environment of the shell. The Claude and Cursor images add their own checks in `/opt/sbx/etc/selfcheck.d/claude/` and `/opt/sbx/etc/selfcheck.d/cursor/`. The checks every agent has (environment, home links, login file, GSD sync, best-practices links, image ownership, protected paths, versions line) come from one builder, `agent_check_list` in `agent_checks.py`, which turns the agent description into those eight checks; each agent image loads them through one file, `030_agent_checks.py`. Each agent keeps a file per concern only for its own checks: the CLI version and that the agent is off the PATH, and for Claude ccusage, no home copy and the managed settings, for Cursor self-update off. The agent description, `AGENT` (an `AgentDescription`: name, home link names, login file name and hint, environment variable names, image roots, versions line fields, GSD agent option; it holds names relative to the roots, and the layout turns them into paths when a step or check runs), sits in one library file per agent, `claude_shared.py` or `cursor_shared.py`, in `/opt/sbx/lib/sbx-agents/`; both launchers put that directory on the import path, and neither loads it as a step or check. `sbx-init` builds each agent's GSD sync and best-practices links steps from the same description (`agent_steps.py`), one file each, `030_home_links.py`, `050_gsd_sync.py` and `900_best_practices_links.py`, so the shared `800_state_owner` step runs between them. A new agent writes its description and its own checks. The checks that walk directories (the image ownership and protected-paths checks and the root-owned state scan) share one walker, `tree_walk.py` in the shared core, and keep their rule in a hook. `sbx-init` and `sbx-selfcheck` share one module of the shared core, `step_files.py`, that loads a numbered file's list, runs each entry so an error becomes a FAIL line, and prints the lines; only the words differ (`STEP_LIST` and `OK` for `sbx-init`, `CHECK_LIST` and `PASS` for `sbx-selfcheck`). The image checks walk root directories (base: the prefix `/opt/sbx` alone, which holds the `sbx-*` commands, our Python in `lib/sbx-*`, our data in `etc`, the tools and the agents directory; Claude: `/etc/claude-code`; Cursor: `/usr/local/lib/cursor-agent`) and require root ownership, no group or other write, and an executable bit on directories, `sbx-*` commands and the three launchers (`sbx-selfcheck`, `sbx-init` and `sbx-install`), so a new file is covered with no list to update.
 - A fresh sandbox fails the init marker check until you run `sbx-init`, and the login and git identity checks until you log in and run `sbx-gh-login`.
 - In a container made by hand with `docker run`, the checks that need the sandbox's mounts fail and say to start it with `sbx-start`.
 
