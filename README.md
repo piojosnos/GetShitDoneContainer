@@ -183,6 +183,7 @@ Three roots hold every path. `sbx_core/layout.py` derives each other path and va
 - The image sets only the three roots and `BASH_ENV` as Docker ENV. A `docker exec` that runs no bash (`sh -c`, a bare command) gets neither the variables nor `/opt/sbx/bin` on the PATH. Open a shell with `sbx-shell`, or run the command through `bash -c`.
 - `sbx-init`, `sbx-run-agent` and `sbx-selfcheck` refuse with a `layout` line and a `fix:` line when a root is unset or relative, when the file is missing, or when this shell did not load it.
 - The base build stops when a shell does not load the file, so a broken image is not produced.
+- `sbx-init` runs on a user install too, with no sandbox around it. Its home links go into the real `HOME`, and `state-owner` gives files to the user who runs it.
 
 Under the prefix:
 
@@ -208,16 +209,17 @@ Under the prefix:
 | `$SBX_DIR` (the one mount) | `/home/sandbox/workspace` | |
 | `$SBX_DIR/$SBX_NAME` (your code) | `/home/sandbox/workspace/$SBX_NAME` (the command runs here; shells use `-w`) | |
 | `$SBX_DIR/best-practices` (the clone) | `/home/sandbox/workspace/best-practices` | `SBX_BEST_PRACTICES_DIR` |
-| `$SBX_DIR/state/claude` | `/home/sandbox/workspace/state/claude` (also `~/.claude`) | `CLAUDE_CONFIG_DIR` |
-| `$SBX_DIR/state/cursor` | `/home/sandbox/workspace/state/cursor` (also `~/.cursor` and `~/.config/cursor`) | `CURSOR_CONFIG_DIR` |
+| `$SBX_DIR/state/claude` | `/home/sandbox/workspace/state/claude` (also `~/.claude`, linked by `sbx-init`) | `CLAUDE_CONFIG_DIR` |
+| `$SBX_DIR/state/cursor` | `/home/sandbox/workspace/state/cursor` (also `~/.cursor` and `~/.config/cursor`, linked by `sbx-init`) | `CURSOR_CONFIG_DIR` |
 | `$SBX_DIR/state/shell` (holds `bash_history`) | `/home/sandbox/workspace/state/shell` | `HISTFILE` |
 | `$SBX_DIR/state/gh` (holds `hosts.yml`) | `/home/sandbox/workspace/state/gh` | `GH_CONFIG_DIR` |
 | `$SBX_DIR/state/git` (holds `config`) | `/home/sandbox/workspace/state/git` | `GIT_CONFIG_GLOBAL` |
 | `$SBX_DIR/state/cache/npm` | `/home/sandbox/workspace/state/cache/npm` | `NPM_CONFIG_CACHE` |
 | `$SBX_DIR/state/cache/uv` | `/home/sandbox/workspace/state/cache/uv` | `UV_CACHE_DIR` |
-| `$SBX_DIR/state/m2` | `/home/sandbox/workspace/state/m2` (also `~/.m2`) | |
+| `$SBX_DIR/state/m2` | `/home/sandbox/workspace/state/m2` (also `~/.m2`, linked by `sbx-init`) | |
 
 - The caches survive recreate and rebuild, and can grow to several GB per sandbox. Deleting `state/cache` or `state/m2` is always safe; the tools download again.
+- The home links (`~/.m2`, `~/.claude`, `~/.cursor`, `~/.config/cursor`) are made by `sbx-init`, not by the image; a fresh container has none until init has run.
 - Everything else in `/home/sandbox` (`.bashrc`, `.local`, ...) comes from the image. On the host, open `$SBX_DIR/$SBX_NAME` in your IDE, not `$SBX_DIR`: `state/` holds credentials.
 - Bash history is written right after each command and survives a stop, an upgrade and a fresh start. Shells that are already open see it only after they restart.
 
