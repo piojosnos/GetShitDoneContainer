@@ -499,10 +499,27 @@ Plans:
 **Scope:** see `10.1.5-CONTEXT.md`. One phase, three PRs in order: root model, our code through the installer, npm packages and GSD.
 **Requirements**: TBD
 **Depends on:** Phase 10.1.4.1
-**Plans:** 0 plans
+**Plans:** 11 plans
 
 Plans:
-- [ ] TBD (run /gsd-plan-phase 10.1.5 to break down)
+**PR 0, `chore/root-installer`**
+- [ ] 10.1.5-01-PLAN.md: tracer; `sbx-install` runs as root only (injected check), `/opt/sbx` default, state and clone under the `SUDO_USER` home, apt without its own sudo, one umask for the run (wave 1)
+- [ ] 10.1.5-02-PLAN.md: docs backfill, dev-sandbox gate, host run, PR after the go (wave 2, checkpoint)
+
+**PR a, `chore/installer-places-our-code`** *(after PR 0 merged)*
+- [ ] 10.1.5-03-PLAN.md: PR 0 merged checkpoint; tracer; `sbx-install code` places our files from one list (`code_list.py`), compiled, launchers linked; layout target properties; launcher finds the core in a checkout (wave 3, checkpoint)
+- [ ] 10.1.5-04-PLAN.md: refusals (links, no match, syntax error), completeness against git, rerun prune outside the shared dirs, `.dockerignore` (wave 4)
+- [ ] 10.1.5-05-PLAN.md: one versions-line renderer in `sbx_core`; the installer writes the pin record, the versions line and the two `/etc/bash.bashrc` lines (wave 5)
+- [ ] 10.1.5-06-PLAN.md: Dockerfiles run the installer from bind-mounted source and copy none of our code; guard and placement tests on the list (wave 6)
+- [ ] 10.1.5-07-PLAN.md: docs, dev-sandbox gate, host run, PR after the go (wave 7, checkpoint)
+
+**PR b, `chore/npm-packages-in-prefix`** *(after PR a merged)*
+- [ ] 10.1.5-08-PLAN.md: PR a merged checkpoint; tracer; the `NPM` tool kind with the real npm against a local registry, its own npm config, a throwaway home (wave 8, checkpoint)
+- [ ] 10.1.5-09-PLAN.md: GSD through the installer, `NPM_CONFIG_GLOBALCONFIG` replaces `NPM_CONFIG_PREFIX`, the CA `npmrc` under the prefix, the Claude npm bridge, in one commit; a real install proves the spec (wave 9)
+- [ ] 10.1.5-10-PLAN.md: docs, dev-sandbox gate, host run and a manual `SBX_CA_CERT` build, PR after the go (wave 10, checkpoint)
+
+**Close**
+- [ ] 10.1.5-11-PLAN.md: `.claude/CLAUDE.md` on its own branch and PR after the go; planning close (wave 11, checkpoint)
 
 ### Phase 10.1.5.1: Agents and the user install through the installer (INSERTED)
 
