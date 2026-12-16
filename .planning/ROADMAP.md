@@ -47,7 +47,7 @@ Each phase depends on the one before. Docker does not run in the dev sandbox, so
 - [x] **Phase 10.1.3: Shared installer for the pinned tools** (INSERTED, experiment): one Python installer for the pinned tools, used by the image build and by a user install (completed 2026-12-04)
 - [x] **Phase 10.1.3.1: Installer diet** (INSERTED, experiment): the installer keeps its behavior with less code: no retry, no manifest, a smaller test suite (completed 2026-12-04)
 - [x] **Phase 10.1.4: Shared core for host and image** (INSERTED, experiment): one `sbx_core` package holds the code the host commands and the image programs share: one `versions.env` reader, one command plumbing (completed 2026-12-07)
-- [ ] **Phase 10.1.4.1: One layout for image and user install** (INSERTED, experiment): the image and a user install share one layout: three roots, one environment list, everything sbx owns under the prefix
+- [x] **Phase 10.1.4.1: One layout for image and user install** (INSERTED, experiment): the image and a user install share one layout: three roots, one environment list, everything sbx owns under the prefix (completed 2026-12-14)
 - [ ] **Phase 10.1.5: Agents and GSD through the installer** (INSERTED, experiment): Claude, Cursor and GSD install through the installer; a user install is one command, rerun on every workspace start
 - [ ] **Phase 10.1.6: Proxy and the user-install selfcheck** (INSERTED, experiment): proxy and root certificate support in the installer; `SBX_MODE` selects the container-only selfchecks
 - [ ] **Phase 10.1.7: User install proven in a vanilla Ubuntu container** (INSERTED, experiment): `host-test.sh` proves a user install on a vanilla Ubuntu container through a recreate cycle; go or no-go for the experiment
@@ -468,27 +468,27 @@ Plans:
 **Scope:** see `10.1.4.1-CONTEXT.md`. One phase, four PRs in order: core move, layout module, move under the prefix, `sbx-init` outside the container.
 **Requirements**: TBD
 **Depends on:** Phase 10.1.4
-**Plans:** 11 plans
+**Plans:** 11/11 plans complete
 
 Plans:
 **Step 0, PR `chore/core-move`**
-- [ ] 10.1.4.1-01-PLAN.md: tracer; the modules init and selfcheck share and the path helpers move into `sbx_core`, `sbx-init` finds the core; their tests move to `tests/unit/core` in a second commit (wave 1)
-- [ ] 10.1.4.1-02-PLAN.md: docs, dev-sandbox gate (same test count), host run, PR after the go (wave 2, checkpoint)
+- [x] 10.1.4.1-01-PLAN.md: tracer; the modules init and selfcheck share and the path helpers move into `sbx_core`, `sbx-init` finds the core; their tests move to `tests/unit/core` in a second commit (wave 1)
+- [x] 10.1.4.1-02-PLAN.md: docs, dev-sandbox gate (same test count), host run, PR after the go (wave 2, checkpoint)
 
 **Step a, PR `chore/layout-module`** *(after step 0's PR merged)*
-- [ ] 10.1.4.1-03-PLAN.md: tracer; `sbx_core/layout.py`, the installer writes `<prefix>/etc/sbx-env.sh` (root options, URL pin, `--image`), the Dockerfiles set only the roots and `BASH_ENV`, the env guard (wave 3)
-- [ ] 10.1.4.1-04-PLAN.md: `sbx-init` reads the layout and refuses without it, marker and lock in HOME, one state dir list; `sbx-run-agent` loads the env file (wave 4)
-- [ ] 10.1.4.1-05-PLAN.md: agent descriptions relative to the roots; agent libraries in their own directory; init borrows nothing from the selfcheck (wave 5)
-- [ ] 10.1.4.1-06-PLAN.md: check `env-layout` compares the whole list, 120 keeps the pin, 130 goes; every check on the layout; `paths.py` deleted (wave 6)
-- [ ] 10.1.4.1-07-PLAN.md: docs, dev-sandbox gate, host run, PR after the go (wave 7, checkpoint)
+- [x] 10.1.4.1-03-PLAN.md: tracer; `sbx_core/layout.py`, the installer writes `<prefix>/etc/sbx-env.sh` (root options, URL pin, `--image`), the Dockerfiles set only the roots and `BASH_ENV`, the env guard (wave 3)
+- [x] 10.1.4.1-04-PLAN.md: `sbx-init` reads the layout and refuses without it, marker and lock in HOME, one state dir list; `sbx-run-agent` loads the env file (wave 4)
+- [x] 10.1.4.1-05-PLAN.md: agent descriptions relative to the roots; agent libraries in their own directory; init borrows nothing from the selfcheck (wave 5)
+- [x] 10.1.4.1-06-PLAN.md: check `env-layout` compares the whole list, 120 keeps the pin, 130 goes; every check on the layout; `paths.py` deleted (wave 6)
+- [x] 10.1.4.1-07-PLAN.md: docs, dev-sandbox gate, host run, PR after the go (wave 7, checkpoint)
 
 **Step b, PR `chore/layout-prefix`** *(after step a's PR merged)*
-- [ ] 10.1.4.1-08-PLAN.md: tracer; everything sbx owns under the prefix in `layout.py` and the images; image roots are the prefix; the host reads through `SBX_PREFIX` (wave 8)
-- [ ] 10.1.4.1-09-PLAN.md: comments and docs, dev-sandbox gate, host run, PR after the go (wave 9, checkpoint)
+- [x] 10.1.4.1-08-PLAN.md: tracer; everything sbx owns under the prefix in `layout.py` and the images; image roots are the prefix; the host reads through `SBX_PREFIX` (wave 8)
+- [x] 10.1.4.1-09-PLAN.md: comments and docs, dev-sandbox gate, host run, PR after the go (wave 9, checkpoint)
 
 **Step c, PR `chore/layout-init-anywhere`** *(after step b's PR merged)*
-- [ ] 10.1.4.1-10-PLAN.md: tracer; `sbx-init` makes the home links and never deletes a real directory, runs on a temp layout; images drop their links; `state-owner` for the running user (wave 10)
-- [ ] 10.1.4.1-11-PLAN.md: docs, `.claude/CLAUDE.md` on its own branch, dev-sandbox gate, host run, PRs after the go, planning close (wave 11, checkpoint)
+- [x] 10.1.4.1-10-PLAN.md: tracer; `sbx-init` makes the home links and never deletes a real directory, runs on a temp layout; images drop their links; `state-owner` for the running user (wave 10)
+- [x] 10.1.4.1-11-PLAN.md: docs, `.claude/CLAUDE.md` on its own branch, dev-sandbox gate, host run, PRs after the go, planning close (wave 11, checkpoint)
 
 ### Phase 10.1.5: Agents and GSD through the installer (INSERTED)
 
@@ -563,7 +563,7 @@ Phases execute in numeric order: 6 → 7 → 8 → 9 → 10 → 11
 | 10.1.3. Shared installer for the pinned tools | v2.0 | 8/8 | Complete    | 2026-12-04 |
 | 10.1.3.1. Installer diet | v2.0 | 2/2 | Complete    | 2026-12-04 |
 | 10.1.4. Shared core for host and image | v2.0 | 4/4 | Complete    | 2026-12-07 |
-| 10.1.4.1. One layout for image and user install | v2.0 | 0/11 | Planned | - |
+| 10.1.4.1. One layout for image and user install | v2.0 | 11/11 | Complete    | 2026-12-14 |
 | 10.1.5. Agents and GSD through the installer | v2.0 | 0/TBD | Not started | - |
 | 10.1.6. Proxy and the user-install selfcheck | v2.0 | 0/TBD | Not started | - |
 | 10.1.7. User install proven in a vanilla Ubuntu container | v2.0 | 0/TBD | Not started | - |
@@ -582,3 +582,13 @@ Phases execute in numeric order: 6 → 7 → 8 → 9 → 10 → 11
 - [ ] Bake `ffmpeg` and `piper-tts` into the image, pinned; Piper in its own venv under the image home so it never clashes with a project's `.venv`.
 - [ ] Keep `sbx-claude` small and add an opt-in tool layer (a second image or a build option) for heavy or project-specific tools.
 - [ ] Gather other missing tools before planning, so one phase covers them together.
+
+### Phase 999.4: Split the integration scenario helpers (BACKLOG)
+
+**Goal:** `tests/integration/scenario_helpers.py` (528 lines) holds one topic per file again, so a scenario author finds a helper by its kind.
+**Source:** review of PR #80 (step a of 10.1.4.1)
+**Deferred at:** 2026-12-12
+**Why:** it mixes three topics: running commands (`run_timeout`, `run_streamed`, process groups), Docker calls (`docker_exec`, `inspect_container`, ...) and throwaway sandboxes. The other long files were reviewed and left as they are (one topic each).
+**Options:**
+- [ ] Move the Docker calls into `tests/integration/docker_helpers.py`; keep the command runners and `step()` in `scenario_helpers.py`.
+- [ ] Also move the throwaway sandboxes into their own module if they keep growing.

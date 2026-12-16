@@ -2,20 +2,20 @@
 gsd_state_version: "1.0"
 milestone: v2.0
 milestone_name: Simple tooling
-current_phase: 10.1.4.1
-current_phase_name: One layout for image and user install
+current_phase: 10.1.5
+current_phase_name: Agents and GSD through the installer
 status: planning
-stopped_at: Phase 10.1.4.1 context gathered
-last_updated: "2026-12-07T21:18:00.437Z"
-last_activity: 2026-12-07
-last_activity_desc: Phase 10.1.4 complete, transitioned to Phase 10.1.4.1
-state_head: 3c47d828ea93567ea94cdc22d11214e5f8b93bba
+stopped_at: Phase 10.1.4.1 complete, ready to plan Phase 10.1.5
+last_updated: "2026-12-14T23:43:03.246Z"
+last_activity: 2026-12-14
+last_activity_desc: Phase 10.1.4.1 complete, transitioned to Phase 10.1.5
+state_head: 88ff2ee07623c46afdb9f19c387230503c796619
 progress:
   total_phases: 19
-  completed_phases: 11
-  total_plans: 94
-  completed_plans: 94
-  percent: 58
+  completed_phases: 12
+  total_plans: 105
+  completed_plans: 105
+  percent: 71
 ---
 
 # Project State
@@ -25,19 +25,19 @@ progress:
 See: .planning/PROJECT.md (updated 2026-11-12)
 
 **Core value:** Rebuilding the image must reliably deliver new or updated tools into a project sandbox without losing the agent's login, settings, or history, and without the host mount hiding anything the image provides.
-**Current focus:** Phase 10.1.4 — Shared core for host and image
+**Current focus:** Phase 10.1.4.1 — one-layout-for-image-and-user-install
 
 ## Current Position
 
-Phase: 10.1.4.1 — One layout for image and user install
+Phase: 10.1.5 — Agents and GSD through the installer
 Plan: Not started
 Status: Ready to plan
-Last activity: 2026-12-07 — Phase 10.1.4 complete, transitioned to Phase 10.1.4.1
+Last activity: 2026-12-14 — Phase 10.1.4.1 complete, transitioned to Phase 10.1.5
 
 ## Performance Metrics
 
 **Velocity:**
-- Total plans completed: 183
+- Total plans completed: 194
 - Average duration: -
 - Total execution time: 0 hours
 
@@ -71,6 +71,7 @@ Last activity: 2026-12-07 — Phase 10.1.4 complete, transitioned to Phase 10.1.
 | 10.1.3 | 8 | - | - |
 | 10.1.3.1 | 2 | - | - |
 | 10.1.4 | 4 | - | - |
+| 10.1.4.1 | 11 | - | - |
 
 **Recent Trend:**
 - Last 5 plans: -
@@ -257,6 +258,10 @@ Last activity: 2026-12-07 — Phase 10.1.4 complete, transitioned to Phase 10.1.
 | Phase 10.1.4 P02 | 10min | 2 tasks | 7 files |
 | Phase 10.1.4 P03 | 12min | 2 tasks | 25 files |
 | Phase 10.1.4 P04 | n/a | 3 tasks | 4 files |
+| Phase 10.1.4.1 P03 | 35min | 2 tasks | 16 files |
+| Phase 10.1.4.1 P04 | 25min | 2 tasks | 22 files |
+| Phase 10.1.4.1 P05 | 40min | 2 tasks | 30 files |
+| Phase 10.1.4.1 P06 | 40min | 3 tasks | 54 files |
 
 ## Accumulated Context
 
@@ -507,6 +512,10 @@ Recent decisions affecting current work:
 - [Phase 10.1.4]: run_command in sbx_core catches only UsageError, SbxError, OSError and KeyboardInterrupt; a bug ends with Python's traceback
 - [Phase 10.1.4]: REPO_DIR lives in the host-only sbx/repo.py; sbx/cli.py is deleted and the host imports the plumbing from sbx_core
 - [Phase 10.1.4]: sbx_core docs follow the code; CLAUDE.md change on its own branch chore/claude-md-shared-core; host run 555 passed
+- [Phase 10.1.4.1]: Roots ENV sits below the RUN steps that use bash features: hadolint 2.15.1 stops reading SHELL after the first ENV
+- [Phase 10.1.4.1]: sbx-env.sh written by sbx-install tools; BASH_ENV plus one guarded bash.bashrc line load it; SBX_STATE_DIRS ENV dropped, init steps move to the layout in a later plan
+- [Phase 10.1.4.1]: AgentDescription holds names relative to the roots; agent libraries live in /usr/local/lib/sbx-agents on both launchers' path; each agent GSD sync step makes its own config dir
+- [Phase 10.1.4.1]: env-layout (110) compares the whole layout list; the selfcheck holds no path list of its own and paths.py is deleted; sbx-selfcheck refuses with FAIL layout when a root is missing
 
 ### Pending Todos
 
@@ -585,9 +594,9 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-12-07T21:18:00.236Z
-Stopped at: Phase 10.1.4.1 context gathered
-Resume file: .planning/phases/10.1.4.1-one-layout-for-image-and-user-install/10.1.4.1-CONTEXT.md
+Last session: 2026-12-11T08:21:37.672Z
+Stopped at: Phase 10.1.4.1 complete, ready to plan Phase 10.1.5
+Resume file: None
 
 ## Operator Next Steps
 
