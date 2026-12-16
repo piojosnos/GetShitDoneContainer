@@ -2,7 +2,8 @@
 # Plain helpers the init tests share
 # --------------------------------------------------------------------------------
 # The repo directory, step files, stand-in executables, a PATH that puts a directory
-# first, step file loading, a runner call, a temp layout and a bash environment.
+# first, step file loading, a runner call, a temp layout, our code placed in a temp
+# prefix and a bash environment.
 # --------------------------------------------------------------------------------
 
 import io
@@ -11,7 +12,9 @@ import subprocess
 from pathlib import Path
 
 import init_runner
-from sbx_core.layout import Layout, layout_value_by_name_map
+from sbx_core.layout import AGENT_CONFIG_NAME_BY_AGENT_MAP, Layout, layout_value_by_name_map
+from sbx_install.code import place_code
+from sbx_install.code_list import AGENT_CODE_ENTRY_LIST, SHARED_CODE_ENTRY_LIST, SHARED_EMPTY_DIR_NAME_LIST
 from sbx_install.env_file import write_env_file
 
 REPO_DIR = Path(__file__).resolve().parents[3]
@@ -112,6 +115,19 @@ def write_layout(tmp_path: Path) -> Layout:
     layout = Layout(tmp_path / "prefix1", tmp_path / "state1", tmp_path / "best-practices1", tmp_path / "home1")
     layout.home_dir.mkdir()
     write_env_file(layout, {"BEST_PRACTICES_REPO_URL": "url1"}, False)
+
+    return layout
+
+
+# --------------------------------------------------------------------------------
+
+def place_all_code(tmp_path: Path) -> Layout:
+    layout = Layout(tmp_path / "prefix1", tmp_path / "state1", tmp_path / "best-practices1", tmp_path / "home1")
+    output = io.StringIO()
+    place_code(REPO_DIR, layout, SHARED_CODE_ENTRY_LIST, SHARED_EMPTY_DIR_NAME_LIST, "", output)
+
+    for agent_name in AGENT_CONFIG_NAME_BY_AGENT_MAP:
+        place_code(REPO_DIR, layout, AGENT_CODE_ENTRY_LIST, [], agent_name, output)
 
     return layout
 

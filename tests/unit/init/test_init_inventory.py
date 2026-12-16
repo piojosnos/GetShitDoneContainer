@@ -2,20 +2,20 @@
 # Tests of the init step inventory
 # --------------------------------------------------------------------------------
 # They pin the merged step order of each image, the file and step name rules and
-# the Dockerfile lines that copy the steps into the image. The steps load
+# where the installer's code list puts sbx-init and the steps. The steps load
 # through the runner's own collector.
 # --------------------------------------------------------------------------------
 
 import re
 import shutil
+import stat
 from pathlib import Path
 
 import pytest
 
 import init_runner
 from agent_specs import AGENT_SPEC_BY_NAME_MAP
-from init_helpers import REPO_DIR
-from sbx_core.layout import Layout
+from init_helpers import REPO_DIR, place_all_code
 
 NAME_PATTERN = re.compile(r"^[a-z0-9]+(-[a-z0-9]+)*$")
 NAME_FILE_PATTERN = re.compile(r"^[0-9]{3}_[a-z0-9_]+\.py$")
@@ -39,12 +39,6 @@ STEP_ORDER_BY_AGENT_MAP = {
         "cursor-best-practices-links",
     ],
 }
-BASE_DOCKERFILE_LINE_LIST = [
-    "COPY --chmod=755 base/init/sbx-init ${SBX_PREFIX}/lib/sbx-init/sbx-init",
-    "COPY --chmod=644 base/init/*.py ${SBX_PREFIX}/lib/sbx-init/",
-    "COPY --chmod=644 base/init/steps/*.py ${SBX_PREFIX}/lib/sbx-init/steps/",
-    'ln -s "$SBX_PREFIX/lib/sbx-init/sbx-init" "$SBX_PREFIX/bin/sbx-init"',
-]
 
 
 # --------------------------------------------------------------------------------
@@ -77,8 +71,13 @@ def collected_name_list(tmp_path: Path, agent_name: str) -> list[str]:
 
 # --------------------------------------------------------------------------------
 
-def dockerfile_text(dir_name: str) -> str:
-    return (REPO_DIR / dir_name / "Dockerfile").read_text()
+def python_file_name_list(dir_path: Path) -> list[str]:
+    name_list = []
+
+    for python_file in sorted(dir_path.glob("*.py")):
+        name_list.append(python_file.name)
+
+    return name_list
 
 
 # --------------------------------------------------------------------------------
@@ -147,42 +146,38 @@ def test_every_step_name_is_well_formed(tmp_path, agent_name):
 
 
 # --------------------------------------------------------------------------------
-# Where the image keeps the steps
+# Where the installer puts the steps
 # --------------------------------------------------------------------------------
 
-def test_the_base_dockerfile_installs_sbx_init_and_has_no_entrypoint():
-    text = dockerfile_text("base")
+def test_the_installer_places_sbx_init_its_libraries_and_its_steps(tmp_path):
+    layout = place_all_code(tmp_path)
+    launcher = layout.init_lib_dir / "sbx-init"
+    core_name_list = python_file_name_list(layout.core_package_dir)
 
-    for line in BASE_DOCKERFILE_LINE_LIST:
-        assert line in text
-
-    assert (
-        'mkdir -p "$SBX_PREFIX/lib/sbx-init/steps" "$SBX_PREFIX/lib/sbx-agents" "$SBX_PREFIX/etc/init.d" "$SBX_AGENT_BIN_DIR"'
-        in text
-    )
-    assert "ENTRYPOINT" not in text
-
-
-# --------------------------------------------------------------------------------
-
-def test_the_shared_step_file_module_reaches_the_image_and_sbx_init_can_import_it():
-    base_text = dockerfile_text("base")
-
-    assert (REPO_DIR / "sbx_core" / "step_files.py").is_file()
-    assert "COPY --chmod=644 sbx_core/*.py ${SBX_PREFIX}/lib/sbx-core/sbx_core/" in base_text
-    assert "python3 -m py_compile" in base_text
-    assert '"$SBX_PREFIX"/lib/sbx-core/sbx_core/*.py' in base_text
+    assert stat.S_IMODE(launcher.stat().st_mode) == 0o755
+    assert (layout.bin_dir / "sbx-init").is_symlink()
+    assert (layout.bin_dir / "sbx-init").resolve() == launcher.resolve()
+    assert python_file_name_list(layout.init_lib_dir) == python_file_name_list(REPO_DIR / "base" / "init")
+    assert python_file_name_list(layout.init_steps_dir) == python_file_name_list(SHARED_STEPS_DIR)
+    assert core_name_list == python_file_name_list(REPO_DIR / "sbx_core")
+    assert "step_files.py" in core_name_list
 
 
 # --------------------------------------------------------------------------------
 
 @pytest.mark.parametrize("agent_name", ["claude", "cursor"])
-def test_each_agent_dockerfile_copies_its_own_steps(agent_name):
-    text = dockerfile_text(agent_name)
-    layout1 = Layout(Path("/prefix1"), Path("/state1"), Path("/best-practices1"), Path("/home1"))
-    relative_steps_dir = layout1.agent_steps_dir.relative_to(layout1.prefix_dir)
+def test_each_agent_part_places_its_own_steps(tmp_path, agent_name):
+    layout = place_all_code(tmp_path)
 
-    assert f"COPY --chmod=644 {agent_name}/init/*.py ${{SBX_PREFIX}}/{relative_steps_dir}/{agent_name}/" in text
+    assert python_file_name_list(layout.agent_steps_dir / agent_name) == python_file_name_list(
+        REPO_DIR / agent_name / "init"
+    )
+
+
+# --------------------------------------------------------------------------------
+
+def test_the_base_dockerfile_has_no_entrypoint():
+    assert "ENTRYPOINT" not in (REPO_DIR / "base" / "Dockerfile").read_text()
 
 
 # --------------------------------------------------------------------------------

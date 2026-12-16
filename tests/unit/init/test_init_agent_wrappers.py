@@ -9,12 +9,13 @@
 # --------------------------------------------------------------------------------
 
 import os
+import stat
 import subprocess
 from pathlib import Path
 
 import pytest
 
-from init_helpers import REPO_DIR, bash_environment, write_layout, write_stand_in
+from init_helpers import REPO_DIR, bash_environment, place_all_code, write_layout, write_stand_in
 from sbx_core.layout import ENV_FILE_MISSING_FIX_TEXT, LAYOUT_FIX_TEXT
 
 AGENT_WRAPPER_CASE_LIST = [
@@ -256,15 +257,13 @@ def test_sbx_run_agent_names_no_agent():
 
 
 # --------------------------------------------------------------------------------
-# The image puts the agent wrappers and sbx-run-agent in one directory on the PATH
+# The installer puts the agent wrappers and sbx-run-agent in one directory on the PATH
 # --------------------------------------------------------------------------------
 
-def test_the_dockerfiles_copy_the_bin_dirs_into_the_prefix_bin_dir():
-    base_text = (REPO_DIR / "base/Dockerfile").read_text()
+@pytest.mark.parametrize("command_name", ["sbx-run-agent", "sbx-claude", "sbx-cursor"])
+def test_the_installer_places_the_agent_wrappers_and_sbx_run_agent_in_the_bin_dir(tmp_path, command_name):
+    layout = place_all_code(tmp_path)
+    command_file = layout.bin_dir / command_name
 
-    assert "COPY --chmod=755 base/bin/ ${SBX_PREFIX}/bin/" in base_text
-
-    for agent_dir in ["claude", "cursor"]:
-        agent_text = (REPO_DIR / agent_dir / "Dockerfile").read_text()
-
-        assert f"COPY --chmod=755 {agent_dir}/bin/ ${{SBX_PREFIX}}/bin/" in agent_text
+    assert command_file.is_file()
+    assert stat.S_IMODE(command_file.stat().st_mode) == 0o755
