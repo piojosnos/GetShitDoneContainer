@@ -12,7 +12,6 @@ from agent_config import gsd_synced_result, login_file_result
 from environment_values import environment_values_result
 from home_links import home_links_result
 from image_ownership import image_ownership_result, image_rules_for
-from pins import pin_map_or_missing
 from protected_paths import protected_paths_result
 from sbx_core.agent_description import AgentDescription
 from sbx_core.best_practices_links import best_practices_links_result
@@ -129,28 +128,8 @@ def _image_paths_protected_check(agent: AgentDescription) -> Check:
 
 def _versions_line_check(agent: AgentDescription, environment_map: Mapping[str, str]) -> Check:
     def check_versions_line() -> CheckResult:
-        pin_name_list = []
-
-        for _, pin_name in agent.versions_field_list:
-            pin_name_list.append(pin_name)
-
         layout = layout_from_environment(environment_map)
-        pin_map, missing_result = pin_map_or_missing(pin_name_list, layout.versions_file)
 
-        if missing_result:
-            return missing_result
-
-        return versions_line_result(_versions_prefix_text(agent, pin_map), layout.tool_versions_file, layout.versions_file)
+        return versions_line_result(agent.versions_field_list, layout.tool_versions_file, layout.versions_file)
 
     return Check(f"{agent.name}-versions-line", check_versions_line)
-
-
-# --------------------------------------------------------------------------------
-
-def _versions_prefix_text(agent: AgentDescription, pin_map: dict[str, str]) -> str:
-    prefix_text = ""
-
-    for label, pin_name in agent.versions_field_list:
-        prefix_text += f"{label} {pin_map[pin_name]} | "
-
-    return prefix_text

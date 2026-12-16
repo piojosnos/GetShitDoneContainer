@@ -1,17 +1,18 @@
 # --------------------------------------------------------------------------------
 # The versions line of an image
 # --------------------------------------------------------------------------------
-# The tool-versions file holds the line a shell prints. The base fields come
-# from the pins; an agent image puts its own fields in front. The image puts this
-# file in <prefix>/lib/sbx-selfcheck/.
+# The tool-versions file holds the line a shell prints, rendered by
+# sbx_core.versions_text from the pins. The image puts this file in
+# <prefix>/lib/sbx-selfcheck/.
 # --------------------------------------------------------------------------------
 
 import platform
 from pathlib import Path
 
-from pins import jdk_version, missing_pin_result, pin_value
+from pins import missing_pin_result, pin_map_of
 from sbx_core.check_result import CheckResult, failed, one_line, passed
 from sbx_core.hints import rebuild_hint
+from sbx_core.versions_text import versions_line_text
 
 
 # --------------------------------------------------------------------------------
@@ -22,24 +23,7 @@ def expected_base_versions_text(versions_file: Path, python_version: str | None 
     if python_version is None:
         python_version = platform.python_version()
 
-    gsd_version = pin_value("GSD_CORE_VERSION", versions_file)
-    node_version = pin_value("NODE_VERSION", versions_file)
-    temurin_version = pin_value("TEMURIN_VERSION", versions_file)
-    maven_version = pin_value("MAVEN_VERSION", versions_file)
-
-    for name, value in [
-        ("GSD_CORE_VERSION", gsd_version),
-        ("NODE_VERSION", node_version),
-        ("TEMURIN_VERSION", temurin_version),
-        ("MAVEN_VERSION", maven_version),
-    ]:
-        if not value:
-            raise KeyError(name)
-
-    return (
-        f"gsd {gsd_version} | node {node_version} | jdk {jdk_version(temurin_version)}"
-        f" | mvn {maven_version} | python {python_version}"
-    )
+    return versions_line_text(pin_map_of(versions_file), [], python_version)
 
 
 # --------------------------------------------------------------------------------
@@ -47,12 +31,12 @@ def expected_base_versions_text(versions_file: Path, python_version: str | None 
 # --------------------------------------------------------------------------------
 
 def versions_line_result(
-    prefix_text: str,
+    agent_field_list: list[tuple[str, str]],
     versions_line_file: Path,
     versions_file: Path,
 ) -> CheckResult:
     try:
-        expected_line = prefix_text + expected_base_versions_text(versions_file)
+        expected_line = versions_line_text(pin_map_of(versions_file), agent_field_list, platform.python_version())
     except KeyError as e:
         return missing_pin_result(e.args[0], versions_file)
 

@@ -6,9 +6,10 @@
 
 from pathlib import Path
 
-from pins import jdk_version, pin_map_or_missing
+from pins import pin_map_or_missing
 from sbx_core.check_result import Check, CheckResult
 from sbx_core.layout import layout_from_environment
+from sbx_core.versions_text import jdk_version
 from tools import tool_result
 
 
