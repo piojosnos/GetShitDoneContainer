@@ -48,8 +48,9 @@ Each phase depends on the one before. Docker does not run in the dev sandbox, so
 - [x] **Phase 10.1.3.1: Installer diet** (INSERTED, experiment): the installer keeps its behavior with less code: no retry, no manifest, a smaller test suite (completed 2026-12-04)
 - [x] **Phase 10.1.4: Shared core for host and image** (INSERTED, experiment): one `sbx_core` package holds the code the host commands and the image programs share: one `versions.env` reader, one command plumbing (completed 2026-12-07)
 - [x] **Phase 10.1.4.1: One layout for image and user install** (INSERTED, experiment): the image and a user install share one layout: three roots, one environment list, everything sbx owns under the prefix (completed 2026-12-14)
-- [ ] **Phase 10.1.5: Agents and GSD through the installer** (INSERTED, experiment): Claude, Cursor and GSD install through the installer; a user install is one command, rerun on every workspace start
-- [ ] **Phase 10.1.6: Proxy and the user-install selfcheck** (INSERTED, experiment): proxy and root certificate support in the installer; `SBX_MODE` selects the container-only selfchecks
+- [ ] **Phase 10.1.5: Root installer for our code and GSD** (INSERTED, experiment): `sbx-install` runs as root on both layouts, puts our own code under the prefix from one list, and installs the npm packages and GSD into the prefix
+- [ ] **Phase 10.1.5.1: Agents and the user install through the installer** (INSERTED, experiment): Claude, ccusage and Cursor install through the installer with generated managed settings; a user install is `sudo sbx-install` then `sbx-init`, rerun on every workspace start
+- [ ] **Phase 10.1.6: Proxy and the user-install selfcheck** (INSERTED, experiment): proxy and root certificate support in the installer; `SBX_MODE` selects the container-only mount check
 - [ ] **Phase 10.1.7: User install proven in a vanilla Ubuntu container** (INSERTED, experiment): `host-test.sh` proves a user install on a vanilla Ubuntu container through a recreate cycle; go or no-go for the experiment
 - [ ] **Phase 10.2: OpenCode agent image** (INSERTED): a third agent image with full skills and best-practices support; may split into more phases
 - [ ] **Phase 11: CI widened**: GitHub runs the guard, builds the test images and runs the Linux-runnable checks on every PR push
@@ -490,23 +491,53 @@ Plans:
 - [x] 10.1.4.1-10-PLAN.md: tracer; `sbx-init` makes the home links and never deletes a real directory, runs on a temp layout; images drop their links; `state-owner` for the running user (wave 10)
 - [x] 10.1.4.1-11-PLAN.md: docs, `.claude/CLAUDE.md` on its own branch, dev-sandbox gate, host run, PRs after the go, planning close (wave 11, checkpoint)
 
-### Phase 10.1.5: Agents and GSD through the installer (INSERTED)
+### Phase 10.1.5: Root installer for our code and GSD (INSERTED)
 
-**Goal:** Claude Code, ccusage, the Cursor agent and GSD install through the installer into the prefix, so the agent Dockerfiles call it too. A user install is one command that also runs `sbx-init`. Rerunning it on every workspace start restores what a restart wiped (system packages) and upgrades on new pins, while the state survives.
-**Carry-in from 10.1.3:** 10.1.3 sets `ENV NPM_CONFIG_PREFIX=/usr/local` in the base Dockerfile as a stopgap, because Node moved to `/opt/sbx/tools/node` and npm's global folder would move with it (breaking the CA `npmrc` step, `gsd-tools` on `PATH`, and `readlink -f /usr/local/bin/claude` in `claude/Dockerfile`). This phase decides where npm globals finally live and removes the stopgap.
-**Carry-in from 10.1.4.1:** `claude/managed-settings.json` hard-codes the practices clone and the Claude state folder, and installs into root-owned `/etc/claude-code/`. This phase generates it from `sbx_core/layout.py` and decides where a user install puts it.
+**Goal:** `sbx-install` runs as root on both layouts (the Docker build, and `sudo` on a vanilla Ubuntu), so everything it installs is root-owned and the agent, running as the user, cannot change it. It puts our own code (`sbx_core`, `sbx-init`, the selfcheck, the commands, the agent files) under the prefix from one source-to-target list, which the Dockerfiles call instead of their `COPY` blocks. The npm packages and GSD install into `<prefix>/tools/<name>`, and the `NPM_CONFIG_PREFIX` stopgap goes.
+**Carry-in from 10.1.3:** the `NPM_CONFIG_PREFIX=/usr/local` stopgap (D-13).
+**Backfill:** what earlier phases built for a user-owned prefix (the installer's own `sudo` for apt, the `~/.sbx` default, the docs) moves to the root model in the first PR.
+**Scope:** see `10.1.5-CONTEXT.md`. One phase, three PRs in order: root model, our code through the installer, npm packages and GSD.
 **Requirements**: TBD
 **Depends on:** Phase 10.1.4.1
+**Plans:** 11 plans
+
+Plans:
+**PR 0, `chore/root-installer`**
+- [ ] 10.1.5-01-PLAN.md: tracer; `sbx-install` runs as root only (injected check), `/opt/sbx` default, state and clone under the `SUDO_USER` home, apt without its own sudo, one umask for the run (wave 1)
+- [ ] 10.1.5-02-PLAN.md: docs backfill, dev-sandbox gate, host run, PR after the go (wave 2, checkpoint)
+
+**PR a, `chore/installer-places-our-code`** *(after PR 0 merged)*
+- [ ] 10.1.5-03-PLAN.md: PR 0 merged checkpoint; tracer; `sbx-install code` places our files from one list (`code_list.py`), compiled, launchers linked; layout target properties; launcher finds the core in a checkout (wave 3, checkpoint)
+- [ ] 10.1.5-04-PLAN.md: refusals (links, no match, syntax error), completeness against git, rerun prune outside the shared dirs, `.dockerignore` (wave 4)
+- [ ] 10.1.5-05-PLAN.md: one versions-line renderer in `sbx_core`; the installer writes the pin record, the versions line and the two `/etc/bash.bashrc` lines (wave 5)
+- [ ] 10.1.5-06-PLAN.md: Dockerfiles run the installer from bind-mounted source and copy none of our code; guard and placement tests on the list (wave 6)
+- [ ] 10.1.5-07-PLAN.md: docs, dev-sandbox gate, host run, PR after the go (wave 7, checkpoint)
+
+**PR b, `chore/npm-packages-in-prefix`** *(after PR a merged)*
+- [ ] 10.1.5-08-PLAN.md: PR a merged checkpoint; tracer; the `NPM` tool kind with the real npm against a local registry, its own npm config, a throwaway home (wave 8, checkpoint)
+- [ ] 10.1.5-09-PLAN.md: GSD through the installer, `NPM_CONFIG_GLOBALCONFIG` replaces `NPM_CONFIG_PREFIX`, the CA `npmrc` under the prefix, the Claude npm bridge, in one commit; a real install proves the spec (wave 9)
+- [ ] 10.1.5-10-PLAN.md: docs, dev-sandbox gate, host run and a manual `SBX_CA_CERT` build, PR after the go (wave 10, checkpoint)
+
+**Close**
+- [ ] 10.1.5-11-PLAN.md: `.claude/CLAUDE.md` on its own branch and PR after the go; planning close (wave 11, checkpoint)
+
+### Phase 10.1.5.1: Agents and the user install through the installer (INSERTED)
+
+**Goal:** Claude Code, ccusage and the Cursor agent install through the installer into the prefix, so the agent Dockerfiles call it too. Each `--agent` run adds an agent, so both can live on one machine, and `sbx-env.sh` lists every installed agent. A user install is two commands, `sudo sbx-install --agent NAME --versions versions.env` then `sbx-init`, rerun on every workspace start: the rerun restores what a restart wiped (system packages) and upgrades on new pins, while the state survives.
+**Carry-in from 10.1.4.1:** `claude/managed-settings.json` hard-codes the practices clone and the Claude state folder; the installer generates it from `sbx_core/layout.py` and writes it to `/etc/claude-code/` on both layouts.
+**Scope:** see `10.1.5-CONTEXT.md` (decisions for both phases); the discussion stays short. Two PRs in order: agents, user install.
+**Requirements**: TBD
+**Depends on:** Phase 10.1.5
 **Plans:** 0 plans
 
 Plans:
-- [ ] TBD (run /gsd-discuss-phase 10.1.5 to scope it)
+- [ ] TBD (run /gsd-discuss-phase 10.1.5.1 to confirm the scope)
 
 ### Phase 10.1.6: Proxy and the user-install selfcheck (INSERTED)
 
-**Goal:** Behind a proxy, the installer honours `HTTPS_PROXY` and wires `SBX_CA_CERT` into the system store, Node, Java, pip and uv. `SBX_MODE` (`image` or `user`) selects the few container-only selfchecks (mount, image ownership, protected paths); a user install gets a prerequisites check instead, and the docs state that its tools are not root-owned.
+**Goal:** Behind a proxy, the installer honours `HTTPS_PROXY` and wires `SBX_CA_CERT` into the system store, Node, Java, pip and uv. `SBX_MODE` (`image` or `user`) selects the one container-only selfcheck (the mount); the root-ownership checks hold on both layouts, since `sbx-install` runs as root on both. A user install gets a prerequisites check instead.
 **Requirements**: TBD
-**Depends on:** Phase 10.1.5
+**Depends on:** Phase 10.1.5.1
 **Plans:** 0 plans
 
 Plans:
@@ -514,7 +545,7 @@ Plans:
 
 ### Phase 10.1.7: User install proven in a vanilla Ubuntu container (INSERTED)
 
-**Goal:** `host-test.sh` gains a scenario on a vanilla Ubuntu container that stands in for a Coder workspace: a non-root user with sudo and home on a volume. It installs, recreates the container while keeping home, reruns the installer, and proves that state and tools survive; one run is on emulated amd64. The README documents the user install. The experiment ends here with a go or no-go for merging `exp/user-install` into main.
+**Goal:** `host-test.sh` gains a scenario on a vanilla Ubuntu container that stands in for a Coder workspace: a non-root user with sudo and home on a volume. It runs `sudo sbx-install` and `sbx-init`, recreates the container while keeping home, reruns both, proves the agent cannot write under `/opt/sbx`, and proves that state and tools survive; one run is on emulated amd64. The README documents the user install. The experiment ends here with a go or no-go for merging `exp/user-install` into main.
 **Requirements**: TBD
 **Depends on:** Phase 10.1.6
 **Plans:** 0 plans
@@ -564,7 +595,8 @@ Phases execute in numeric order: 6 → 7 → 8 → 9 → 10 → 11
 | 10.1.3.1. Installer diet | v2.0 | 2/2 | Complete    | 2026-12-04 |
 | 10.1.4. Shared core for host and image | v2.0 | 4/4 | Complete    | 2026-12-07 |
 | 10.1.4.1. One layout for image and user install | v2.0 | 11/11 | Complete    | 2026-12-14 |
-| 10.1.5. Agents and GSD through the installer | v2.0 | 0/TBD | Not started | - |
+| 10.1.5. Root installer for our code and GSD | v2.0 | 0/TBD | Not started | - |
+| 10.1.5.1. Agents and the user install through the installer | v2.0 | 0/TBD | Not started | - |
 | 10.1.6. Proxy and the user-install selfcheck | v2.0 | 0/TBD | Not started | - |
 | 10.1.7. User install proven in a vanilla Ubuntu container | v2.0 | 0/TBD | Not started | - |
 | 10.2. OpenCode agent image | v2.0 | 0/TBD | Not started | - |
