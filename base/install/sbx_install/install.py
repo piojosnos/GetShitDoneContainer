@@ -7,13 +7,14 @@
 
 import os
 import platform
+import pwd
 import sys
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from functools import partial
 from pathlib import Path
 
-from sbx_core.cli import UsageError, run_command
+from sbx_core.cli import SbxError, UsageError, run_command
 from sbx_core.layout import PIN_NAME_LIST, Layout, environment_path
 from sbx_core.pins import read_pins
 from sbx_install.apt import APT_PACKAGES_FILE, install_apt_packages
@@ -35,13 +36,14 @@ _USAGE_TEXT = (
 _VALUE_OPTION_LIST = ["--prefix", "--state-dir", "--best-practices-dir", "--versions"]
 _IMAGE_OPTION = "--image"
 
-# The only defaults of the layout: where a user install puts each root under HOME.
-# The image names all three roots, so none of these applies there.
-_USER_ROOT_NAME_BY_OPTION_MAP = {
-    "--prefix": ".sbx",
+# The prefix is the same path on every layout. The state directory and the clone default
+# to a place under the home of the user who ran sudo, never under root's home.
+DEFAULT_PREFIX_DIR = Path("/opt/sbx")
+_HOME_ROOT_NAME_BY_OPTION_MAP = {
     "--state-dir": ".sbx-state",
     "--best-practices-dir": "best-practices",
 }
+_ROOT_ONLY_TEXT = "runs as root only; run it again with sudo"
 
 
 # --------------------------------------------------------------------------------
@@ -138,11 +140,36 @@ def _optional_path(value_by_option_map: dict[str, str], option: str) -> Path | N
 
 
 # --------------------------------------------------------------------------------
+# What the installer reads from the machine it runs on
+# --------------------------------------------------------------------------------
+# main binds the real machine; a test passes its own, so the root check and the home
+# lookup need neither root nor a real user.
+# --------------------------------------------------------------------------------
+
+@dataclass(frozen=True)
+class InstallContext:
+    machine: str
+    is_root: bool
+    home_dir_of: Callable[[str], Path]
+
+
+# --------------------------------------------------------------------------------
+
+def home_dir_of_user(user_name: str) -> Path:
+    try:
+        return Path(pwd.getpwnam(user_name).pw_dir)
+    except KeyError as e:
+        raise SbxError(f"SUDO_USER {user_name} is not in the password database") from e
+
+
+# --------------------------------------------------------------------------------
 # Running
 # --------------------------------------------------------------------------------
 
 def main(argument_list: list[str]) -> int:
-    return run_command(COMMAND_NAME, partial(_install, argument_list, os.environ, TOOL_SPEC_LIST))
+    context = InstallContext(platform.machine(), os.geteuid() == 0, home_dir_of_user)
+
+    return run_command(COMMAND_NAME, partial(_install, argument_list, os.environ, TOOL_SPEC_LIST, context))
 
 
 # --------------------------------------------------------------------------------
@@ -151,43 +178,77 @@ def _install(
     argument_list: list[str],
     environment_map: Mapping[str, str],
     tool_spec_list: list[ToolSpec],
+    context: InstallContext,
 ) -> None:
     request = parse_arguments(argument_list)
 
+    if not context.is_root:
+        raise SbxError(_ROOT_ONLY_TEXT)
+
     if request.run_apt:
-        install_apt_packages(APT_PACKAGES_FILE, os.geteuid() == 0)
+        install_apt_packages(APT_PACKAGES_FILE)
 
     if request.run_tools:
-        layout = _layout_of(request, environment_map)
-        install_tools(layout.prefix_dir, request.versions_file, tool_spec_list, platform.machine(), sys.stdout)
+        layout = _layout_of(request, environment_map, context.home_dir_of)
+        install_tools(layout.prefix_dir, request.versions_file, tool_spec_list, context.machine, sys.stdout)
         _write_env_file(layout, request)
 
 
 # --------------------------------------------------------------------------------
 # The env file
 # --------------------------------------------------------------------------------
-# A root the request does not give falls back to its place under HOME: the user-install
-# default.
+# The prefix defaults to /opt/sbx. A missing state directory or clone goes under the home
+# of the user who ran sudo; with no such user it is refused, never put under root's home.
 # --------------------------------------------------------------------------------
 
-def _layout_of(request: InstallRequest, environment_map: Mapping[str, str]) -> Layout:
-    home_dir = environment_path(environment_map, "HOME")
+def _layout_of(
+    request: InstallRequest,
+    environment_map: Mapping[str, str],
+    home_dir_of: Callable[[str], Path],
+) -> Layout:
+    sudo_home_dir = _sudo_home_dir(environment_map, home_dir_of)
     given_dir_by_option_map = {
-        "--prefix": request.prefix_dir,
         "--state-dir": request.state_dir,
         "--best-practices-dir": request.best_practices_dir,
     }
-    root_dir_list = []
+    root_dir_list = [_absolute_or(request.prefix_dir, DEFAULT_PREFIX_DIR)]
 
-    for option, user_name in _USER_ROOT_NAME_BY_OPTION_MAP.items():
+    for option, home_name in _HOME_ROOT_NAME_BY_OPTION_MAP.items():
         given_dir = given_dir_by_option_map[option]
 
-        if given_dir is None:
-            root_dir_list.append(home_dir / user_name)
-        else:
+        if given_dir is not None:
             root_dir_list.append(given_dir.absolute())
+        elif sudo_home_dir is not None:
+            root_dir_list.append(sudo_home_dir / home_name)
+        else:
+            raise SbxError(
+                f"{option} is not given and there is no sudo user; "
+                f"give {option} or run sbx-install through sudo from your own user"
+            )
+
+    home_dir = sudo_home_dir or environment_path(environment_map, "HOME")
 
     return Layout(root_dir_list[0], root_dir_list[1], root_dir_list[2], home_dir)
+
+
+# --------------------------------------------------------------------------------
+
+def _absolute_or(given_dir: Path | None, default_dir: Path) -> Path:
+    if given_dir is None:
+        return default_dir
+
+    return given_dir.absolute()
+
+
+# --------------------------------------------------------------------------------
+
+def _sudo_home_dir(environment_map: Mapping[str, str], home_dir_of: Callable[[str], Path]) -> Path | None:
+    user_name = environment_map.get("SUDO_USER", "")
+
+    if user_name in ("", "root"):
+        return None
+
+    return home_dir_of(user_name)
 
 
 # --------------------------------------------------------------------------------

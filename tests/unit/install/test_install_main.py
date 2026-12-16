@@ -1,20 +1,24 @@
 # --------------------------------------------------------------------------------
 # Tests of the sbx-install command line
 # --------------------------------------------------------------------------------
-# The argument contract, and the launcher run as a real process: staged in the image
-# layout in a temp directory, under the isolated interpreter the image uses.
+# The argument contract, the root gate and the defaults, and the launcher run as a real
+# process: staged in the image layout in a temp directory, under the isolated interpreter
+# the image uses. The root check is a parameter, so these run as a normal user.
 # --------------------------------------------------------------------------------
 
+import os
 import shutil
 import subprocess
 from pathlib import Path
 
 import pytest
 
-from install_helpers import REPO_DIR
+from install_helpers import REPO_DIR, HomeLookup, install_context
 from sbx_core.cli import SbxError
+from sbx_core.layout import Layout
 from sbx_install import install
 from sbx_install.install import InstallRequest
+from sbx_install.tool_specs import TOOL_SPEC_LIST
 
 _USAGE_LINE = (
     "Usage: sbx-install apt | sbx-install [tools] [--prefix DIR] [--state-dir DIR] "
@@ -75,28 +79,105 @@ def test_each_command_form_gives_its_request(argument_list, expected_request):
 
 # --------------------------------------------------------------------------------
 
-def test_install_without_roots_writes_the_env_file_under_the_user_install_defaults(tmp_path, capsys):
-    home1 = tmp_path / "home1"
+def test_a_user_other_than_root_is_refused_and_nothing_is_made(tmp_path):
     versions1 = write_versions(tmp_path, f"BEST_PRACTICES_REPO_URL={_URL1}\n")
+    home1 = tmp_path / "home1"
+    prefix1 = tmp_path / "prefix1"
+    state1 = tmp_path / "state1"
+    practices1 = tmp_path / "practices1"
 
-    install._install(["tools", "--versions", str(versions1)], {"HOME": str(home1)}, [])
+    with pytest.raises(SbxError) as error1:
+        install._install(
+            [
+                "tools",
+                "--prefix",
+                str(prefix1),
+                "--state-dir",
+                str(state1),
+                "--best-practices-dir",
+                str(practices1),
+                "--versions",
+                str(versions1),
+            ],
+            {"HOME": str(home1)},
+            [],
+            install_context(home1, is_root=False),
+        )
 
-    env_file1 = home1 / ".sbx" / "etc" / "sbx-env.sh"
-    text = env_file1.read_text(encoding="utf-8")
+    assert str(error1.value) == "runs as root only; run it again with sudo"
 
-    assert capsys.readouterr().out == f"wrote {env_file1}\n"
-    assert f"export SBX_PREFIX={home1}/.sbx\n" in text
-    assert f"export SBX_STATE_DIR={home1}/.sbx-state\n" in text
-    assert f"export SBX_BEST_PRACTICES_DIR={home1}/best-practices\n" in text
-    assert f"export BEST_PRACTICES_REPO_URL={_URL1}\n" in text
-    assert "LANG" not in text
+    for path1 in [home1, prefix1, state1, practices1]:
+        assert not path1.exists(), path1
+
+
+# --------------------------------------------------------------------------------
+
+def test_a_missing_state_dir_and_clone_go_under_the_home_of_the_sudo_user():
+    lookup1 = HomeLookup(Path("/home1"))
+    request1 = install.parse_arguments(["tools", "--versions", "f1"])
+
+    layout1 = install._layout_of(request1, {"SUDO_USER": "user1", "HOME": "/root1"}, lookup1.home_dir_of)
+
+    assert layout1 == Layout(
+        Path("/opt/sbx"),
+        Path("/home1/.sbx-state"),
+        Path("/home1/best-practices"),
+        Path("/home1"),
+    )
+    assert lookup1.user_name_list == ["user1"]
+
+
+# --------------------------------------------------------------------------------
+
+@pytest.mark.parametrize(
+    "environment_map",
+    [{"HOME": "/root1"}, {"SUDO_USER": "", "HOME": "/root1"}, {"SUDO_USER": "root", "HOME": "/root1"}],
+    ids=["unset", "empty", "root"],
+)
+def test_a_missing_state_dir_without_a_sudo_user_is_refused_and_names_the_option(environment_map):
+    lookup1 = HomeLookup(Path("/home1"))
+    request1 = install.parse_arguments(["tools", "--versions", "f1"])
+
+    with pytest.raises(SbxError) as error1:
+        install._layout_of(request1, environment_map, lookup1.home_dir_of)
+
+    assert "--state-dir" in str(error1.value)
+    assert "sudo" in str(error1.value)
+    assert lookup1.user_name_list == []
+
+
+# --------------------------------------------------------------------------------
+
+def test_the_two_given_dirs_without_a_sudo_user_ask_no_home_lookup():
+    lookup1 = HomeLookup(Path("/home1"))
+    request1 = install.parse_arguments(
+        ["tools", "--state-dir", "/state1", "--best-practices-dir", "/practices1", "--versions", "f1"]
+    )
+
+    layout1 = install._layout_of(request1, {"HOME": "/root1"}, lookup1.home_dir_of)
+
+    assert layout1 == Layout(Path("/opt/sbx"), Path("/state1"), Path("/practices1"), Path("/root1"))
+    assert lookup1.user_name_list == []
+
+
+# --------------------------------------------------------------------------------
+
+def test_a_sudo_user_missing_from_the_password_database_is_refused_by_name():
+    with pytest.raises(SbxError) as error1:
+        install.home_dir_of_user("sbx-no-such-user1")
+
+    assert "sbx-no-such-user1" in str(error1.value)
+    assert "password database" in str(error1.value)
 
 
 # --------------------------------------------------------------------------------
 
 def test_install_with_the_three_roots_and_image_writes_under_the_given_prefix_with_the_shell_settings(tmp_path):
     versions1 = write_versions(tmp_path, f"BEST_PRACTICES_REPO_URL={_URL1}\n")
+    home1 = tmp_path / "home1"
     prefix1 = tmp_path / "prefix1"
+    state1 = tmp_path / "state1"
+    practices1 = tmp_path / "practices1"
 
     install._install(
         [
@@ -104,39 +185,60 @@ def test_install_with_the_three_roots_and_image_writes_under_the_given_prefix_wi
             "--prefix",
             str(prefix1),
             "--state-dir",
-            str(tmp_path / "state1"),
+            str(state1),
             "--best-practices-dir",
-            str(tmp_path / "practices1"),
+            str(practices1),
             "--image",
             "--versions",
             str(versions1),
         ],
-        {"HOME": str(tmp_path / "home1")},
+        {"HOME": str(home1)},
         [],
+        install_context(home1),
     )
 
     text = (prefix1 / "etc" / "sbx-env.sh").read_text(encoding="utf-8")
 
-    assert f"export SBX_STATE_DIR={tmp_path}/state1\n" in text
+    assert f"export SBX_STATE_DIR={state1}\n" in text
     assert "export LANG=C.UTF-8\n" in text
-    assert not (tmp_path / "home1" / ".sbx").exists()
+
+    for path1 in [home1, state1, practices1]:
+        assert not path1.exists(), path1
 
 
 # --------------------------------------------------------------------------------
 
-def test_a_versions_file_without_the_practices_url_refuses_and_writes_no_env_file(tmp_path):
+def test_a_versions_file_without_the_node_pin_refuses_and_writes_nothing(tmp_path):
     versions1 = write_versions(tmp_path, "")
+    home1 = tmp_path / "home1"
+    prefix1 = tmp_path / "prefix1"
 
     with pytest.raises(SbxError) as error1:
-        install._install(["tools", "--versions", str(versions1)], {"HOME": str(tmp_path / "home1")}, [])
+        install._install(
+            [
+                "tools",
+                "--prefix",
+                str(prefix1),
+                "--state-dir",
+                str(tmp_path / "state1"),
+                "--best-practices-dir",
+                str(tmp_path / "practices1"),
+                "--versions",
+                str(versions1),
+            ],
+            {"HOME": str(home1)},
+            TOOL_SPEC_LIST,
+            install_context(home1),
+        )
 
-    assert str(error1.value) == f"BEST_PRACTICES_REPO_URL is not in {versions1}"
-    assert not (tmp_path / "home1" / ".sbx" / "etc").exists()
+    assert str(error1.value) == f"NODE_VERSION is not in {versions1}"
+    assert not prefix1.exists()
 
 
 # --------------------------------------------------------------------------------
 
-def test_the_launcher_in_the_image_layout_imports_the_core_and_names_a_missing_pin(tmp_path):
+@pytest.mark.skipif(os.geteuid() == 0, reason="the launcher is refused only for a user other than root")
+def test_the_launcher_in_the_image_layout_refuses_a_user_other_than_root_with_one_line(tmp_path):
     empty_file1 = tmp_path / "empty1.env"
     empty_file1.write_text("", encoding="utf-8")
     prefix1 = tmp_path / "prefix1"
@@ -154,12 +256,14 @@ def test_the_launcher_in_the_image_layout_imports_the_core_and_names_a_missing_p
             str(empty_file1),
         ],
         cwd=tmp_path,
+        env={"PATH": "/usr/bin:/bin", "HOME": str(tmp_path / "home1")},
+        stdin=subprocess.DEVNULL,
         capture_output=True,
         text=True,
     )
 
     assert result.returncode == 1
-    assert result.stderr == f"sbx-install: NODE_VERSION is not in {empty_file1}\n"
+    assert result.stderr == "sbx-install: runs as root only; run it again with sudo\n"
     assert "Traceback" not in result.stderr
     assert not prefix1.exists()
 
