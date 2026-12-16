@@ -16,6 +16,7 @@ from guard_helpers import (
     relative_name,
 )
 from sbx_core.layout import ROOT_NAME_LIST, Layout
+from sbx_install import install
 
 _BASH_ENV_NAME = "BASH_ENV"
 _IMAGE_ROOT_BY_NAME_MAP = {
@@ -57,7 +58,8 @@ def test_the_dockerfiles_set_only_the_three_roots_and_bash_env():
 # --------------------------------------------------------------------------------
 # Everything else in a Dockerfile, comments included, says $SBX_PREFIX, $SBX_STATE_DIR
 # or $SBX_BEST_PRACTICES_DIR. The linter runner in the guard helpers names the prefix
-# bin directory once; it must follow the base ENV.
+# bin directory once; it must follow the base ENV. The prefix is the same path on both
+# layouts, so the installer's default prefix must equal the base ENV one.
 # --------------------------------------------------------------------------------
 
 def test_the_roots_are_written_once():
@@ -79,6 +81,12 @@ def test_the_roots_are_written_once():
 
     if _LINTER_IMAGE_BIN_DIR != f"{_IMAGE_ROOT_BY_NAME_MAP['SBX_PREFIX']}/bin":
         problem_list.append(f"guard_helpers.py: _LINTER_IMAGE_BIN_DIR is {_LINTER_IMAGE_BIN_DIR}, not the prefix bin directory")
+
+    if install.DEFAULT_PREFIX_DIR != Path(_IMAGE_ROOT_BY_NAME_MAP["SBX_PREFIX"]):
+        problem_list.append(
+            f"sbx_install/install.py: DEFAULT_PREFIX_DIR is {install.DEFAULT_PREFIX_DIR}, "
+            f"not the image SBX_PREFIX {_IMAGE_ROOT_BY_NAME_MAP['SBX_PREFIX']}"
+        )
 
     assert not problem_list, "\n".join(problem_list)
 

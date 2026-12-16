@@ -289,33 +289,6 @@ def test_bad_input_stops_before_any_download_and_names_what_is_wrong(
 
 # --------------------------------------------------------------------------------
 
-def test_a_tight_umask_still_gives_directories_mode_755(tmp_path, prefix1, file_server):
-    archive1 = write_tool_archive(file_server.www_dir / "tool1-1.0.0-arm64.tar.gz", "tool1-1.0.0", "1.0.0")
-    versions1 = write_versions(
-        tmp_path / "versions1.env",
-        ["TOOL1_VERSION=1.0.0", f"TOOL1_SHA256_ARM64={sha256_of(archive1)}"],
-    )
-    original_umask = os.umask(0o077)
-
-    try:
-        install_tools(prefix1, versions1, [tool_spec1(file_server.base_url)], MACHINE1, io.StringIO())
-        umask_after_call = os.umask(0o077)
-    finally:
-        os.umask(original_umask)
-
-    assert umask_after_call == 0o077
-
-    for dir_path in [
-        prefix1 / "bin",
-        prefix1 / "tools",
-        prefix1 / "tools" / "tool1",
-        prefix1 / "tools" / "tool1" / "bin",
-    ]:
-        assert stat.S_IMODE(dir_path.stat().st_mode) == 0o755, dir_path
-
-
-# --------------------------------------------------------------------------------
-
 def test_a_bare_binary_lands_in_its_own_tool_dir_with_mode_755(tmp_path, prefix1, file_server):
     binary1 = write_stand_in_file(file_server.www_dir / "tool2-2.0.0-arm64", "tool2 2.0.0")
     binary1.chmod(0o644)

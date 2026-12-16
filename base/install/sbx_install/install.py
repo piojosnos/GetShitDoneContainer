@@ -45,6 +45,11 @@ _HOME_ROOT_NAME_BY_OPTION_MAP = {
 }
 _ROOT_ONLY_TEXT = "runs as root only; run it again with sudo"
 
+# One umask for the whole run: tarfile's data filter and npm leave the mode of what they
+# make to the umask. A root-owned directory of mode 700 locks the user out, and a umask
+# of 000 would let anyone write.
+_INSTALL_UMASK = 0o022
+
 
 # --------------------------------------------------------------------------------
 # The arguments
@@ -185,6 +190,22 @@ def _install(
     if not context.is_root:
         raise SbxError(_ROOT_ONLY_TEXT)
 
+    caller_umask = os.umask(_INSTALL_UMASK)
+
+    try:
+        _run_request(request, environment_map, tool_spec_list, context)
+    finally:
+        os.umask(caller_umask)
+
+
+# --------------------------------------------------------------------------------
+
+def _run_request(
+    request: InstallRequest,
+    environment_map: Mapping[str, str],
+    tool_spec_list: list[ToolSpec],
+    context: InstallContext,
+) -> None:
     if request.run_apt:
         install_apt_packages(APT_PACKAGES_FILE)
 

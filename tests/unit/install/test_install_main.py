@@ -8,12 +8,21 @@
 
 import os
 import shutil
+import stat
 import subprocess
 from pathlib import Path
 
 import pytest
 
-from install_helpers import REPO_DIR, HomeLookup, install_context
+from install_helpers import (
+    MACHINE1,
+    REPO_DIR,
+    HomeLookup,
+    install_context,
+    sha256_of,
+    tool_spec1,
+    write_tool_archive,
+)
 from sbx_core.cli import SbxError
 from sbx_core.layout import Layout
 from sbx_install import install
@@ -237,6 +246,57 @@ def test_a_versions_file_without_the_node_pin_refuses_and_writes_nothing(tmp_pat
 
 # --------------------------------------------------------------------------------
 
+def test_a_tight_umask_still_gives_directories_mode_755_and_comes_back(tmp_path, file_server):
+    versions1, prefix1, argument_list = stage_tool_run(tmp_path, file_server)
+    home1 = tmp_path / "home1"
+    original_umask = os.umask(0o077)
+
+    try:
+        install._install(argument_list, {"HOME": str(home1)}, [tool_spec1(file_server.base_url)], install_context(home1))
+        umask_after_call = os.umask(0o077)
+    finally:
+        os.umask(original_umask)
+
+    assert umask_after_call == 0o077
+
+    for dir_path in [
+        prefix1 / "bin",
+        prefix1 / "tools",
+        prefix1 / "tools" / "tool1",
+        prefix1 / "tools" / "tool1" / "bin",
+        prefix1 / "etc",
+    ]:
+        assert stat.S_IMODE(dir_path.stat().st_mode) == 0o755, dir_path
+
+
+# --------------------------------------------------------------------------------
+
+def test_a_loose_umask_leaves_nothing_writable_by_group_or_others(tmp_path, file_server):
+    versions1, prefix1, argument_list = stage_tool_run(tmp_path, file_server)
+    home1 = tmp_path / "home1"
+    original_umask = os.umask(0o000)
+
+    try:
+        install._install(argument_list, {"HOME": str(home1)}, [tool_spec1(file_server.base_url)], install_context(home1))
+    finally:
+        os.umask(original_umask)
+
+    path_list = [prefix1] + list(prefix1.rglob("*"))
+    loose_path_list = []
+
+    for path1 in path_list:
+        if path1.is_symlink():
+            continue
+
+        if stat.S_IMODE(path1.stat().st_mode) & 0o022:
+            loose_path_list.append(path1)
+
+    assert len(path_list) > 5
+    assert loose_path_list == []
+
+
+# --------------------------------------------------------------------------------
+
 @pytest.mark.skipif(os.geteuid() == 0, reason="the launcher is refused only for a user other than root")
 def test_the_launcher_in_the_image_layout_refuses_a_user_other_than_root_with_one_line(tmp_path):
     empty_file1 = tmp_path / "empty1.env"
@@ -270,6 +330,30 @@ def test_the_launcher_in_the_image_layout_refuses_a_user_other_than_root_with_on
 
 # --------------------------------------------------------------------------------
 # TDL
+# --------------------------------------------------------------------------------
+
+def stage_tool_run(tmp_path: Path, file_server) -> tuple[Path, Path, list[str]]:
+    archive1 = write_tool_archive(file_server.www_dir / "tool1-1.0.0-arm64.tar.gz", "tool1-1.0.0", "1.0.0")
+    versions1 = write_versions(
+        tmp_path,
+        f"BEST_PRACTICES_REPO_URL={_URL1}\nTOOL1_VERSION=1.0.0\nTOOL1_SHA256_ARM64={sha256_of(archive1)}\n",
+    )
+    prefix1 = tmp_path / "prefix1"
+    argument_list = [
+        "tools",
+        "--prefix",
+        str(prefix1),
+        "--state-dir",
+        str(tmp_path / "state1"),
+        "--best-practices-dir",
+        str(tmp_path / "practices1"),
+        "--versions",
+        str(versions1),
+    ]
+
+    return versions1, prefix1, argument_list
+
+
 # --------------------------------------------------------------------------------
 
 def write_versions(tmp_path: Path, text: str) -> Path:

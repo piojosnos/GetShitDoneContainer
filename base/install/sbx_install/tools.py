@@ -30,7 +30,6 @@ from sbx_install.tool_specs import ARCH_BY_MACHINE_MAP, ToolKind, ToolSpec
 TOOLS_DIR_NAME = "tools"
 BIN_DIR_NAME = "bin"
 _DIR_MODE = 0o755
-_INSTALL_UMASK = 0o022
 _VERIFY_TIMEOUT_SECONDS = 60
 _VERSION_EXTRA_CHARS = "._+-"
 
@@ -50,28 +49,8 @@ class ToolPin:
 # --------------------------------------------------------------------------------
 # The steps
 # --------------------------------------------------------------------------------
-# The data filter of tarfile leaves the mode of a directory to the umask, and a
-# directory of mode 700 owned by root would lock the sandbox user out of a tool.
-# --------------------------------------------------------------------------------
 
 def install_tools(
-    prefix_dir: Path,
-    versions_file: Path,
-    tool_spec_list: list[ToolSpec],
-    machine: str,
-    output: TextIO,
-) -> None:
-    caller_umask = os.umask(_INSTALL_UMASK)
-
-    try:
-        _install_pinned_tools(prefix_dir, versions_file, tool_spec_list, machine, output)
-    finally:
-        os.umask(caller_umask)
-
-
-# --------------------------------------------------------------------------------
-
-def _install_pinned_tools(
     prefix_dir: Path,
     versions_file: Path,
     tool_spec_list: list[ToolSpec],
