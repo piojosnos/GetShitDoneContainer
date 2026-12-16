@@ -7,6 +7,7 @@
 
 import io
 import os
+import shutil
 import stat
 import subprocess
 from pathlib import Path
@@ -217,16 +218,101 @@ def test_an_entry_has_mode_755_exactly_when_git_tracks_its_files_as_executable()
 
 
 # --------------------------------------------------------------------------------
+
+def test_a_rerun_gives_the_same_tree_and_the_same_line(tmp_path, capsys):
+    prefix1 = place_part(tmp_path, [])
+    first_out = capsys.readouterr().out
+    first_map = placed_tree_map(prefix1)
+
+    place_part(tmp_path, [])
+
+    assert capsys.readouterr().out == first_out
+    assert placed_tree_map(prefix1) == first_map
+
+
+# --------------------------------------------------------------------------------
+
+def test_a_rerun_removes_a_step_the_checkout_dropped_and_keeps_other_files_in_bin(tmp_path):
+    checkout1 = copy_checkout(tmp_path)
+    prefix1 = place_part(tmp_path, [], checkout1)
+    (checkout1 / "base" / "init" / "steps" / "020_home_links.py").unlink()
+    (prefix1 / "bin" / "extra1").write_text("extra1\n", encoding="utf-8")
+
+    place_part(tmp_path, [], checkout1)
+
+    assert (prefix1 / "lib" / "sbx-init" / "steps" / "010_state_dirs.py").is_file()
+    assert not (prefix1 / "lib" / "sbx-init" / "steps" / "020_home_links.py").exists()
+    assert (prefix1 / "bin" / "extra1").read_text(encoding="utf-8") == "extra1\n"
+
+
+# --------------------------------------------------------------------------------
+
+def test_placing_one_agent_again_keeps_the_other_agents_files(tmp_path):
+    prefix1 = place_part(tmp_path, ["--agent", "claude"])
+    place_part(tmp_path, ["--agent", "cursor"])
+    cursor_steps_map = placed_tree_map(prefix1 / "etc" / "init.d" / "cursor")
+
+    place_part(tmp_path, ["--agent", "claude"])
+
+    assert (prefix1 / "lib" / "sbx-agents" / "cursor_shared.py").is_file()
+    assert (prefix1 / "bin" / "sbx-cursor").is_file()
+    assert cursor_steps_map
+    assert placed_tree_map(prefix1 / "etc" / "init.d" / "cursor") == cursor_steps_map
+
+
+# --------------------------------------------------------------------------------
+
+def test_a_rerun_of_one_agent_removes_its_dropped_step_and_leaves_the_other_agent(tmp_path):
+    checkout1 = copy_checkout(tmp_path)
+    prefix1 = place_part(tmp_path, ["--agent", "claude"], checkout1)
+    place_part(tmp_path, ["--agent", "cursor"], checkout1)
+    cursor_steps_map = placed_tree_map(prefix1 / "etc" / "init.d" / "cursor")
+    (checkout1 / "claude" / "init" / "050_gsd_sync.py").unlink()
+
+    place_part(tmp_path, ["--agent", "claude"], checkout1)
+
+    assert (prefix1 / "etc" / "init.d" / "claude" / "030_home_links.py").is_file()
+    assert not (prefix1 / "etc" / "init.d" / "claude" / "050_gsd_sync.py").exists()
+    assert placed_tree_map(prefix1 / "etc" / "init.d" / "cursor") == cursor_steps_map
+
+
+# --------------------------------------------------------------------------------
+
+def test_a_loose_umask_leaves_no_placed_code_writable_by_group_or_others(tmp_path):
+    original_umask = os.umask(0o000)
+
+    try:
+        prefix1 = place_part(tmp_path, [])
+    finally:
+        os.umask(original_umask)
+
+    path_list = [prefix1] + list(prefix1.rglob("*"))
+    wrong_mode_list = []
+
+    for path1 in path_list:
+        if path1.is_symlink():
+            continue
+
+        mode = stat.S_IMODE(path1.stat().st_mode)
+
+        if mode & 0o022 or (path1.is_dir() and mode != 0o755):
+            wrong_mode_list.append(f"{path1}: {mode:o}")
+
+    assert len(path_list) > 5
+    assert wrong_mode_list == []
+
+
+# --------------------------------------------------------------------------------
 # TDL
 # --------------------------------------------------------------------------------
 
-def place_part(tmp_path: Path, agent_argument_list: list[str]) -> Path:
+def place_part(tmp_path: Path, agent_argument_list: list[str], checkout_dir: Path = REPO_DIR) -> Path:
     home1 = tmp_path / "home1"
     prefix1 = tmp_path / "prefix1"
     argument_list = [
         "code",
         "--from",
-        str(REPO_DIR),
+        str(checkout_dir),
         "--prefix",
         str(prefix1),
         "--state-dir",
@@ -337,3 +423,14 @@ def listed_mode_by_name_map() -> dict[str, int]:
                 mode_by_name_map[source_file.relative_to(REPO_DIR).as_posix()] = entry.mode
 
     return mode_by_name_map
+
+
+# --------------------------------------------------------------------------------
+
+def copy_checkout(tmp_path: Path) -> Path:
+    checkout1 = tmp_path / "checkout1"
+
+    for dir_name in _CHECKOUT_DIR_NAME_LIST:
+        shutil.copytree(REPO_DIR / dir_name, checkout1 / dir_name, ignore=shutil.ignore_patterns("__pycache__"))
+
+    return checkout1

@@ -21,6 +21,10 @@ _PYTHON_SUFFIX = ".py"
 _SHARED_PART_NAME = "shared"
 _REGULAR_ONLY_TEXT = "sbx-install copies regular files only"
 
+# The tools' links and every agent's wrapper share the bin directory, and every agent's
+# description shares the agents library, so a file there no list places stays.
+_SHARED_TARGET_NAME_LIST = ["bin_dir", "agents_lib_dir"]
+
 
 # --------------------------------------------------------------------------------
 # One file to place
@@ -51,6 +55,7 @@ def place_code(
 ) -> None:
     code_file_list = _compiled_file_list(checkout_dir, layout, entry_list, agent_name)
     _write_code(code_file_list, layout, empty_dir_name_list)
+    _remove_stale_files(code_file_list, layout, entry_list, agent_name)
     part_name = agent_name or _SHARED_PART_NAME
     print(f"placed the {part_name} code: {len(code_file_list)} files", file=output)
 
@@ -77,11 +82,7 @@ def _compiled_file_list(
 
 def _entry_file_list(checkout_dir: Path, layout: Layout, entry: CodeEntry, agent_name: str) -> list[_CodeFile]:
     pattern = entry.source_pattern.format(agent=agent_name)
-    target_dir = getattr(layout, entry.target_name)
-
-    if entry.in_agent_dir:
-        target_dir = target_dir / agent_name
-
+    target_dir = _target_dir(layout, entry, agent_name)
     source_file_list = sorted(checkout_dir.glob(pattern))
 
     if not source_file_list:
@@ -99,6 +100,17 @@ def _entry_file_list(checkout_dir: Path, layout: Layout, entry: CodeEntry, agent
         code_file_list.append(_CodeFile(source_file, target_dir / source_file.name, content, entry.mode, entry.launcher))
 
     return code_file_list
+
+
+# --------------------------------------------------------------------------------
+
+def _target_dir(layout: Layout, entry: CodeEntry, agent_name: str) -> Path:
+    target_dir = getattr(layout, entry.target_name)
+
+    if entry.in_agent_dir:
+        return target_dir / agent_name
+
+    return target_dir
 
 
 # --------------------------------------------------------------------------------
@@ -159,3 +171,44 @@ def _link_launchers(code_file_list: list[_CodeFile], layout: Layout) -> None:
 
         layout.bin_dir.mkdir(mode=_DIR_MODE, parents=True, exist_ok=True)
         ensure_link(layout.bin_dir / code_file.target_file.name, code_file.target_file)
+
+
+# --------------------------------------------------------------------------------
+# Step three: remove the files this run's entries no longer place
+# --------------------------------------------------------------------------------
+# Only regular files directly in a target directory go; a link or a subdirectory stays.
+# --------------------------------------------------------------------------------
+
+def _remove_stale_files(
+    code_file_list: list[_CodeFile],
+    layout: Layout,
+    entry_list: list[CodeEntry],
+    agent_name: str,
+) -> None:
+    placed_file_set = set()
+
+    for code_file in code_file_list:
+        placed_file_set.add(code_file.target_file)
+
+    for target_dir in _own_target_dir_list(layout, entry_list, agent_name):
+        for path in sorted(target_dir.iterdir()):
+            if path.is_symlink() or not path.is_file() or path in placed_file_set:
+                continue
+
+            path.unlink()
+
+
+# --------------------------------------------------------------------------------
+
+def _own_target_dir_list(layout: Layout, entry_list: list[CodeEntry], agent_name: str) -> list[Path]:
+    target_dir_list = []
+
+    for entry in entry_list:
+        target_dir = _target_dir(layout, entry, agent_name)
+
+        if entry.target_name in _SHARED_TARGET_NAME_LIST or target_dir in target_dir_list:
+            continue
+
+        target_dir_list.append(target_dir)
+
+    return target_dir_list
