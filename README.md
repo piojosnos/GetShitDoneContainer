@@ -173,11 +173,17 @@ Three roots hold every path. `sbx_core/layout.py` derives each other path and va
 
 | Root | Holds | Image | User install |
 |---|---|---|---|
-| `SBX_PREFIX` | tools and our own code; safe to delete and reinstall | `/opt/sbx` | `~/.sbx` |
+| `SBX_PREFIX` | tools and our own code; safe to delete and reinstall | `/opt/sbx` | `/opt/sbx` |
 | `SBX_STATE_DIR` | logins, history, caches the agents write | `/home/sandbox/workspace/state` | `~/.sbx-state` |
 | `SBX_BEST_PRACTICES_DIR` | the best-practices clone | `/home/sandbox/workspace/best-practices` | `~/best-practices` |
 
-- `sbx-install` writes every path and variable into `<prefix>/etc/sbx-env.sh`, with the three roots in it. Only the installer has defaults (the user-install column).
+For a user install, `~` is the home of the user who ran `sudo`.
+
+- `sbx-install` writes every path and variable into `<prefix>/etc/sbx-env.sh`, with the three roots in it.
+- `sbx-install` runs as root on both layouts, in the Docker build and through `sudo` for a user install, and refuses any other user. Everything it writes is root-owned and not writable by group or others, so the agent, which runs as the user, cannot change it.
+- Only the installer has defaults: the prefix `/opt/sbx`; the state directory and the clone under the home of `SUDO_USER` (from the password database, never root's home). Without `SUDO_USER`, give `--state-dir` and `--best-practices-dir`, as the image does.
+- The installer writes only under the prefix and in system places under `/etc`. The user part (state directories, home links, GSD sync, best-practices links) is `sbx-init`, run as the user.
+- Limit: where the user has passwordless `sudo`, the agent has it too. Root ownership stops accidents, not an attacker.
 - Every bash loads that file: `BASH_ENV` for `bash -c` and scripts, `/etc/bash.bashrc` for interactive shells, and `sbx-run-agent` before an agent starts.
 - It loads once per process tree: a bash that inherits a loaded environment (`SBX_ENV_LOADED=1`) skips the file, so `NAME=value some-script` reaches the script.
 - The image sets only the three roots and `BASH_ENV` as Docker ENV. A `docker exec` that runs no bash (`sh -c`, a bare command) gets neither the variables nor `/opt/sbx/bin` on the PATH. Open a shell with `sbx-shell`, or run the command through `bash -c`.
@@ -188,7 +194,7 @@ Three roots hold every path. `sbx_core/layout.py` derives each other path and va
 Under the prefix:
 
 ```text
-/opt/sbx                      SBX_PREFIX (~/.sbx for a user install)
+/opt/sbx                      SBX_PREFIX (the same for a user install)
   bin/                        the sbx commands, the launcher links and the links of the tools; on the PATH
   lib/sbx-core/sbx_core/      the shared core
   lib/sbx-init/               sbx-init and its shared steps
