@@ -5,9 +5,10 @@
 # Usage: sbx-install apt | sbx-install [tools] [--prefix DIR] [--state-dir DIR]
 # [--best-practices-dir DIR] [--image] --versions FILE | sbx-install code
 # --from DIR [--agent NAME] [--prefix DIR] [--state-dir DIR] [--best-practices-dir
-# DIR]. The bare form runs apt, then tools; tools ends by writing
-# <prefix>/etc/sbx-env.sh; code places our files from the checkout DIR into the
-# prefix. It runs as root only: in the Docker build, or through sudo. Exit 0 when
+# DIR] --versions FILE. The bare form runs apt, then tools; tools ends by writing
+# <prefix>/etc/sbx-env.sh, the pin record and the versions line; code places our
+# files from the checkout DIR into the prefix and writes the versions line again.
+# It runs as root only: in the Docker build, or through sudo. Exit 0 when
 # it worked, 1 when it failed, 2 for a usage error, 130 when the run was
 # interrupted. The image puts this launcher in <prefix>/lib/sbx-install/ and links
 # it at <prefix>/bin/sbx-install.

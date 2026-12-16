@@ -1,8 +1,8 @@
 # --------------------------------------------------------------------------------
 # sbx-install: reads the arguments and runs the subcommand
 # --------------------------------------------------------------------------------
-# The launcher calls main; apt.py, tools.py, env_file.py and code.py hold the work. The
-# image puts this file in <prefix>/lib/sbx-install/sbx_install/.
+# The launcher calls main; apt.py, tools.py, env_file.py, code.py and versions_files.py
+# hold the work. The image puts this file in <prefix>/lib/sbx-install/sbx_install/.
 # --------------------------------------------------------------------------------
 
 import os
@@ -24,6 +24,7 @@ from sbx_install.env_file import write_env_file
 from sbx_install.pins import required_pin
 from sbx_install.tool_specs import TOOL_SPEC_LIST, ToolSpec
 from sbx_install.tools import install_tools
+from sbx_install.versions_files import write_versions_line, write_versions_record
 
 
 # --------------------------------------------------------------------------------
@@ -34,10 +35,10 @@ COMMAND_NAME = "sbx-install"
 _USAGE_TEXT = (
     "apt | sbx-install [tools] [--prefix DIR] [--state-dir DIR] [--best-practices-dir DIR] "
     "[--image] --versions FILE | sbx-install code --from DIR [--agent NAME] [--prefix DIR] "
-    "[--state-dir DIR] [--best-practices-dir DIR]"
+    "[--state-dir DIR] [--best-practices-dir DIR] --versions FILE"
 )
 _TOOLS_OPTION_LIST = ["--prefix", "--state-dir", "--best-practices-dir", "--versions"]
-_CODE_OPTION_LIST = ["--from", "--agent", "--prefix", "--state-dir", "--best-practices-dir"]
+_CODE_OPTION_LIST = ["--from", "--agent", "--prefix", "--state-dir", "--best-practices-dir", "--versions"]
 _IMAGE_OPTION = "--image"
 
 # The prefix is the same path on every layout. The state directory and the clone default
@@ -59,7 +60,7 @@ _INSTALL_UMASK = 0o022
 # The arguments
 # --------------------------------------------------------------------------------
 # Four forms: apt; tools with --versions, and --image for the image's own settings; the
-# tools options alone for both; code with --from. Each option comes once, in any order.
+# tools options alone for both; code with --from and --versions. Each option comes once.
 # --------------------------------------------------------------------------------
 
 @dataclass(frozen=True)
@@ -144,14 +145,14 @@ def _parse_tools(option_list: list[str], run_apt: bool) -> InstallRequest:
 def _parse_code(option_list: list[str]) -> InstallRequest:
     value_by_option_map, image = _read_options(option_list, _CODE_OPTION_LIST, False)
 
-    if "--from" not in value_by_option_map:
+    if "--from" not in value_by_option_map or "--versions" not in value_by_option_map:
         raise UsageError(_USAGE_TEXT)
 
     return InstallRequest(
         run_apt=False,
         run_tools=False,
         run_code=True,
-        versions_file=None,
+        versions_file=Path(value_by_option_map["--versions"]),
         source_dir=Path(value_by_option_map["--from"]),
         agent_name=value_by_option_map.get("--agent"),
         prefix_dir=_optional_path(value_by_option_map, "--prefix"),
@@ -270,33 +271,17 @@ def _run_request(
         layout = _layout_of(request, environment_map, context.home_dir_of)
         install_tools(layout.prefix_dir, request.versions_file, tool_spec_list, context.machine, sys.stdout)
         _write_env_file(layout, request)
+        print(f"wrote {write_versions_record(layout, request.versions_file)}")
+        _write_versions_line(layout, request)
 
     if request.run_code:
-        _place_code(request, _layout_of(request, environment_map, context.home_dir_of))
+        layout = _layout_of(request, environment_map, context.home_dir_of)
+        _place_code(request, layout)
+        _write_versions_line(layout, request)
 
 
 # --------------------------------------------------------------------------------
-# Our code
-# --------------------------------------------------------------------------------
-# No agent name places the shared part; a known agent name places that agent's part.
-# --------------------------------------------------------------------------------
-
-def _place_code(request: InstallRequest, layout: Layout) -> None:
-    if request.agent_name is None:
-        place_code(request.source_dir, layout, SHARED_CODE_ENTRY_LIST, SHARED_EMPTY_DIR_NAME_LIST, "", sys.stdout)
-
-        return
-
-    if request.agent_name not in AGENT_CONFIG_NAME_BY_AGENT_MAP:
-        known_text = " and ".join(AGENT_CONFIG_NAME_BY_AGENT_MAP)
-
-        raise SbxError(f"unknown agent {request.agent_name}; sbx-install knows {known_text}")
-
-    place_code(request.source_dir, layout, AGENT_CODE_ENTRY_LIST, [], request.agent_name, sys.stdout)
-
-
-# --------------------------------------------------------------------------------
-# The env file
+# The layout
 # --------------------------------------------------------------------------------
 # The prefix defaults to /opt/sbx. A missing state directory or clone goes under the home
 # of the user who ran sudo; with no such user it is refused, never put under root's home.
@@ -353,6 +338,8 @@ def _sudo_home_dir(environment_map: Mapping[str, str], home_dir_of: Callable[[st
 
 
 # --------------------------------------------------------------------------------
+# The env file
+# --------------------------------------------------------------------------------
 
 def _write_env_file(layout: Layout, request: InstallRequest) -> None:
     pin_map = read_pins(request.versions_file)
@@ -363,3 +350,35 @@ def _write_env_file(layout: Layout, request: InstallRequest) -> None:
 
     env_file = write_env_file(layout, pin_value_by_name_map, request.image)
     print(f"wrote {env_file}")
+
+
+# --------------------------------------------------------------------------------
+# The versions line
+# --------------------------------------------------------------------------------
+# Every tools run and every code run writes it whole, so it always names the agents
+# placed so far and the pins of this run.
+# --------------------------------------------------------------------------------
+
+def _write_versions_line(layout: Layout, request: InstallRequest) -> None:
+    tool_versions_file = write_versions_line(layout, request.versions_file, platform.python_version())
+    print(f"wrote {tool_versions_file}")
+
+
+# --------------------------------------------------------------------------------
+# Our code
+# --------------------------------------------------------------------------------
+# No agent name places the shared part; a known agent name places that agent's part.
+# --------------------------------------------------------------------------------
+
+def _place_code(request: InstallRequest, layout: Layout) -> None:
+    if request.agent_name is None:
+        place_code(request.source_dir, layout, SHARED_CODE_ENTRY_LIST, SHARED_EMPTY_DIR_NAME_LIST, "", sys.stdout)
+
+        return
+
+    if request.agent_name not in AGENT_CONFIG_NAME_BY_AGENT_MAP:
+        known_text = " and ".join(AGENT_CONFIG_NAME_BY_AGENT_MAP)
+
+        raise SbxError(f"unknown agent {request.agent_name}; sbx-install knows {known_text}")
+
+    place_code(request.source_dir, layout, AGENT_CODE_ENTRY_LIST, [], request.agent_name, sys.stdout)

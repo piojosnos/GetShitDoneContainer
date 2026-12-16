@@ -14,7 +14,7 @@ from pathlib import Path
 
 import pytest
 
-from install_helpers import REPO_DIR, install_context
+from install_helpers import REPO_DIR, install_context, write_versions_file1
 from sbx_core.cli import SbxError
 from sbx_core.layout import AGENT_CONFIG_NAME_BY_AGENT_MAP, Layout
 from sbx_install import install
@@ -65,7 +65,9 @@ def test_the_shared_part_lands_with_its_modes_its_launcher_links_and_no_bytecode
         assert list((prefix1 / empty_dir_name).iterdir()) == [], empty_dir_name
 
     assert list(prefix1.rglob("__pycache__")) == []
-    assert captured.out == f"placed the shared code: {regular_file_count(prefix1)} files\n"
+    assert captured.out == (
+        f"placed the shared code: {regular_file_count(prefix1) - 1} files\nwrote {prefix1 / 'etc' / 'tool-versions'}\n"
+    )
 
 
 # --------------------------------------------------------------------------------
@@ -90,8 +92,8 @@ def test_each_agent_part_lands_next_to_the_shared_part(tmp_path, capsys):
     assert placed_map["etc/selfcheck.d/cursor/030_agent_checks.py"] == (0o644, "")
     assert placed_map["bin/sbx-claude"] == (0o755, "")
     assert placed_map["bin/sbx-cursor"] == (0o755, "")
-    assert claude_out == f"placed the claude code: {claude_file_count} files\n"
-    assert cursor_out == f"placed the cursor code: {cursor_file_count} files\n"
+    assert claude_out == f"placed the claude code: {claude_file_count} files\nwrote {prefix1 / 'etc' / 'tool-versions'}\n"
+    assert cursor_out == f"placed the cursor code: {cursor_file_count} files\nwrote {prefix1 / 'etc' / 'tool-versions'}\n"
     assert list(prefix1.rglob("__pycache__")) == []
 
 
@@ -309,10 +311,13 @@ def test_a_loose_umask_leaves_no_placed_code_writable_by_group_or_others(tmp_pat
 def place_part(tmp_path: Path, agent_argument_list: list[str], checkout_dir: Path = REPO_DIR) -> Path:
     home1 = tmp_path / "home1"
     prefix1 = tmp_path / "prefix1"
+    versions1 = write_versions_file1(tmp_path / "versions1.env")
     argument_list = [
         "code",
         "--from",
         str(checkout_dir),
+        "--versions",
+        str(versions1),
         "--prefix",
         str(prefix1),
         "--state-dir",

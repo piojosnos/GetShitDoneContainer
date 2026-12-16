@@ -17,12 +17,14 @@ import pytest
 from install_helpers import (
     MACHINE1,
     REPO_DIR,
+    VERSIONS_LINE_LIST1,
     HomeLookup,
     install_context,
     request_of,
     sha256_of,
     tool_spec1,
     write_tool_archive,
+    write_versions_file1,
 )
 from sbx_core.cli import SbxError
 from sbx_core.layout import Layout
@@ -32,7 +34,7 @@ from sbx_install.tool_specs import TOOL_SPEC_LIST
 _USAGE_LINE = (
     "Usage: sbx-install apt | sbx-install [tools] [--prefix DIR] [--state-dir DIR] "
     "[--best-practices-dir DIR] [--image] --versions FILE | sbx-install code --from DIR "
-    "[--agent NAME] [--prefix DIR] [--state-dir DIR] [--best-practices-dir DIR]\n"
+    "[--agent NAME] [--prefix DIR] [--state-dir DIR] [--best-practices-dir DIR] --versions FILE\n"
 )
 _URL1 = "https://example.invalid/practices1.git"
 
@@ -54,7 +56,8 @@ _URL1 = "https://example.invalid/practices1.git"
         ["code"],
         ["code", "--from", "c1", "--from", "c2"],
         ["code", "--from", "c1", "--image"],
-        ["code", "--from", "c1", "--versions", "f1"],
+        ["code", "--from", "c1"],
+        ["code", "--versions", "f1"],
     ],
 )
 def test_a_wrong_argument_list_prints_one_usage_line_and_exits_2(argument_list, capsys):
@@ -94,12 +97,18 @@ def test_a_wrong_argument_list_prints_one_usage_line_and_exits_2(argument_list, 
             ),
         ),
         (
-            ["code", "--from", "c1"],
-            request_of(run_code=True, source_dir=Path("c1")),
+            ["code", "--from", "c1", "--versions", "f1"],
+            request_of(run_code=True, versions_file=Path("f1"), source_dir=Path("c1")),
         ),
         (
-            ["code", "--from", "c1", "--agent", "claude", "--prefix", "p1"],
-            request_of(run_code=True, source_dir=Path("c1"), agent_name="claude", prefix_dir=Path("p1")),
+            ["code", "--versions", "f1", "--from", "c1", "--agent", "claude", "--prefix", "p1"],
+            request_of(
+                run_code=True,
+                versions_file=Path("f1"),
+                source_dir=Path("c1"),
+                agent_name="claude",
+                prefix_dir=Path("p1"),
+            ),
         ),
     ],
 )
@@ -203,7 +212,7 @@ def test_a_sudo_user_missing_from_the_password_database_is_refused_by_name():
 # --------------------------------------------------------------------------------
 
 def test_install_with_the_three_roots_and_image_writes_under_the_given_prefix_with_the_shell_settings(tmp_path):
-    versions1 = write_versions(tmp_path, f"BEST_PRACTICES_REPO_URL={_URL1}\n")
+    versions1 = write_versions_file1(tmp_path / "versions1.env")
     home1 = tmp_path / "home1"
     prefix1 = tmp_path / "prefix1"
     state1 = tmp_path / "state1"
@@ -379,7 +388,7 @@ def stage_tool_run(tmp_path: Path, file_server) -> tuple[Path, Path, list[str]]:
     archive1 = write_tool_archive(file_server.www_dir / "tool1-1.0.0-arm64.tar.gz", "tool1-1.0.0", "1.0.0")
     versions1 = write_versions(
         tmp_path,
-        f"BEST_PRACTICES_REPO_URL={_URL1}\nTOOL1_VERSION=1.0.0\nTOOL1_SHA256_ARM64={sha256_of(archive1)}\n",
+        "\n".join(VERSIONS_LINE_LIST1) + f"\nTOOL1_VERSION=1.0.0\nTOOL1_SHA256_ARM64={sha256_of(archive1)}\n",
     )
     prefix1 = tmp_path / "prefix1"
     argument_list = [

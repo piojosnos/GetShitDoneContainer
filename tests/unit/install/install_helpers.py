@@ -22,6 +22,18 @@ _SCRIPT_MODE = 0o755
 _DIR_MODE = 0o755
 _FILE_MODE = 0o644
 
+# The pins a versions line needs, for the base and both agents, and the clone URL.
+VERSIONS_LINE_LIST1 = [
+    "GSD_CORE_VERSION=1.15.0",
+    "NODE_VERSION=24.21.0",
+    "TEMURIN_VERSION=21.0.12_8",
+    "MAVEN_VERSION=3.9.11",
+    "CLAUDE_CODE_VERSION=2.1.0",
+    "CCUSAGE_VERSION=20.0.0",
+    "CURSOR_AGENT_VERSION=2026.01.01-abc1234",
+    "BEST_PRACTICES_REPO_URL=https://example.invalid/practices1.git",
+]
+
 
 # --------------------------------------------------------------------------------
 # The local server
@@ -205,6 +217,12 @@ def write_versions(versions_file: Path, line_list: list[str]) -> Path:
     versions_file.write_text("\n".join(line_list) + "\n", encoding="utf-8")
 
     return versions_file
+
+
+# --------------------------------------------------------------------------------
+
+def write_versions_file1(versions_file: Path) -> Path:
+    return write_versions(versions_file, VERSIONS_LINE_LIST1)
 
 
 # --------------------------------------------------------------------------------
