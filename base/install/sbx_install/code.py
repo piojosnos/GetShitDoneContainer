@@ -1,15 +1,16 @@
 # --------------------------------------------------------------------------------
 # sbx-install code: our own files into the prefix, by the code list
 # --------------------------------------------------------------------------------
-# Every Python file is compiled before any file is written, so a syntax error stops
-# the run with nothing changed. The image puts this file in
-# <prefix>/lib/sbx-install/sbx_install/.
+# Every file is checked and compiled before any is written, so a link, a file that is
+# not regular, a pattern with no match or a syntax error stops the run with nothing
+# changed. The image puts this file in <prefix>/lib/sbx-install/sbx_install/.
 # --------------------------------------------------------------------------------
 
 from dataclasses import dataclass
 from pathlib import Path
 from typing import TextIO
 
+from sbx_core.cli import SbxError
 from sbx_core.layout import Layout
 from sbx_install.atomic_file import write_file_atomically
 from sbx_install.code_list import CodeEntry
@@ -18,6 +19,7 @@ from sbx_install.tools import ensure_link
 _DIR_MODE = 0o755
 _PYTHON_SUFFIX = ".py"
 _SHARED_PART_NAME = "shared"
+_REGULAR_ONLY_TEXT = "sbx-install copies regular files only"
 
 
 # --------------------------------------------------------------------------------
@@ -80,17 +82,47 @@ def _entry_file_list(checkout_dir: Path, layout: Layout, entry: CodeEntry, agent
     if entry.in_agent_dir:
         target_dir = target_dir / agent_name
 
+    source_file_list = sorted(checkout_dir.glob(pattern))
+
+    if not source_file_list:
+        raise SbxError(f"{pattern} matches no file in {checkout_dir}")
+
     code_file_list = []
 
-    for source_file in sorted(checkout_dir.glob(pattern)):
+    for source_file in source_file_list:
+        _check_regular_file(checkout_dir, source_file)
         content = source_file.read_bytes()
 
         if entry.launcher or source_file.suffix == _PYTHON_SUFFIX:
-            compile(content, str(source_file), "exec", dont_inherit=True)
+            _compile_source(content, source_file)
 
         code_file_list.append(_CodeFile(source_file, target_dir / source_file.name, content, entry.mode, entry.launcher))
 
     return code_file_list
+
+
+# --------------------------------------------------------------------------------
+
+def _check_regular_file(checkout_dir: Path, source_file: Path) -> None:
+    path = checkout_dir
+
+    for part in source_file.relative_to(checkout_dir).parts:
+        path = path / part
+
+        if path.is_symlink():
+            raise SbxError(f"{path} is a link; {_REGULAR_ONLY_TEXT}")
+
+    if not source_file.is_file():
+        raise SbxError(f"{source_file} is not a regular file; {_REGULAR_ONLY_TEXT}")
+
+
+# --------------------------------------------------------------------------------
+
+def _compile_source(content: bytes, source_file: Path) -> None:
+    try:
+        compile(content, str(source_file), "exec", dont_inherit=True)
+    except SyntaxError as e:
+        raise SbxError(f"{source_file}:{e.lineno}: {e.msg}") from e
 
 
 # --------------------------------------------------------------------------------

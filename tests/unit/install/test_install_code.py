@@ -1,10 +1,11 @@
 # --------------------------------------------------------------------------------
 # Tests of sbx-install code: our own files from the checkout into the prefix
 # --------------------------------------------------------------------------------
-# Each test places the real checkout into a prefix under tmp_path, in process as an
-# injected root; the placed launchers then run as real processes.
+# Most tests place the real checkout into a prefix under tmp_path, in process as an
+# injected root; the refusal tests place a small checkout of their own.
 # --------------------------------------------------------------------------------
 
+import io
 import os
 import stat
 import subprocess
@@ -14,11 +15,18 @@ import pytest
 
 from install_helpers import REPO_DIR, install_context
 from sbx_core.cli import SbxError
-from sbx_core.layout import Layout
+from sbx_core.layout import AGENT_CONFIG_NAME_BY_AGENT_MAP, Layout
 from sbx_install import install
-from sbx_install.code_list import AGENT_CODE_ENTRY_LIST, SHARED_CODE_ENTRY_LIST
+from sbx_install.code import place_code
+from sbx_install.code_list import AGENT_CODE_ENTRY_LIST, SHARED_CODE_ENTRY_LIST, CodeEntry
 
 _SYSTEM_PATH = "/usr/bin:/bin"
+_CHECKOUT_DIR_NAME_LIST = ["base", "sbx_core", "claude", "cursor"]
+_GIT_MODE_BY_MODE_MAP = {0o644: "100644", 0o755: "100755"}
+
+# The Dockerfiles are Docker's; the managed settings stay a Dockerfile copy until the
+# installer generates them.
+NOT_INSTALLED_LIST = ["base/Dockerfile", "claude/Dockerfile", "cursor/Dockerfile", "claude/managed-settings.json"]
 
 
 # --------------------------------------------------------------------------------
@@ -117,6 +125,98 @@ def test_the_placed_launchers_run_from_the_prefix(tmp_path):
 
 
 # --------------------------------------------------------------------------------
+
+@pytest.mark.parametrize(
+    "link_name, link_text, source_pattern",
+    [
+        ("pkg1/a2.py", "a1.py", "pkg1/*.py"),
+        ("pkg2", "pkg1", "pkg2/*.py"),
+    ],
+)
+def test_a_linked_source_or_source_dir_is_refused_by_name_and_nothing_is_placed(
+    tmp_path, link_name, link_text, source_pattern
+):
+    checkout1 = tmp_path / "checkout1"
+    write_source(checkout1 / "pkg1" / "a1.py", "value1 = 1\n")
+    (checkout1 / link_name).symlink_to(link_text)
+    entry_list = [CodeEntry(source_pattern, "core_package_dir", 0o644)]
+
+    with pytest.raises(SbxError) as error1:
+        place_small_checkout(tmp_path, checkout1, entry_list)
+
+    assert str(error1.value) == f"{checkout1 / link_name} is a link; sbx-install copies regular files only"
+    assert not (tmp_path / "prefix1").exists()
+
+
+# --------------------------------------------------------------------------------
+
+@pytest.mark.parametrize(
+    "source_pattern, message_template",
+    [
+        ("pkg1/*", "{checkout}/pkg1/sub1 is not a regular file; sbx-install copies regular files only"),
+        ("pkg2/*.py", "pkg2/*.py matches no file in {checkout}"),
+    ],
+)
+def test_a_pattern_that_matches_a_directory_or_nothing_is_refused_and_nothing_is_placed(
+    tmp_path, source_pattern, message_template
+):
+    checkout1 = tmp_path / "checkout1"
+    write_source(checkout1 / "pkg1" / "a1.py", "value1 = 1\n")
+    (checkout1 / "pkg1" / "sub1").mkdir()
+    entry_list = [CodeEntry(source_pattern, "core_package_dir", 0o644)]
+
+    with pytest.raises(SbxError) as error1:
+        place_small_checkout(tmp_path, checkout1, entry_list)
+
+    assert str(error1.value) == message_template.format(checkout=checkout1)
+    assert not (tmp_path / "prefix1").exists()
+
+
+# --------------------------------------------------------------------------------
+
+def test_a_syntax_error_is_refused_with_its_file_and_line_and_nothing_is_placed(tmp_path):
+    checkout1 = tmp_path / "checkout1"
+    write_source(checkout1 / "pkg1" / "a1.py", "value1 = 1\n")
+    write_source(checkout1 / "pkg1" / "a3.py", "value3 = 3\ndef broken(:\n")
+    entry_list = [CodeEntry("pkg1/*.py", "core_package_dir", 0o644)]
+
+    with pytest.raises(SbxError) as error1:
+        place_small_checkout(tmp_path, checkout1, entry_list)
+
+    assert str(error1.value).startswith(f"{checkout1 / 'pkg1' / 'a3.py'}:2: ")
+    assert not (tmp_path / "prefix1").exists()
+
+
+# --------------------------------------------------------------------------------
+
+def test_the_list_places_every_tracked_file_of_our_code_and_no_other_file():
+    tracked_name_set = set(tracked_mode_by_name_map())
+    listed_name_set = set(listed_mode_by_name_map())
+
+    assert set(NOT_INSTALLED_LIST) <= tracked_name_set
+    assert sorted(tracked_name_set - set(NOT_INSTALLED_LIST) - listed_name_set) == []
+    assert sorted(listed_name_set - tracked_name_set) == []
+    assert sorted(listed_name_set & set(NOT_INSTALLED_LIST)) == []
+
+
+# --------------------------------------------------------------------------------
+
+def test_an_entry_has_mode_755_exactly_when_git_tracks_its_files_as_executable():
+    git_mode_by_name_map = tracked_mode_by_name_map()
+    listed_map = listed_mode_by_name_map()
+    wrong_mode_list = []
+
+    for name, mode in listed_map.items():
+        git_mode = git_mode_by_name_map.get(name, "not tracked by git")
+
+        if git_mode != _GIT_MODE_BY_MODE_MAP[mode]:
+            wrong_mode_list.append(f"{name}: the list gives {mode:o}, git has {git_mode}")
+
+    assert listed_map
+    assert wrong_mode_list == []
+
+
+# --------------------------------------------------------------------------------
 # TDL
 # --------------------------------------------------------------------------------
 
@@ -178,3 +278,62 @@ def run_placed(launcher_file: Path, argument_list: list[str], tmp_path: Path) ->
         capture_output=True,
         text=True,
     )
+
+
+# --------------------------------------------------------------------------------
+
+def write_source(source_file: Path, text: str) -> None:
+    source_file.parent.mkdir(parents=True, exist_ok=True)
+    source_file.write_text(text, encoding="utf-8")
+
+
+# --------------------------------------------------------------------------------
+
+def place_small_checkout(tmp_path: Path, checkout_dir: Path, entry_list: list[CodeEntry]) -> None:
+    layout1 = Layout(tmp_path / "prefix1", tmp_path / "state1", tmp_path / "practices1", tmp_path / "home1")
+
+    place_code(checkout_dir, layout1, entry_list, [], "", io.StringIO())
+
+
+# --------------------------------------------------------------------------------
+
+def tracked_mode_by_name_map() -> dict[str, str]:
+    completed = subprocess.run(
+        ["git", "ls-files", "-s", "-z"] + _CHECKOUT_DIR_NAME_LIST,
+        cwd=REPO_DIR,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+
+    assert completed.returncode == 0, completed.stderr
+
+    mode_by_name_map = {}
+
+    for record in completed.stdout.split("\0"):
+        if not record:
+            continue
+
+        info, name = record.split("\t", 1)
+        mode_by_name_map[name] = info.split()[0]
+
+    assert mode_by_name_map, "git lists no file"
+
+    return mode_by_name_map
+
+
+# --------------------------------------------------------------------------------
+
+def listed_mode_by_name_map() -> dict[str, int]:
+    mode_by_name_map = {}
+    part_list = [(SHARED_CODE_ENTRY_LIST, "")]
+
+    for agent_name in AGENT_CONFIG_NAME_BY_AGENT_MAP:
+        part_list.append((AGENT_CODE_ENTRY_LIST, agent_name))
+
+    for entry_list, agent_name in part_list:
+        for entry in entry_list:
+            for source_file in REPO_DIR.glob(entry.source_pattern.format(agent=agent_name)):
+                mode_by_name_map[source_file.relative_to(REPO_DIR).as_posix()] = entry.mode
+
+    return mode_by_name_map
