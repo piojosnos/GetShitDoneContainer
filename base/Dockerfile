@@ -111,13 +111,12 @@ RUN --mount=type=bind,source=versions.env,target=/tmp/versions.env \
 # Every bash loads sbx-env.sh
 # --------------------------------------------------------------------------------
 # Bash skips a missing BASH_ENV file silently, so the RUN after the ENV stops the
-# build when the file did not load. Interactive shells read bash.bashrc instead; a
-# shell started from a loaded one keeps its values, so the selfcheck probe keeps its
-# own HISTFILE.
+# build when the file did not load. Interactive shells read bash.bashrc instead, where
+# the installer put the load line; a shell started from a loaded one keeps its values,
+# so the selfcheck probe keeps its own HISTFILE.
 # --------------------------------------------------------------------------------
 ENV BASH_ENV=${SBX_PREFIX}/etc/sbx-env.sh
-RUN : "${SBX_ENV_LOADED:?${BASH_ENV} was not loaded; sbx-install writes it}" \
-    && printf '%s\n' '[ "${SBX_ENV_LOADED:-}" = 1 ] || . "$SBX_PREFIX/etc/sbx-env.sh"' >> /etc/bash.bashrc
+RUN : "${SBX_ENV_LOADED:?${BASH_ENV} was not loaded; sbx-install writes it}"
 
 # --------------------------------------------------------------------------------
 # gh at its old path, for git configs written before
@@ -203,8 +202,7 @@ RUN mkdir -p "$SBX_PREFIX/etc" \
        "$(python3 --version | sed 's/^Python //')" \
        > "$SBX_PREFIX/etc/tool-versions" \
     && chmod 644 "$SBX_PREFIX/etc/tool-versions" \
-    && grep -Eq '^gsd [0-9.]+ \| node [0-9.]+ \| jdk [0-9.]+ \| mvn [0-9.]+ \| python [0-9.]+$' "$SBX_PREFIX/etc/tool-versions" \
-    && printf '%s\n' 'cat "$SBX_PREFIX/etc/tool-versions"' >> /etc/bash.bashrc
+    && grep -Eq '^gsd [0-9.]+ \| node [0-9.]+ \| jdk [0-9.]+ \| mvn [0-9.]+ \| python [0-9.]+$' "$SBX_PREFIX/etc/tool-versions"
 
 # --------------------------------------------------------------------------------
 # sbx-selfcheck: the runner, its libraries and the shared checks

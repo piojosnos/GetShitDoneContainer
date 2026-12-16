@@ -1,8 +1,9 @@
 # --------------------------------------------------------------------------------
 # sbx-install: reads the arguments and runs the subcommand
 # --------------------------------------------------------------------------------
-# The launcher calls main; apt.py, tools.py, env_file.py, code.py and versions_files.py
-# hold the work. The image puts this file in <prefix>/lib/sbx-install/sbx_install/.
+# The launcher calls main; apt.py, tools.py, env_file.py, code.py, versions_files.py
+# and bashrc.py hold the work. The image puts this file in
+# <prefix>/lib/sbx-install/sbx_install/.
 # --------------------------------------------------------------------------------
 
 import os
@@ -18,6 +19,7 @@ from sbx_core.cli import SbxError, UsageError, run_command
 from sbx_core.layout import AGENT_CONFIG_NAME_BY_AGENT_MAP, PIN_NAME_LIST, Layout, environment_path
 from sbx_core.pins import read_pins
 from sbx_install.apt import APT_PACKAGES_FILE, install_apt_packages
+from sbx_install.bashrc import add_bashrc_lines, bashrc_line_list
 from sbx_install.code import place_code
 from sbx_install.code_list import AGENT_CODE_ENTRY_LIST, SHARED_CODE_ENTRY_LIST, SHARED_EMPTY_DIR_NAME_LIST
 from sbx_install.env_file import write_env_file
@@ -205,8 +207,8 @@ def _optional_path(value_by_option_map: dict[str, str], option: str) -> Path | N
 # --------------------------------------------------------------------------------
 # What the installer reads from the machine it runs on
 # --------------------------------------------------------------------------------
-# main binds the real machine; a test passes its own, so the root check and the home
-# lookup need neither root nor a real user.
+# main binds the real machine; a test passes its own, so the root check, the home
+# lookup and the bash.bashrc file need neither root nor a real user.
 # --------------------------------------------------------------------------------
 
 @dataclass(frozen=True)
@@ -214,6 +216,7 @@ class InstallContext:
     machine: str
     is_root: bool
     home_dir_of: Callable[[str], Path]
+    bashrc_file: Path
 
 
 # --------------------------------------------------------------------------------
@@ -230,7 +233,7 @@ def home_dir_of_user(user_name: str) -> Path:
 # --------------------------------------------------------------------------------
 
 def main(argument_list: list[str]) -> int:
-    context = InstallContext(platform.machine(), os.geteuid() == 0, home_dir_of_user)
+    context = InstallContext(platform.machine(), os.geteuid() == 0, home_dir_of_user, Path("/etc/bash.bashrc"))
 
     return run_command(COMMAND_NAME, partial(_install, argument_list, os.environ, TOOL_SPEC_LIST, context))
 
@@ -272,12 +275,12 @@ def _run_request(
         install_tools(layout.prefix_dir, request.versions_file, tool_spec_list, context.machine, sys.stdout)
         _write_env_file(layout, request)
         print(f"wrote {write_versions_record(layout, request.versions_file)}")
-        _write_versions_line(layout, request)
+        _write_shell_lines(layout, request, context.bashrc_file)
 
     if request.run_code:
         layout = _layout_of(request, environment_map, context.home_dir_of)
         _place_code(request, layout)
-        _write_versions_line(layout, request)
+        _write_shell_lines(layout, request, context.bashrc_file)
 
 
 # --------------------------------------------------------------------------------
@@ -353,15 +356,16 @@ def _write_env_file(layout: Layout, request: InstallRequest) -> None:
 
 
 # --------------------------------------------------------------------------------
-# The versions line
+# The versions line and the bash.bashrc lines
 # --------------------------------------------------------------------------------
-# Every tools run and every code run writes it whole, so it always names the agents
-# placed so far and the pins of this run.
+# Every tools run and every code run writes the line whole, so it names the agents
+# placed so far and the pins of this run, then adds the bash.bashrc lines it lacks.
 # --------------------------------------------------------------------------------
 
-def _write_versions_line(layout: Layout, request: InstallRequest) -> None:
+def _write_shell_lines(layout: Layout, request: InstallRequest, bashrc_file: Path) -> None:
     tool_versions_file = write_versions_line(layout, request.versions_file, platform.python_version())
     print(f"wrote {tool_versions_file}")
+    add_bashrc_lines(bashrc_file, bashrc_line_list(layout))
 
 
 # --------------------------------------------------------------------------------

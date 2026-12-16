@@ -245,7 +245,7 @@ class HomeLookup:
 # --------------------------------------------------------------------------------
 
 def install_context(home_dir: Path, is_root: bool = True) -> InstallContext:
-    return InstallContext(MACHINE1, is_root, HomeLookup(home_dir).home_dir_of)
+    return InstallContext(MACHINE1, is_root, HomeLookup(home_dir).home_dir_of, home_dir.parent / "bash.bashrc1")
 
 
 # --------------------------------------------------------------------------------
