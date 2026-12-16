@@ -35,47 +35,17 @@ RUN : "${CURSOR_AGENT_VERSION:?CURSOR_AGENT_VERSION is not set; build with ./bui
 WORKDIR /home/sandbox/workspace
 
 # --------------------------------------------------------------------------------
-# The agent description sbx-init and sbx-selfcheck read
+# The Cursor part of our code, from the installer's code list
 # --------------------------------------------------------------------------------
-# The library the Cursor steps and checks share goes to $SBX_PREFIX/lib/sbx-agents,
-# which both launchers put on the import path. Neither loads it as a step or check.
+# The agent description, the init steps, the checks and sbx-cursor, root-owned and
+# read-only to the sandbox user. It also writes the versions line with the
+# Cursor field in front.
 # --------------------------------------------------------------------------------
-COPY --chmod=644 cursor/selfcheck/lib/*.py ${SBX_PREFIX}/lib/sbx-agents/
-RUN PYTHONPYCACHEPREFIX=/tmp/sbx-pycache python3 -m py_compile "$SBX_PREFIX"/lib/sbx-agents/*.py \
-    && rm -rf /tmp/sbx-pycache
-
-# --------------------------------------------------------------------------------
-# sbx-init steps and sbx-cursor
-# --------------------------------------------------------------------------------
-# Root-owned, so the sandbox user cannot change them. A syntax error in a step
-# file stops the build here.
-# --------------------------------------------------------------------------------
-RUN mkdir -p "$SBX_PREFIX/etc/init.d/cursor"
-COPY --chmod=644 cursor/init/*.py ${SBX_PREFIX}/etc/init.d/cursor/
-COPY --chmod=755 cursor/bin/ ${SBX_PREFIX}/bin/
-RUN PYTHONPYCACHEPREFIX=/tmp/sbx-pycache python3 -m py_compile "$SBX_PREFIX"/etc/init.d/cursor/*.py \
-    && rm -rf /tmp/sbx-pycache
-
-# --------------------------------------------------------------------------------
-# The Cursor checks for sbx-selfcheck
-# --------------------------------------------------------------------------------
-# The runner in the base image runs every file in each directory under
-# $SBX_PREFIX/etc/selfcheck.d, here $SBX_PREFIX/etc/selfcheck.d/cursor.
-# --------------------------------------------------------------------------------
-RUN mkdir -p "$SBX_PREFIX/etc/selfcheck.d/cursor"
-COPY --chmod=644 cursor/selfcheck/*.py ${SBX_PREFIX}/etc/selfcheck.d/cursor/
-RUN PYTHONPYCACHEPREFIX=/tmp/sbx-pycache python3 -m py_compile "$SBX_PREFIX"/etc/selfcheck.d/cursor/*.py \
-    && rm -rf /tmp/sbx-pycache
-
-# --------------------------------------------------------------------------------
-# The tool versions line: the Cursor field goes in front of the base fields
-# --------------------------------------------------------------------------------
-# From the same pin the smoke test below checks, so the line cannot disagree.
-# --------------------------------------------------------------------------------
-RUN { printf 'cursor-agent %s | ' "${CURSOR_AGENT_VERSION}"; cat "$SBX_PREFIX/etc/tool-versions"; } > /tmp/tool-versions \
-    && mv /tmp/tool-versions "$SBX_PREFIX/etc/tool-versions" \
-    && chmod 644 "$SBX_PREFIX/etc/tool-versions" \
-    && grep -Eq '^cursor-agent [0-9]{4}\.[0-9]{2}\.[0-9]{2}-[0-9a-f]+ \| gsd [0-9.]+ \| node [0-9.]+ \| jdk [0-9.]+ \| mvn [0-9.]+ \| python [0-9.]+$' "$SBX_PREFIX/etc/tool-versions"
+RUN --mount=type=bind,source=base/install,target=/tmp/sbx-src/base/install \
+    --mount=type=bind,source=sbx_core,target=/tmp/sbx-src/sbx_core \
+    --mount=type=bind,source=cursor,target=/tmp/sbx-src/cursor \
+    --mount=type=bind,source=versions.env,target=/tmp/sbx-src/versions.env \
+    /usr/bin/python3 -I /tmp/sbx-src/base/install/sbx-install code --from /tmp/sbx-src --agent cursor --prefix "$SBX_PREFIX" --state-dir "$SBX_STATE_DIR" --best-practices-dir "$SBX_BEST_PRACTICES_DIR" --versions /tmp/sbx-src/versions.env
 
 USER sandbox
 
@@ -93,10 +63,3 @@ RUN test "${SBX_ENV_LOADED:-}" = 1 \
     && ! command -v cursor-agent >/dev/null \
     && rm -rf "$smokeHome" \
     && { test -z "$(ls -A /home/sandbox/workspace)" || { echo "Files under the mount point:"; find /home/sandbox/workspace; exit 1; }; }
-
-# --------------------------------------------------------------------------------
-# Pin record: a copy of versions.env
-# --------------------------------------------------------------------------------
-# Last, so a pin bump changes only this layer. sbx-selfcheck reads the pins.
-# --------------------------------------------------------------------------------
-COPY --chmod=644 versions.env ${SBX_PREFIX}/etc/versions.env

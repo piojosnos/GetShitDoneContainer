@@ -5,6 +5,7 @@
 # sbx_core.layout. A variable set by hand in a Dockerfile would drift from it.
 # --------------------------------------------------------------------------------
 
+import re
 from pathlib import Path
 
 from guard_helpers import (
@@ -29,6 +30,7 @@ _SHELL_INSTRUCTION = 'SHELL ["/bin/bash", "-o", "pipefail", "-c"]'
 _SENTINEL_START = 'RUN : "${SBX_ENV_LOADED:?'
 _BASHRC_LOAD_LINE = "[ \"${SBX_ENV_LOADED:-}\" = 1 ] || . \"$SBX_PREFIX/etc/sbx-env.sh\""
 _BASH_BASHRC = "/etc/bash.bashrc"
+_TOOLS_RUN_PATTERN = re.compile(r'sbx-install"? tools')
 
 
 # --------------------------------------------------------------------------------
@@ -96,8 +98,8 @@ def test_the_roots_are_written_once():
 # Rule bash_env_names_the_layout_env_file_and_the_next_step_asserts_it
 # --------------------------------------------------------------------------------
 # BASH_ENV points at the file the layout names. The tools RUN that writes it comes
-# first, with the three roots and --image; the RUN right after the ENV stops the build
-# when the file did not load, because bash skips a missing BASH_ENV file silently.
+# first: the installer from the bind-mounted source, with the three roots and --image.
+# The next RUN stops the build if the file did not load; bash skips it silently.
 # --------------------------------------------------------------------------------
 
 def test_bash_env_names_the_layout_env_file_and_the_next_step_asserts_it():
@@ -244,7 +246,7 @@ def _bash_env_index(instruction_list: list[tuple[int, str]]) -> int | None:
 
 def _tools_run_before(instruction_list: list[tuple[int, str]], env_index: int) -> bool:
     for _, instruction in instruction_list[:env_index]:
-        if not instruction.startswith("RUN ") or 'sbx-install" tools' not in instruction:
+        if not instruction.startswith("RUN ") or not _TOOLS_RUN_PATTERN.search(instruction):
             continue
 
         has_all_options = True
