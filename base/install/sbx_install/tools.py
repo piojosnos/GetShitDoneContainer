@@ -195,14 +195,14 @@ def _link_problem(spec: ToolSpec, tools_dir: Path, bin_dir: Path) -> str | None:
             return f"{spec.name}: {pattern} is not in the download"
 
         for match in match_list:
-            _ensure_link(bin_dir / match.name, match)
+            ensure_link(bin_dir / match.name, match)
 
     return None
 
 
 # --------------------------------------------------------------------------------
 
-def _ensure_link(link_file: Path, target_file: Path) -> None:
+def ensure_link(link_file: Path, target_file: Path) -> None:
     link_text = os.path.relpath(target_file, link_file.parent)
 
     if link_file.is_symlink() and os.readlink(link_file) == link_text:

@@ -1,0 +1,129 @@
+# --------------------------------------------------------------------------------
+# sbx-install code: our own files into the prefix, by the code list
+# --------------------------------------------------------------------------------
+# Every Python file is compiled before any file is written, so a syntax error stops
+# the run with nothing changed. The image puts this file in
+# <prefix>/lib/sbx-install/sbx_install/.
+# --------------------------------------------------------------------------------
+
+from dataclasses import dataclass
+from pathlib import Path
+from typing import TextIO
+
+from sbx_core.layout import Layout
+from sbx_install.atomic_file import write_file_atomically
+from sbx_install.code_list import CodeEntry
+from sbx_install.tools import ensure_link
+
+_DIR_MODE = 0o755
+_PYTHON_SUFFIX = ".py"
+_SHARED_PART_NAME = "shared"
+
+
+# --------------------------------------------------------------------------------
+# One file to place
+# --------------------------------------------------------------------------------
+
+@dataclass(frozen=True)
+class _CodeFile:
+    source_file: Path
+    target_file: Path
+    content: bytes
+    mode: int
+    launcher: bool
+
+
+# --------------------------------------------------------------------------------
+# The steps
+# --------------------------------------------------------------------------------
+# An empty agent name places the shared part; any other places that agent's part.
+# --------------------------------------------------------------------------------
+
+def place_code(
+    checkout_dir: Path,
+    layout: Layout,
+    entry_list: list[CodeEntry],
+    empty_dir_name_list: list[str],
+    agent_name: str,
+    output: TextIO,
+) -> None:
+    code_file_list = _compiled_file_list(checkout_dir, layout, entry_list, agent_name)
+    _write_code(code_file_list, layout, empty_dir_name_list)
+    part_name = agent_name or _SHARED_PART_NAME
+    print(f"placed the {part_name} code: {len(code_file_list)} files", file=output)
+
+
+# --------------------------------------------------------------------------------
+# Step one: read and compile every file
+# --------------------------------------------------------------------------------
+
+def _compiled_file_list(
+    checkout_dir: Path,
+    layout: Layout,
+    entry_list: list[CodeEntry],
+    agent_name: str,
+) -> list[_CodeFile]:
+    code_file_list = []
+
+    for entry in entry_list:
+        code_file_list.extend(_entry_file_list(checkout_dir, layout, entry, agent_name))
+
+    return code_file_list
+
+
+# --------------------------------------------------------------------------------
+
+def _entry_file_list(checkout_dir: Path, layout: Layout, entry: CodeEntry, agent_name: str) -> list[_CodeFile]:
+    pattern = entry.source_pattern.format(agent=agent_name)
+    target_dir = getattr(layout, entry.target_name)
+
+    if entry.in_agent_dir:
+        target_dir = target_dir / agent_name
+
+    code_file_list = []
+
+    for source_file in sorted(checkout_dir.glob(pattern)):
+        content = source_file.read_bytes()
+
+        if entry.launcher or source_file.suffix == _PYTHON_SUFFIX:
+            compile(content, str(source_file), "exec", dont_inherit=True)
+
+        code_file_list.append(_CodeFile(source_file, target_dir / source_file.name, content, entry.mode, entry.launcher))
+
+    return code_file_list
+
+
+# --------------------------------------------------------------------------------
+# Step two: write the files, make the empty directories, link the launchers
+# --------------------------------------------------------------------------------
+
+def _write_code(code_file_list: list[_CodeFile], layout: Layout, empty_dir_name_list: list[str]) -> None:
+    _write_files(code_file_list)
+    _make_empty_dirs(layout, empty_dir_name_list)
+    _link_launchers(code_file_list, layout)
+
+
+# --------------------------------------------------------------------------------
+
+def _write_files(code_file_list: list[_CodeFile]) -> None:
+    for code_file in code_file_list:
+        code_file.target_file.parent.mkdir(mode=_DIR_MODE, parents=True, exist_ok=True)
+        write_file_atomically(code_file.target_file, code_file.content, code_file.mode)
+
+
+# --------------------------------------------------------------------------------
+
+def _make_empty_dirs(layout: Layout, empty_dir_name_list: list[str]) -> None:
+    for dir_name in empty_dir_name_list:
+        getattr(layout, dir_name).mkdir(mode=_DIR_MODE, parents=True, exist_ok=True)
+
+
+# --------------------------------------------------------------------------------
+
+def _link_launchers(code_file_list: list[_CodeFile], layout: Layout) -> None:
+    for code_file in code_file_list:
+        if not code_file.launcher:
+            continue
+
+        layout.bin_dir.mkdir(mode=_DIR_MODE, parents=True, exist_ok=True)
+        ensure_link(layout.bin_dir / code_file.target_file.name, code_file.target_file)

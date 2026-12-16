@@ -2,7 +2,8 @@
 # Plain helpers the installer tests share
 # --------------------------------------------------------------------------------
 # A local HTTP server, release archives built in a temp directory, test tool specs, a
-# versions file and the install context of an injected root; nothing reaches the network.
+# versions file, the install context of an injected root and a request builder;
+# nothing reaches the network.
 # --------------------------------------------------------------------------------
 
 import hashlib
@@ -12,7 +13,7 @@ import tarfile
 from dataclasses import dataclass
 from pathlib import Path
 
-from sbx_install.install import InstallContext
+from sbx_install.install import InstallContext, InstallRequest
 from sbx_install.tool_specs import ToolKind, ToolSpec
 
 REPO_DIR = Path(__file__).resolve().parents[3]
@@ -227,3 +228,33 @@ class HomeLookup:
 
 def install_context(home_dir: Path, is_root: bool = True) -> InstallContext:
     return InstallContext(MACHINE1, is_root, HomeLookup(home_dir).home_dir_of)
+
+
+# --------------------------------------------------------------------------------
+# The request of a command line
+# --------------------------------------------------------------------------------
+
+def request_of(
+    run_apt: bool = False,
+    run_tools: bool = False,
+    run_code: bool = False,
+    versions_file: Path | None = None,
+    source_dir: Path | None = None,
+    agent_name: str | None = None,
+    prefix_dir: Path | None = None,
+    state_dir: Path | None = None,
+    best_practices_dir: Path | None = None,
+    image: bool = False,
+) -> InstallRequest:
+    return InstallRequest(
+        run_apt=run_apt,
+        run_tools=run_tools,
+        run_code=run_code,
+        versions_file=versions_file,
+        source_dir=source_dir,
+        agent_name=agent_name,
+        prefix_dir=prefix_dir,
+        state_dir=state_dir,
+        best_practices_dir=best_practices_dir,
+        image=image,
+    )

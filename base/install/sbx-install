@@ -1,13 +1,16 @@
 #!/usr/bin/python3 -I
 # --------------------------------------------------------------------------------
-# sbx-install: installs the system packages and the pinned tools
+# sbx-install: installs the system packages, the pinned tools and our own code
 # --------------------------------------------------------------------------------
 # Usage: sbx-install apt | sbx-install [tools] [--prefix DIR] [--state-dir DIR]
-# [--best-practices-dir DIR] [--image] --versions FILE. The bare form runs apt, then
-# tools; tools ends by writing <prefix>/etc/sbx-env.sh. It runs as root only: in the
-# Docker build, or through sudo. Exit 0 when it worked, 1 when it failed, 2 for a
-# usage error, 130 when the run was interrupted. The image puts this launcher in
-# <prefix>/lib/sbx-install/ and links it at <prefix>/bin/sbx-install.
+# [--best-practices-dir DIR] [--image] --versions FILE | sbx-install code
+# --from DIR [--agent NAME] [--prefix DIR] [--state-dir DIR] [--best-practices-dir
+# DIR]. The bare form runs apt, then tools; tools ends by writing
+# <prefix>/etc/sbx-env.sh; code places our files from the checkout DIR into the
+# prefix. It runs as root only: in the Docker build, or through sudo. Exit 0 when
+# it worked, 1 when it failed, 2 for a usage error, 130 when the run was
+# interrupted. The image puts this launcher in <prefix>/lib/sbx-install/ and links
+# it at <prefix>/bin/sbx-install.
 # --------------------------------------------------------------------------------
 
 import sys
@@ -18,10 +21,14 @@ def run() -> int:
     sys.dont_write_bytecode = True
     # The isolated system interpreter ignores PYTHONPATH and the user site, so the
     # only code it imports is the sbx_install package next to this file and the
-    # sbx_core package in the sbx-core directory next to its own.
+    # sbx_core package. The image layout comes first: the sbx-core directory next
+    # to its own. Then a checkout: <checkout>/base/install/sbx-install finds
+    # <checkout>/sbx_core, so the Docker build and a user install run it from the
+    # source.
     launcher_dir = Path(__file__).resolve().parent
     sys.path.insert(0, str(launcher_dir))
     sys.path.append(str(launcher_dir.parent / "sbx-core"))
+    sys.path.append(str(launcher_dir.parent.parent))
 
     from sbx_install import install
 

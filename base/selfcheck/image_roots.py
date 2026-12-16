@@ -19,9 +19,9 @@ COMMAND_PREFIX = "sbx-"
 
 def launcher_file_list(layout: Layout) -> list[Path]:
     return [
-        layout.lib_dir / "sbx-selfcheck" / "sbx-selfcheck",
-        layout.lib_dir / "sbx-init" / "sbx-init",
-        layout.lib_dir / "sbx-install" / "sbx-install",
+        layout.selfcheck_lib_dir / "sbx-selfcheck",
+        layout.init_lib_dir / "sbx-init",
+        layout.install_lib_dir / "sbx-install",
     ]
 
 

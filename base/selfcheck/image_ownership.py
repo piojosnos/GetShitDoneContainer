@@ -39,7 +39,7 @@ class ImageRules:
 # --------------------------------------------------------------------------------
 
 def image_rules_for(layout: Layout) -> ImageRules:
-    return ImageRules(layout.command_dir, launcher_file_list(layout))
+    return ImageRules(layout.bin_dir, launcher_file_list(layout))
 
 
 # --------------------------------------------------------------------------------
