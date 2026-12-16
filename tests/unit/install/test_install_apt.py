@@ -1,7 +1,7 @@
 # --------------------------------------------------------------------------------
 # Tests of sbx-install apt
 # --------------------------------------------------------------------------------
-# The runner and the sudo lookup are parameters, so no test runs apt-get or sudo.
+# The runner is a parameter, so no test runs apt-get.
 # --------------------------------------------------------------------------------
 
 import json
@@ -26,36 +26,13 @@ _INSTALL_LINE = [
 
 # --------------------------------------------------------------------------------
 
-def test_root_runs_apt_get_directly_with_the_packages_of_the_file(tmp_path):
+def test_apt_get_runs_directly_with_the_packages_of_the_file(tmp_path):
     packages1 = write_packages_file(tmp_path / "packages1.json", ["package1", "package2"])
     recorder = RecordingRunner()
 
-    install_apt_packages(packages1, is_root=True, run_function=recorder)
+    install_apt_packages(packages1, run_function=recorder)
 
     assert recorder.command_list == [_UPDATE_LINE, _INSTALL_LINE]
-
-
-# --------------------------------------------------------------------------------
-
-def test_a_non_root_user_runs_apt_get_through_sudo(tmp_path):
-    packages1 = write_packages_file(tmp_path / "packages1.json", ["package1", "package2"])
-    recorder = RecordingRunner()
-
-    install_apt_packages(packages1, is_root=False, run_function=recorder, which_function=lambda name: "/bin/sudo")
-
-    assert recorder.command_list == [["sudo"] + _UPDATE_LINE, ["sudo"] + _INSTALL_LINE]
-
-
-# --------------------------------------------------------------------------------
-
-def test_a_non_root_user_without_sudo_is_refused_before_apt_runs(tmp_path):
-    packages1 = write_packages_file(tmp_path / "packages1.json", ["package1", "package2"])
-    recorder = RecordingRunner()
-
-    with pytest.raises(SbxError, match="sudo"):
-        install_apt_packages(packages1, is_root=False, run_function=recorder, which_function=lambda name: None)
-
-    assert recorder.command_list == []
 
 
 # --------------------------------------------------------------------------------
@@ -65,7 +42,7 @@ def test_a_failing_apt_get_stops_and_names_its_step(tmp_path):
     recorder = RecordingRunner(exit_code_by_action_map={"update": 100})
 
     with pytest.raises(SbxError, match="apt-get update exited 100"):
-        install_apt_packages(packages1, is_root=True, run_function=recorder)
+        install_apt_packages(packages1, run_function=recorder)
 
     assert recorder.command_list == [_UPDATE_LINE]
 

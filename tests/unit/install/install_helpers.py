@@ -1,8 +1,8 @@
 # --------------------------------------------------------------------------------
 # Plain helpers the installer tests share
 # --------------------------------------------------------------------------------
-# A local HTTP server, release archives built in a temp directory, test tool specs
-# and a versions file; nothing reaches the network.
+# A local HTTP server, release archives built in a temp directory, test tool specs, a
+# versions file and the install context of an injected root; nothing reaches the network.
 # --------------------------------------------------------------------------------
 
 import hashlib
@@ -12,6 +12,7 @@ import tarfile
 from dataclasses import dataclass
 from pathlib import Path
 
+from sbx_install.install import InstallContext
 from sbx_install.tool_specs import ToolKind, ToolSpec
 
 REPO_DIR = Path(__file__).resolve().parents[3]
@@ -203,3 +204,26 @@ def write_versions(versions_file: Path, line_list: list[str]) -> Path:
     versions_file.write_text("\n".join(line_list) + "\n", encoding="utf-8")
 
     return versions_file
+
+
+# --------------------------------------------------------------------------------
+# The machine the installer runs on
+# --------------------------------------------------------------------------------
+
+class HomeLookup:
+    def __init__(self, home_dir: Path):
+        self._home_dir = home_dir
+        self.user_name_list: list[str] = []
+
+    # ----------------------------------------------------------------------------
+
+    def home_dir_of(self, user_name: str) -> Path:
+        self.user_name_list.append(user_name)
+
+        return self._home_dir
+
+
+# --------------------------------------------------------------------------------
+
+def install_context(home_dir: Path, is_root: bool = True) -> InstallContext:
+    return InstallContext(MACHINE1, is_root, HomeLookup(home_dir).home_dir_of)

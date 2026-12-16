@@ -1,13 +1,13 @@
 # --------------------------------------------------------------------------------
 # sbx-install apt: the system packages from the installer's own list
 # --------------------------------------------------------------------------------
-# The image and a user install read the same list. apt-get runs directly as root and
-# through sudo otherwise. The caller deletes the apt lists when it wants to. The image
-# puts apt-packages.json next to this file in <prefix>/lib/sbx-install/sbx_install/.
+# The image and a user install read the same list. apt-get runs directly because
+# sbx-install runs as root on every layout. The caller deletes the apt lists when it
+# wants to. The image puts apt-packages.json next to this file in
+# <prefix>/lib/sbx-install/sbx_install/.
 # --------------------------------------------------------------------------------
 
 import json
-import shutil
 import subprocess
 from pathlib import Path
 from typing import Callable
@@ -51,10 +51,9 @@ def read_package_list(packages_file: Path) -> list[str]:
 
 # --------------------------------------------------------------------------------
 
-def apt_command_list(package_list: list[str], is_root: bool) -> list[list[str]]:
-    prefix_list = [] if is_root else ["sudo"]
-    update_line = prefix_list + ["apt-get", "update"]
-    install_line = prefix_list + [
+def apt_command_list(package_list: list[str]) -> list[list[str]]:
+    update_line = ["apt-get", "update"]
+    install_line = [
         "env",
         "DEBIAN_FRONTEND=noninteractive",
         "apt-get",
@@ -78,17 +77,11 @@ def _run_visible(command: list[str]) -> int:
 
 def install_apt_packages(
     packages_file: Path,
-    is_root: bool,
     run_function: Callable[[list[str]], int] = _run_visible,
-    which_function: Callable[[str], str | None] = shutil.which,
 ) -> None:
     package_list = read_package_list(packages_file)
-
-    if not is_root and which_function("sudo") is None:
-        raise SbxError("sudo is not installed; run sbx-install apt as root")
-
     action_list = ["update", "install"]
-    command_list = apt_command_list(package_list, is_root)
+    command_list = apt_command_list(package_list)
 
     for action, command in zip(action_list, command_list):
         exit_code = run_function(command)
