@@ -35,7 +35,7 @@ Each step is explained below in "Commands", "Register a sandbox", "Set up a sand
 
 | Image | Holds |
 |---|---|
-| `sbx-base:local` | Ubuntu 24.04, git, Python 3 (pip, venv), jq, ripgrep, zip and unzip, the ssh client, make and a C compiler, `sbx-install` (the installer of the apt packages and the pinned tools), the pinned tools (Node.js 24, gh, the Temurin JDK 21, Maven, uv, shellcheck and hadolint, each in `/opt/sbx/tools/<name>`, on the PATH through `/opt/sbx/bin`), GSD, the `sbx-gh-login` and `sbx-best-practices-clone` helpers, `sbx-run-agent` (the init check and agents PATH both agent wrappers run), `sbx-init` with the shared steps, and `sbx-selfcheck` with the shared checks |
+| `sbx-base:local` | Ubuntu 24.04, git, Python 3 (pip, venv), jq, ripgrep, zip and unzip, the ssh client, make and a C compiler, `sbx-install` (the installer of the apt packages, the pinned tools and our own code), the pinned tools (Node.js 24, gh, the Temurin JDK 21, Maven, uv, shellcheck and hadolint, each in `/opt/sbx/tools/<name>`, on the PATH through `/opt/sbx/bin`), GSD, the `sbx-gh-login` and `sbx-best-practices-clone` helpers, `sbx-run-agent` (the init check and agents PATH both agent wrappers run), `sbx-init` with the shared steps, and `sbx-selfcheck` with the shared checks |
 | `sbx-claude:local` | `sbx-base` plus Claude Code, ccusage, the Claude steps of `sbx-init`, the `sbx-claude` agent wrapper, the managed settings and the Claude checks of `sbx-selfcheck`. `claude` sits in `/opt/sbx/agents/bin`, off the PATH, and only `sbx-claude` starts it. |
 | `sbx-cursor:local` | `sbx-base` plus the Cursor CLI, the Cursor steps of `sbx-init`, the `sbx-cursor` agent wrapper and the Cursor checks of `sbx-selfcheck`. `cursor-agent` sits in `/opt/sbx/agents/bin`, off the PATH, and only `sbx-cursor` starts it. |
 
@@ -55,13 +55,18 @@ Each step is explained below in "Commands", "Register a sandbox", "Set up a sand
 - `SBX_IMAGE_TAG` picks the tag of all three images. Unset or empty means `local`, the images your sandboxes run; `test` gives `sbx-base:test`, `sbx-claude:test` and `sbx-cursor:test` for `./host-test.sh`, which sets it itself. Any other value is refused. The `sbx-*` commands read it too, so leave it unset in your shell. When it is `test`, `build.sh` and the `sbx-*` commands name it in a line on stderr.
 - Every version (base OS image, toolchains, GSD, Claude Code, the Cursor CLI) lives in `versions.env`. The Dockerfiles have no default versions, so a plain `docker build` stops and names the missing pin.
 - Plain apt packages are not pinned. They follow the pinned Ubuntu release and pick up its security fixes at each rebuild.
-- The base build runs the installer twice:
+- Each run of the installer reads the source bind-mounted under `/tmp/sbx-src`, so no copy of it stays in the image. The base build runs it three times:
   - `sbx-install apt` installs the packages listed in `base/install/sbx_install/apt-packages.json`.
-  - `sbx-install tools` downloads the seven tools that `versions.env` names (Node.js, gh, Temurin, Maven, uv, shellcheck, hadolint), checks each file against its sha256 pin, and unpacks it into `/opt/sbx/tools/<name>`, with a link in `/opt/sbx/bin`.
+  - `sbx-install tools` downloads the seven tools that `versions.env` names (Node.js, gh, Temurin, Maven, uv, shellcheck, hadolint), checks each file against its sha256 pin, and unpacks it into `/opt/sbx/tools/<name>`, with a link in `/opt/sbx/bin`. It also writes the pin record `/opt/sbx/etc/versions.env`.
+  - `sbx-install code` places our own files: the shared core, `sbx-install`, `sbx-init` and its steps, `sbx-selfcheck` and its checks, and the commands. It compiles every Python file before it writes any, so a syntax error stops the build. Everything it places is root-owned.
+- Each agent image runs `sbx-install code --agent claude` (or `cursor`) for its agent description, steps, checks and agent wrapper.
+- One list says which of our files go where: `base/install/sbx_install/code_list.py`, the code list (see "Bump a version or add a tool").
+- The tools and code runs write the tool versions line, `/opt/sbx/etc/tool-versions`, from the pins and the agents under the prefix, and add two lines to `/etc/bash.bashrc` (see "The layout").
 - Any change to `versions.env` downloads all seven tools again; the apt layer stays.
+- An edit to our code rebuilds only from the code step down; an edit to an agent's folder rebuilds only that agent's code step. An edit to the installer (`base/install/`) or the shared core rebuilds every layer.
 - npm's global packages (GSD, Claude Code, ccusage) stay in `/usr/local`, apart from the Node.js that a pin bump replaces.
 - In a sandbox shell, `cat /opt/sbx/etc/versions.env` shows the pins the image was built with. `sbx-selfcheck` compares the installed tools with them.
-- A `.dockerignore` lets only `base/`, `claude/`, `cursor/`, `sbx_core/` and `versions.env` into the build. The root of `SBX_CA_CERT` comes in as its own named build context, `cacert`, from a temporary directory, never through the tools clone.
+- A `.dockerignore` lets only `base/`, `claude/`, `cursor/`, `sbx_core/` and `versions.env` into the build, and keeps `__pycache__` out. The root of `SBX_CA_CERT` comes in as its own named build context, `cacert`, from a temporary directory, never through the tools clone.
 - `SBX_CA_CERT`, when set, makes `./build.sh` add that root certificate to every image (see "Behind a company HTTPS proxy"). Unset or empty changes nothing.
 - `versions.env` also holds `BEST_PRACTICES_REPO_URL`, the repo `sbx-best-practices-clone` clones. It is a setting, not a version; change it and rebuild.
 
@@ -185,6 +190,7 @@ For a user install, `~` is the home of the user who ran `sudo`.
 - The installer writes only under the prefix and in system places under `/etc`. The user part (state directories, home links, GSD sync, best-practices links) is `sbx-init`, run as the user.
 - Limit: where the user has passwordless `sudo`, the agent has it too. Root ownership stops accidents, not an attacker.
 - Every bash loads that file: `BASH_ENV` for `bash -c` and scripts, `/etc/bash.bashrc` for interactive shells, and `sbx-run-agent` before an agent starts.
+- `sbx-install` adds two lines to `/etc/bash.bashrc` on both layouts, each only once: the line that loads the file, and one that prints the tool versions line.
 - It loads once per process tree: a bash that inherits a loaded environment (`SBX_ENV_LOADED=1`) skips the file, so `NAME=value some-script` reaches the script.
 - The image sets only the three roots and `BASH_ENV` as Docker ENV. A `docker exec` that runs no bash (`sh -c`, a bare command) gets neither the variables nor `/opt/sbx/bin` on the PATH. Open a shell with `sbx-shell`, or run the command through `bash -c`.
 - `sbx-init`, `sbx-run-agent` and `sbx-selfcheck` refuse with a `layout` line and a `fix:` line when a root is unset or relative, when the file is missing, or when this shell did not load it.
@@ -362,6 +368,7 @@ There are two kinds of pin in `versions.env`.
 - Bump a tool: change its `NAME_VERSION`, then run `sbx-upgrade NAME` (or `./build.sh`). The build stops with `sha256 mismatch` and prints `NAME_SHA256_<ARCH>=<hash>` for the file it downloaded. Compare that hash with the vendor's published checksum where one exists, paste it into `versions.env`, and build again.
 - The build prints only the hash of its own architecture. For the other one, run `curl -fsSL URL | shasum -a 256` with the URL from the message, switching the architecture name in it.
 - A new tool for `sbx-install` is an entry in `TOOL_SPEC_LIST` (`base/install/sbx_install/tool_specs.py`) plus its pins.
+- A new file of our own lands in the image when an entry of the code list (`base/install/sbx_install/code_list.py`) matches it, so a new step file in `base/init/steps/` needs nothing. A new directory needs a new entry; the unit test of the list fails until it has one.
 - Every other pin: change the value, then run `sbx-upgrade NAME`. For a new one, add one `NAME=value` line, and in the Dockerfile that installs it an `ARG NAME` right above the `RUN` that uses it. `build.sh` needs no change.
 - A new or bumped pin gets the same review as any new dependency: exact version, publish date, provenance, and the digest or checksum.
 - GSD is installed in `sbx-base`, so a GSD bump rebuilds both agent images.
