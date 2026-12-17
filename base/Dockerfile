@@ -164,8 +164,8 @@ RUN : "${GSD_CORE_VERSION:?GSD_CORE_VERSION is not set; build with ./build.sh}" 
 # Our own code, from the installer's code list
 # --------------------------------------------------------------------------------
 # The shared core, sbx-install, sbx-init and its steps, sbx-selfcheck and its checks
-# and the commands, root-owned and read-only to the sandbox user. A syntax error stops
-# the build here. Late in this file, so an edit to it rebuilds only from here.
+# and the commands, root-owned and read-only to the sandbox user. Late in this file,
+# so an edit to it rebuilds only from here.
 # --------------------------------------------------------------------------------
 RUN --mount=type=bind,source=base,target=/tmp/sbx-src/base \
     --mount=type=bind,source=sbx_core,target=/tmp/sbx-src/sbx_core \

@@ -1,25 +1,22 @@
 # --------------------------------------------------------------------------------
 # sbx-install code: our own files into the prefix, by the code list
 # --------------------------------------------------------------------------------
-# Every file is checked and compiled before any is written, so a link, a file that is
-# not regular, a pattern with no match or a syntax error stops the run with nothing
-# changed. The image puts this file in <prefix>/lib/sbx-install/sbx_install/.
+# A pattern with no match stops the run before any file is written. The image puts
+# this file in <prefix>/lib/sbx-install/sbx_install/.
 # --------------------------------------------------------------------------------
 
+import os
 from dataclasses import dataclass
 from pathlib import Path
 from typing import TextIO
 
 from sbx_core.cli import SbxError
 from sbx_core.layout import Layout
-from sbx_install.atomic_file import write_file_atomically
 from sbx_install.code_list import CodeEntry
 from sbx_install.tools import ensure_link
 
 _DIR_MODE = 0o755
-_PYTHON_SUFFIX = ".py"
 _SHARED_PART_NAME = "shared"
-_REGULAR_ONLY_TEXT = "sbx-install copies regular files only"
 
 # The tools' links and every agent's wrapper share the bin directory, and every agent's
 # description shares the agents library, so a file there no list places stays.
@@ -53,7 +50,7 @@ def place_code(
     agent_name: str,
     output: TextIO,
 ) -> None:
-    code_file_list = _compiled_file_list(checkout_dir, layout, entry_list, agent_name)
+    code_file_list = _code_file_list(checkout_dir, layout, entry_list, agent_name)
     _write_code(code_file_list, layout, empty_dir_name_list)
     _remove_stale_files(code_file_list, layout, entry_list, agent_name)
     part_name = agent_name or _SHARED_PART_NAME
@@ -61,10 +58,10 @@ def place_code(
 
 
 # --------------------------------------------------------------------------------
-# Step one: read and compile every file
+# Step one: read every file
 # --------------------------------------------------------------------------------
 
-def _compiled_file_list(
+def _code_file_list(
     checkout_dir: Path,
     layout: Layout,
     entry_list: list[CodeEntry],
@@ -91,12 +88,7 @@ def _entry_file_list(checkout_dir: Path, layout: Layout, entry: CodeEntry, agent
     code_file_list = []
 
     for source_file in source_file_list:
-        _check_regular_file(checkout_dir, source_file)
         content = source_file.read_bytes()
-
-        if entry.launcher or source_file.suffix == _PYTHON_SUFFIX:
-            _compile_source(content, source_file)
-
         code_file_list.append(_CodeFile(source_file, target_dir / source_file.name, content, entry.mode, entry.launcher))
 
     return code_file_list
@@ -114,30 +106,6 @@ def _target_dir(layout: Layout, entry: CodeEntry, agent_name: str) -> Path:
 
 
 # --------------------------------------------------------------------------------
-
-def _check_regular_file(checkout_dir: Path, source_file: Path) -> None:
-    path = checkout_dir
-
-    for part in source_file.relative_to(checkout_dir).parts:
-        path = path / part
-
-        if path.is_symlink():
-            raise SbxError(f"{path} is a link; {_REGULAR_ONLY_TEXT}")
-
-    if not source_file.is_file():
-        raise SbxError(f"{source_file} is not a regular file; {_REGULAR_ONLY_TEXT}")
-
-
-# --------------------------------------------------------------------------------
-
-def _compile_source(content: bytes, source_file: Path) -> None:
-    try:
-        compile(content, str(source_file), "exec", dont_inherit=True)
-    except SyntaxError as e:
-        raise SbxError(f"{source_file}:{e.lineno}: {e.msg}") from e
-
-
-# --------------------------------------------------------------------------------
 # Step two: write the files, make the empty directories, link the launchers
 # --------------------------------------------------------------------------------
 
@@ -152,7 +120,8 @@ def _write_code(code_file_list: list[_CodeFile], layout: Layout, empty_dir_name_
 def _write_files(code_file_list: list[_CodeFile]) -> None:
     for code_file in code_file_list:
         code_file.target_file.parent.mkdir(mode=_DIR_MODE, parents=True, exist_ok=True)
-        write_file_atomically(code_file.target_file, code_file.content, code_file.mode)
+        code_file.target_file.write_bytes(code_file.content)
+        os.chmod(code_file.target_file, code_file.mode)
 
 
 # --------------------------------------------------------------------------------

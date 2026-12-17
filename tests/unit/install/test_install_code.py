@@ -129,64 +129,15 @@ def test_the_placed_launchers_run_from_the_prefix(tmp_path):
 
 # --------------------------------------------------------------------------------
 
-@pytest.mark.parametrize(
-    "link_name, link_text, source_pattern",
-    [
-        ("pkg1/a2.py", "a1.py", "pkg1/*.py"),
-        ("pkg2", "pkg1", "pkg2/*.py"),
-    ],
-)
-def test_a_linked_source_or_source_dir_is_refused_by_name_and_nothing_is_placed(
-    tmp_path, link_name, link_text, source_pattern
-):
+def test_a_pattern_that_matches_nothing_is_refused_and_nothing_is_placed(tmp_path):
     checkout1 = tmp_path / "checkout1"
     write_source(checkout1 / "pkg1" / "a1.py", "value1 = 1\n")
-    (checkout1 / link_name).symlink_to(link_text)
-    entry_list = [CodeEntry(source_pattern, "core_package_dir", 0o644)]
+    entry_list = [CodeEntry("pkg2/*.py", "core_package_dir", 0o644)]
 
     with pytest.raises(SbxError) as error1:
         place_small_checkout(tmp_path, checkout1, entry_list)
 
-    assert str(error1.value) == f"{checkout1 / link_name} is a link; sbx-install copies regular files only"
-    assert not (tmp_path / "prefix1").exists()
-
-
-# --------------------------------------------------------------------------------
-
-@pytest.mark.parametrize(
-    "source_pattern, message_template",
-    [
-        ("pkg1/*", "{checkout}/pkg1/sub1 is not a regular file; sbx-install copies regular files only"),
-        ("pkg2/*.py", "pkg2/*.py matches no file in {checkout}"),
-    ],
-)
-def test_a_pattern_that_matches_a_directory_or_nothing_is_refused_and_nothing_is_placed(
-    tmp_path, source_pattern, message_template
-):
-    checkout1 = tmp_path / "checkout1"
-    write_source(checkout1 / "pkg1" / "a1.py", "value1 = 1\n")
-    (checkout1 / "pkg1" / "sub1").mkdir()
-    entry_list = [CodeEntry(source_pattern, "core_package_dir", 0o644)]
-
-    with pytest.raises(SbxError) as error1:
-        place_small_checkout(tmp_path, checkout1, entry_list)
-
-    assert str(error1.value) == message_template.format(checkout=checkout1)
-    assert not (tmp_path / "prefix1").exists()
-
-
-# --------------------------------------------------------------------------------
-
-def test_a_syntax_error_is_refused_with_its_file_and_line_and_nothing_is_placed(tmp_path):
-    checkout1 = tmp_path / "checkout1"
-    write_source(checkout1 / "pkg1" / "a1.py", "value1 = 1\n")
-    write_source(checkout1 / "pkg1" / "a3.py", "value3 = 3\ndef broken(:\n")
-    entry_list = [CodeEntry("pkg1/*.py", "core_package_dir", 0o644)]
-
-    with pytest.raises(SbxError) as error1:
-        place_small_checkout(tmp_path, checkout1, entry_list)
-
-    assert str(error1.value).startswith(f"{checkout1 / 'pkg1' / 'a3.py'}:2: ")
+    assert str(error1.value) == f"pkg2/*.py matches no file in {checkout1}"
     assert not (tmp_path / "prefix1").exists()
 
 
@@ -276,32 +227,6 @@ def test_a_rerun_of_one_agent_removes_its_dropped_step_and_leaves_the_other_agen
     assert (prefix1 / "etc" / "init.d" / "claude" / "030_home_links.py").is_file()
     assert not (prefix1 / "etc" / "init.d" / "claude" / "050_gsd_sync.py").exists()
     assert placed_tree_map(prefix1 / "etc" / "init.d" / "cursor") == cursor_steps_map
-
-
-# --------------------------------------------------------------------------------
-
-def test_a_loose_umask_leaves_no_placed_code_writable_by_group_or_others(tmp_path):
-    original_umask = os.umask(0o000)
-
-    try:
-        prefix1 = place_part(tmp_path, [])
-    finally:
-        os.umask(original_umask)
-
-    path_list = [prefix1] + list(prefix1.rglob("*"))
-    wrong_mode_list = []
-
-    for path1 in path_list:
-        if path1.is_symlink():
-            continue
-
-        mode = stat.S_IMODE(path1.stat().st_mode)
-
-        if mode & 0o022 or (path1.is_dir() and mode != 0o755):
-            wrong_mode_list.append(f"{path1}: {mode:o}")
-
-    assert len(path_list) > 5
-    assert wrong_mode_list == []
 
 
 # --------------------------------------------------------------------------------

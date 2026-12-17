@@ -6,11 +6,12 @@
 # <prefix>/lib/sbx-install/sbx_install/.
 # --------------------------------------------------------------------------------
 
+import os
 import shlex
+import tempfile
 from pathlib import Path
 
 from sbx_core.layout import ENV_LOADED_NAME, HOME_RELATIVE_VALUE_BY_NAME_MAP, Layout, layout_value_by_name_map
-from sbx_install.atomic_file import write_file_atomically
 
 _DIR_MODE = 0o755
 _FILE_MODE = 0o644
@@ -59,7 +60,8 @@ def render_env_text(
 # --------------------------------------------------------------------------------
 # The file
 # --------------------------------------------------------------------------------
-# Written whole, so a shell that loads it mid-write never sees half a file.
+# Written whole to a temp file next to it, then moved over the old one, so a shell
+# that loads it mid-write never sees half a file.
 # --------------------------------------------------------------------------------
 
 def write_env_file(
@@ -70,6 +72,17 @@ def write_env_file(
     text = render_env_text(layout, pin_value_by_name_map, include_shell_settings, layout.extra_ca_file.is_file())
     env_file = layout.env_file
     env_file.parent.mkdir(mode=_DIR_MODE, parents=True, exist_ok=True)
-    write_file_atomically(env_file, text.encode("utf-8"), _FILE_MODE)
+    descriptor, temp_name = tempfile.mkstemp(dir=env_file.parent, prefix=".sbx-env.")
+
+    try:
+        with os.fdopen(descriptor, "w", encoding="utf-8") as handle:
+            handle.write(text)
+
+        os.chmod(temp_name, _FILE_MODE)
+        os.replace(temp_name, env_file)
+    except BaseException:
+        Path(temp_name).unlink(missing_ok=True)
+
+        raise
 
     return env_file

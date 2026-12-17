@@ -7,6 +7,7 @@
 # --------------------------------------------------------------------------------
 
 import importlib.util
+import os
 from pathlib import Path
 
 from sbx_core.agent_description import AgentDescription
@@ -14,7 +15,6 @@ from sbx_core.cli import SbxError
 from sbx_core.layout import AGENT_CONFIG_NAME_BY_AGENT_MAP, Layout
 from sbx_core.pins import read_pins
 from sbx_core.versions_text import versions_line_text
-from sbx_install.atomic_file import write_file_atomically
 
 AGENT_DESCRIPTION_FILE_TEMPLATE = "{agent}_shared.py"
 _DIR_MODE = 0o755
@@ -31,7 +31,8 @@ _FILE_MODE = 0o644
 def write_versions_record(layout: Layout, versions_file: Path) -> Path:
     content = versions_file.read_bytes()
     layout.etc_dir.mkdir(mode=_DIR_MODE, parents=True, exist_ok=True)
-    write_file_atomically(layout.versions_file, content, _FILE_MODE)
+    layout.versions_file.write_bytes(content)
+    os.chmod(layout.versions_file, _FILE_MODE)
 
     return layout.versions_file
 
@@ -53,7 +54,8 @@ def write_versions_line(layout: Layout, versions_file: Path, python_version: str
         raise SbxError(f"{e.args[0]} is not in {versions_file}") from None
 
     layout.etc_dir.mkdir(mode=_DIR_MODE, parents=True, exist_ok=True)
-    write_file_atomically(layout.tool_versions_file, (line + "\n").encode("utf-8"), _FILE_MODE)
+    layout.tool_versions_file.write_text(line + "\n", encoding="utf-8")
+    os.chmod(layout.tool_versions_file, _FILE_MODE)
 
     return layout.tool_versions_file
 

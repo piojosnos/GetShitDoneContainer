@@ -58,7 +58,7 @@ Each step is explained below in "Commands", "Register a sandbox", "Set up a sand
 - Each run of the installer reads the source bind-mounted under `/tmp/sbx-src`, so no copy of it stays in the image. The base build runs it three times:
   - `sbx-install apt` installs the packages listed in `base/install/sbx_install/apt-packages.json`.
   - `sbx-install tools` downloads the seven tools that `versions.env` names (Node.js, gh, Temurin, Maven, uv, shellcheck, hadolint), checks each file against its sha256 pin, and unpacks it into `/opt/sbx/tools/<name>`, with a link in `/opt/sbx/bin`. It also writes the pin record `/opt/sbx/etc/versions.env`.
-  - `sbx-install code` places our own files: the shared core, `sbx-install`, `sbx-init` and its steps, `sbx-selfcheck` and its checks, and the commands. It compiles every Python file before it writes any, so a syntax error stops the build. Everything it places is root-owned.
+  - `sbx-install code` places our own files: the shared core, `sbx-install`, `sbx-init` and its steps, `sbx-selfcheck` and its checks, and the commands. Everything it places is root-owned.
 - Each agent image runs `sbx-install code --agent claude` (or `cursor`) for its agent description, steps, checks and agent wrapper.
 - One list says which of our files go where: `base/install/sbx_install/code_list.py`, the code list (see "Bump a version or add a tool").
 - The tools and code runs write the tool versions line, `/opt/sbx/etc/tool-versions`, from the pins and the agents under the prefix, and add two lines to `/etc/bash.bashrc` (see "The layout").
