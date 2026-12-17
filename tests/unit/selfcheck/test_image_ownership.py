@@ -154,14 +154,14 @@ def test_the_rules_of_a_layout_name_the_command_dir_and_the_three_launchers(tmp_
 
 def test_an_sbx_command_in_the_prefix_bin_dir_must_be_executable(tmp_path):
     layout1 = Layout(tmp_path / "prefix1", tmp_path / "state1", tmp_path / "best-practices1", tmp_path / "home1")
-    write_file(layout1.command_dir / "sbx-x")
-    (layout1.command_dir / "sbx-x").chmod(0o644)
+    write_file(layout1.bin_dir / "sbx-x")
+    (layout1.bin_dir / "sbx-x").chmod(0o644)
     rules = dataclasses.replace(image_ownership.image_rules_for(layout1), owner_uid=os.getuid(), owner_gid=os.getgid())
 
     result = image_ownership.image_ownership_result(image_roots.base_root_list(layout1), rules)
 
     assert not result.passed
-    assert f"{layout1.command_dir / 'sbx-x'} is not executable (644)" in result.detail
+    assert f"{layout1.bin_dir / 'sbx-x'} is not executable (644)" in result.detail
 
 
 # --------------------------------------------------------------------------------

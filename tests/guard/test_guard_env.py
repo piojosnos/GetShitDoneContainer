@@ -5,6 +5,7 @@
 # sbx_core.layout. A variable set by hand in a Dockerfile would drift from it.
 # --------------------------------------------------------------------------------
 
+import re
 from pathlib import Path
 
 from guard_helpers import (
@@ -17,6 +18,7 @@ from guard_helpers import (
 )
 from sbx_core.layout import ROOT_NAME_LIST, Layout
 from sbx_install import install
+from sbx_install.bashrc import bashrc_line_list
 
 _BASH_ENV_NAME = "BASH_ENV"
 _IMAGE_ROOT_BY_NAME_MAP = {
@@ -28,6 +30,7 @@ _SHELL_INSTRUCTION = 'SHELL ["/bin/bash", "-o", "pipefail", "-c"]'
 _SENTINEL_START = 'RUN : "${SBX_ENV_LOADED:?'
 _BASHRC_LOAD_LINE = "[ \"${SBX_ENV_LOADED:-}\" = 1 ] || . \"$SBX_PREFIX/etc/sbx-env.sh\""
 _BASH_BASHRC = "/etc/bash.bashrc"
+_TOOLS_RUN_PATTERN = re.compile(r'sbx-install"? tools')
 
 
 # --------------------------------------------------------------------------------
@@ -95,8 +98,8 @@ def test_the_roots_are_written_once():
 # Rule bash_env_names_the_layout_env_file_and_the_next_step_asserts_it
 # --------------------------------------------------------------------------------
 # BASH_ENV points at the file the layout names. The tools RUN that writes it comes
-# first, with the three roots and --image; the RUN right after the ENV stops the build
-# when the file did not load, because bash skips a missing BASH_ENV file silently.
+# first: the installer from the bind-mounted source, with the three roots and --image.
+# The next RUN stops the build if the file did not load; bash skips it silently.
 # --------------------------------------------------------------------------------
 
 def test_bash_env_names_the_layout_env_file_and_the_next_step_asserts_it():
@@ -147,28 +150,28 @@ def test_every_dockerfile_runs_bash_with_pipefail_before_its_first_run():
 
 
 # --------------------------------------------------------------------------------
-# Rule bash_bashrc_gets_the_load_line_and_no_export
+# Rule only_the_installer_writes_bash_bashrc
 # --------------------------------------------------------------------------------
-# Interactive shells read bash.bashrc, not BASH_ENV, so it loads sbx-env.sh once. A
-# line appended there that exports a value would be a second source of the layout.
+# Interactive shells read bash.bashrc, not BASH_ENV; the installer writes its lines. A
+# line there that exports a value would be a second source of the layout.
 # --------------------------------------------------------------------------------
 
-def test_bash_bashrc_gets_the_load_line_and_no_export():
+def test_only_the_installer_writes_bash_bashrc():
     problem_list = []
-    load_line_count = 0
 
-    for line_number, instruction in final_stage_instruction_list(REPO_DIR / "base" / "Dockerfile"):
-        if f">> {_BASH_BASHRC}" not in instruction:
-            continue
+    for dockerfile_path in dockerfile_list():
+        for line_number, instruction in final_stage_instruction_list(dockerfile_path):
+            if _BASH_BASHRC in instruction:
+                problem_list.append(f"{relative_name(dockerfile_path)}:{line_number}: names {_BASH_BASHRC}")
 
-        if "export " in instruction:
-            problem_list.append(f"base/Dockerfile:{line_number}: appends an export to {_BASH_BASHRC}")
+    bashrc_line_list1 = bashrc_line_list(Layout(Path("/p1"), Path("/s1"), Path("/b1"), Path("/h1")))
 
-        if _BASHRC_LOAD_LINE in instruction:
-            load_line_count += 1
+    if bashrc_line_list1[0] != _BASHRC_LOAD_LINE:
+        problem_list.append(f"the installer's first {_BASH_BASHRC} line is not {_BASHRC_LOAD_LINE}")
 
-    if load_line_count != 1:
-        problem_list.append(f"base/Dockerfile: {load_line_count} instructions append the load line to {_BASH_BASHRC}, expected 1")
+    for line in bashrc_line_list1:
+        if "export " in line:
+            problem_list.append(f"the installer's {_BASH_BASHRC} line exports: {line}")
 
     assert not problem_list, "\n".join(problem_list)
 
@@ -243,7 +246,7 @@ def _bash_env_index(instruction_list: list[tuple[int, str]]) -> int | None:
 
 def _tools_run_before(instruction_list: list[tuple[int, str]], env_index: int) -> bool:
     for _, instruction in instruction_list[:env_index]:
-        if not instruction.startswith("RUN ") or 'sbx-install" tools' not in instruction:
+        if not instruction.startswith("RUN ") or not _TOOLS_RUN_PATTERN.search(instruction):
             continue
 
         has_all_options = True

@@ -3,7 +3,6 @@
 # --------------------------------------------------------------------------------
 
 import pins
-from helpers import TEMURIN_VERSION1
 from sbx_core import hints
 
 
@@ -43,10 +42,3 @@ def test_missing_pin_result_fails_with_the_host_rebuild_command(tmp_path):
     assert not result.passed
     assert result.detail == f"NAME1 is not in {tmp_path / 'versions1'}"
     assert result.hint == hints.rebuild_hint()
-
-
-# --------------------------------------------------------------------------------
-
-def test_jdk_version_is_the_version_up_to_its_first_underscore():
-    assert pins.jdk_version(TEMURIN_VERSION1) == "21.0.12"
-    assert pins.jdk_version("21.0.12") == "21.0.12"

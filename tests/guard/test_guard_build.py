@@ -2,9 +2,11 @@
 # Guard rules on the image build: what a build without options still needs
 # --------------------------------------------------------------------------------
 
-from guard_helpers import REPO_DIR, final_stage_instruction_list
+from guard_helpers import REPO_DIR, dockerfile_list, final_stage_instruction_list, line_list, relative_name
 
 _PREFIX_ETC_DIR = "$SBX_PREFIX/etc"
+_MANAGED_SETTINGS_COPY = "COPY claude/managed-settings.json /etc/claude-code/managed-settings.json"
+_COMPILE_TEXT = "py_compile"
 
 
 # --------------------------------------------------------------------------------
@@ -29,6 +31,28 @@ def test_prefix_etc_exists_before_its_first_write():
                 created = True
             elif not created and _writes_into_prefix_etc(command):
                 problem_list.append(f"base/Dockerfile:{line_number}: writes into {_PREFIX_ETC_DIR} before it is created")
+
+    assert not problem_list, "\n".join(problem_list)
+
+
+# --------------------------------------------------------------------------------
+# Rule our_code_reaches_the_image_only_through_the_installer: no COPY, no compile
+# --------------------------------------------------------------------------------
+# The installer's code list is the one place that says what lands where; a Dockerfile
+# copy would be a second list. The managed settings are the one COPY left.
+# --------------------------------------------------------------------------------
+
+def test_our_code_reaches_the_image_only_through_the_installer():
+    problem_list = []
+
+    for dockerfile_path in dockerfile_list():
+        for line_number, instruction in final_stage_instruction_list(dockerfile_path):
+            if instruction.startswith("COPY ") and instruction != _MANAGED_SETTINGS_COPY:
+                problem_list.append(f"{relative_name(dockerfile_path)}:{line_number}: {instruction}")
+
+        for line_number, line in enumerate(line_list(dockerfile_path), start=1):
+            if _COMPILE_TEXT in line:
+                problem_list.append(f"{relative_name(dockerfile_path)}:{line_number}: {line}")
 
     assert not problem_list, "\n".join(problem_list)
 

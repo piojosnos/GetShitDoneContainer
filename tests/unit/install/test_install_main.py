@@ -17,21 +17,24 @@ import pytest
 from install_helpers import (
     MACHINE1,
     REPO_DIR,
+    VERSIONS_LINE_LIST1,
     HomeLookup,
     install_context,
+    request_of,
     sha256_of,
     tool_spec1,
     write_tool_archive,
+    write_versions_file1,
 )
 from sbx_core.cli import SbxError
 from sbx_core.layout import Layout
 from sbx_install import install
-from sbx_install.install import InstallRequest
 from sbx_install.tool_specs import TOOL_SPEC_LIST
 
 _USAGE_LINE = (
     "Usage: sbx-install apt | sbx-install [tools] [--prefix DIR] [--state-dir DIR] "
-    "[--best-practices-dir DIR] [--image] --versions FILE\n"
+    "[--best-practices-dir DIR] [--image] --versions FILE | sbx-install code --from DIR "
+    "[--agent NAME] [--prefix DIR] [--state-dir DIR] [--best-practices-dir DIR] --versions FILE\n"
 )
 _URL1 = "https://example.invalid/practices1.git"
 
@@ -50,6 +53,11 @@ _URL1 = "https://example.invalid/practices1.git"
         ["--image"],
         ["unknown1"],
         ["apt", "--prefix", "p1"],
+        ["code"],
+        ["code", "--from", "c1", "--from", "c2"],
+        ["code", "--from", "c1", "--image"],
+        ["code", "--from", "c1"],
+        ["code", "--versions", "f1"],
     ],
 )
 def test_a_wrong_argument_list_prints_one_usage_line_and_exits_2(argument_list, capsys):
@@ -67,18 +75,40 @@ def test_a_wrong_argument_list_prints_one_usage_line_and_exits_2(argument_list, 
 @pytest.mark.parametrize(
     "argument_list, expected_request",
     [
-        (["apt"], InstallRequest(True, False, None, None, None, None, False)),
+        (["apt"], request_of(run_apt=True)),
         (
             ["tools", "--versions", "f1"],
-            InstallRequest(False, True, Path("f1"), None, None, None, False),
+            request_of(run_tools=True, versions_file=Path("f1")),
         ),
         (
             ["tools", "--prefix", "p1", "--versions", "f1"],
-            InstallRequest(False, True, Path("f1"), Path("p1"), None, None, False),
+            request_of(run_tools=True, versions_file=Path("f1"), prefix_dir=Path("p1")),
         ),
         (
             ["--versions", "f1", "--best-practices-dir", "b1", "--state-dir", "s1", "--prefix", "p1", "--image"],
-            InstallRequest(True, True, Path("f1"), Path("p1"), Path("s1"), Path("b1"), True),
+            request_of(
+                run_apt=True,
+                run_tools=True,
+                versions_file=Path("f1"),
+                prefix_dir=Path("p1"),
+                state_dir=Path("s1"),
+                best_practices_dir=Path("b1"),
+                image=True,
+            ),
+        ),
+        (
+            ["code", "--from", "c1", "--versions", "f1"],
+            request_of(run_code=True, versions_file=Path("f1"), source_dir=Path("c1")),
+        ),
+        (
+            ["code", "--versions", "f1", "--from", "c1", "--agent", "claude", "--prefix", "p1"],
+            request_of(
+                run_code=True,
+                versions_file=Path("f1"),
+                source_dir=Path("c1"),
+                agent_name="claude",
+                prefix_dir=Path("p1"),
+            ),
         ),
     ],
 )
@@ -182,7 +212,7 @@ def test_a_sudo_user_missing_from_the_password_database_is_refused_by_name():
 # --------------------------------------------------------------------------------
 
 def test_install_with_the_three_roots_and_image_writes_under_the_given_prefix_with_the_shell_settings(tmp_path):
-    versions1 = write_versions(tmp_path, f"BEST_PRACTICES_REPO_URL={_URL1}\n")
+    versions1 = write_versions_file1(tmp_path / "versions1.env")
     home1 = tmp_path / "home1"
     prefix1 = tmp_path / "prefix1"
     state1 = tmp_path / "state1"
@@ -329,14 +359,36 @@ def test_the_launcher_in_the_image_layout_refuses_a_user_other_than_root_with_on
 
 
 # --------------------------------------------------------------------------------
+
+@pytest.mark.skipif(os.geteuid() == 0, reason="the launcher is refused only for a user other than root")
+def test_the_launcher_in_a_checkout_finds_sbx_core_and_refuses_a_user_other_than_root(tmp_path):
+    launcher_path = stage_checkout_layout(tmp_path)
+
+    result = subprocess.run(
+        ["/usr/bin/python3", "-I", str(launcher_path), "apt"],
+        cwd=tmp_path,
+        env={"PATH": "/usr/bin:/bin", "HOME": str(tmp_path / "home1")},
+        stdin=subprocess.DEVNULL,
+        capture_output=True,
+        text=True,
+    )
+
+    assert result.returncode == 1
+    assert result.stderr == "sbx-install: runs as root only; run it again with sudo\n"
+    assert "ModuleNotFoundError" not in result.stderr
+
+
+# --------------------------------------------------------------------------------
 # TDL
+# --------------------------------------------------------------------------------
+
 # --------------------------------------------------------------------------------
 
 def stage_tool_run(tmp_path: Path, file_server) -> tuple[Path, Path, list[str]]:
     archive1 = write_tool_archive(file_server.www_dir / "tool1-1.0.0-arm64.tar.gz", "tool1-1.0.0", "1.0.0")
     versions1 = write_versions(
         tmp_path,
-        f"BEST_PRACTICES_REPO_URL={_URL1}\nTOOL1_VERSION=1.0.0\nTOOL1_SHA256_ARM64={sha256_of(archive1)}\n",
+        "\n".join(VERSIONS_LINE_LIST1) + f"\nTOOL1_VERSION=1.0.0\nTOOL1_SHA256_ARM64={sha256_of(archive1)}\n",
     )
     prefix1 = tmp_path / "prefix1"
     argument_list = [
@@ -383,3 +435,20 @@ def stage_installer_layout(tmp_path: Path) -> Path:
         shutil.copy(core_path, core_dir / core_path.name)
 
     return installer_dir / "sbx-install"
+
+
+# --------------------------------------------------------------------------------
+
+def stage_checkout_layout(tmp_path: Path) -> Path:
+    checkout_dir = tmp_path / "checkout1"
+    install_dir = checkout_dir / "base" / "install"
+    install_dir.mkdir(parents=True)
+    shutil.copy(REPO_DIR / "base" / "install" / "sbx-install", install_dir)
+    shutil.copytree(
+        REPO_DIR / "base" / "install" / "sbx_install",
+        install_dir / "sbx_install",
+        ignore=shutil.ignore_patterns("__pycache__"),
+    )
+    shutil.copytree(REPO_DIR / "sbx_core", checkout_dir / "sbx_core", ignore=shutil.ignore_patterns("__pycache__"))
+
+    return install_dir / "sbx-install"

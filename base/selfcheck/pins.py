@@ -17,11 +17,17 @@ from sbx_core.pins import read_pins
 # Reading pins
 # --------------------------------------------------------------------------------
 
-def pin_value(name: str, versions_file: Path) -> str:
+def pin_map_of(versions_file: Path) -> dict[str, str]:
     if not versions_file.is_file():
-        return ""
+        return {}
 
-    return read_pins(versions_file).get(name, "")
+    return read_pins(versions_file)
+
+
+# --------------------------------------------------------------------------------
+
+def pin_value(name: str, versions_file: Path) -> str:
+    return pin_map_of(versions_file).get(name, "")
 
 
 # --------------------------------------------------------------------------------
@@ -47,11 +53,3 @@ def pin_map_or_missing(
         value_by_name_map[name] = value
 
     return value_by_name_map, None
-
-
-# --------------------------------------------------------------------------------
-# Parts of a version pin
-# --------------------------------------------------------------------------------
-
-def jdk_version(temurin_version: str) -> str:
-    return temurin_version.partition("_")[0]

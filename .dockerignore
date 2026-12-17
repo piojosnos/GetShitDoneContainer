@@ -6,3 +6,4 @@
 !sbx_core
 !versions.env
 **/.DS_Store
+**/__pycache__

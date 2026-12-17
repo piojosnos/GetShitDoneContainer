@@ -112,8 +112,50 @@ class Layout:
     # --------------------------------------------------------------------------------
 
     @property
-    def command_dir(self) -> Path:
-        return self.prefix_dir / "bin"
+    def core_package_dir(self) -> Path:
+        return self.lib_dir / "sbx-core" / "sbx_core"
+
+    # --------------------------------------------------------------------------------
+
+    @property
+    def install_lib_dir(self) -> Path:
+        return self.lib_dir / "sbx-install"
+
+    # --------------------------------------------------------------------------------
+
+    @property
+    def install_package_dir(self) -> Path:
+        return self.install_lib_dir / "sbx_install"
+
+    # --------------------------------------------------------------------------------
+
+    @property
+    def init_lib_dir(self) -> Path:
+        return self.lib_dir / "sbx-init"
+
+    # --------------------------------------------------------------------------------
+
+    @property
+    def init_steps_dir(self) -> Path:
+        return self.init_lib_dir / "steps"
+
+    # --------------------------------------------------------------------------------
+
+    @property
+    def selfcheck_lib_dir(self) -> Path:
+        return self.lib_dir / "sbx-selfcheck"
+
+    # --------------------------------------------------------------------------------
+
+    @property
+    def selfcheck_checks_dir(self) -> Path:
+        return self.selfcheck_lib_dir / "checks"
+
+    # --------------------------------------------------------------------------------
+
+    @property
+    def agents_lib_dir(self) -> Path:
+        return self.lib_dir / "sbx-agents"
 
     # --------------------------------------------------------------------------------
 

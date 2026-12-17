@@ -3,7 +3,9 @@
 # Shared base for every sbx agent image: Linux tools, toolchains and GSD
 # --------------------------------------------------------------------------------
 # Build with ./build.sh. No ARG has a default, so a bare build names the pin.
-# sbx-install installs the apt packages and the pinned tools from versions.env.
+# sbx-install installs the apt packages, the pinned tools from versions.env and our
+# own code from this checkout. Each RUN reaches the source through bind mounts, so
+# no source stays in the image.
 # --------------------------------------------------------------------------------
 ARG UBUNTU_IMAGE
 FROM scratch AS cacert
@@ -15,7 +17,7 @@ SHELL ["/bin/bash", "-o", "pipefail", "-c"]
 # The three roots of the layout
 # --------------------------------------------------------------------------------
 # Every other path and variable comes from sbx-env.sh, which sbx-install writes;
-# nothing else is set as ENV. They come first: every COPY below puts its files under
+# nothing else is set as ENV. They come first: every step below puts its files under
 # $SBX_PREFIX. hadolint forgets the SHELL line at an ENV, so it is repeated.
 # --------------------------------------------------------------------------------
 ENV SBX_PREFIX=/opt/sbx \
@@ -33,37 +35,15 @@ RUN apt-get update \
     && rm -rf /var/lib/apt/lists/*
 
 # --------------------------------------------------------------------------------
-# sbx_core: the code every sbx program needs
-# --------------------------------------------------------------------------------
-# Root-owned and read-only to the sandbox user. sbx-install, the first program that
-# runs, imports it; a syntax error in any file stops the build here.
-# --------------------------------------------------------------------------------
-RUN mkdir -p "$SBX_PREFIX/lib/sbx-core/sbx_core"
-COPY --chmod=644 sbx_core/*.py ${SBX_PREFIX}/lib/sbx-core/sbx_core/
-RUN PYTHONPYCACHEPREFIX=/tmp/sbx-pycache python3 -m py_compile "$SBX_PREFIX"/lib/sbx-core/sbx_core/*.py \
-    && rm -rf /tmp/sbx-pycache
-
-# --------------------------------------------------------------------------------
-# sbx-install: the installer of the apt packages and the pinned tools
-# --------------------------------------------------------------------------------
-# Root-owned and read-only to the sandbox user. A syntax error in any file stops
-# the build here.
-# --------------------------------------------------------------------------------
-RUN mkdir -p "$SBX_PREFIX/lib/sbx-install/sbx_install" "$SBX_PREFIX/bin"
-COPY --chmod=755 base/install/sbx-install ${SBX_PREFIX}/lib/sbx-install/sbx-install
-COPY --chmod=644 base/install/sbx_install/*.py base/install/sbx_install/apt-packages.json ${SBX_PREFIX}/lib/sbx-install/sbx_install/
-RUN ln -s "$SBX_PREFIX/lib/sbx-install/sbx-install" "$SBX_PREFIX/bin/sbx-install" \
-    && PYTHONPYCACHEPREFIX=/tmp/sbx-pycache python3 -m py_compile "$SBX_PREFIX/lib/sbx-install/sbx-install" "$SBX_PREFIX"/lib/sbx-install/sbx_install/*.py \
-    && rm -rf /tmp/sbx-pycache
-
-# --------------------------------------------------------------------------------
 # OS packages: the installer's apt list
 # --------------------------------------------------------------------------------
-# The list is apt-packages.json, shared with a user install. versions.env is not in
-# reach of this RUN, so a pin bump keeps it. The prefix bin directory is on the PATH
-# only once sbx-env.sh exists, so the installer runs by its full path until then.
+# The installer runs from the source mounted in the shape of a checkout. The list is
+# apt-packages.json, shared with a user install. versions.env is not mounted, so a pin
+# bump keeps this layer.
 # --------------------------------------------------------------------------------
-RUN "$SBX_PREFIX/bin/sbx-install" apt \
+RUN --mount=type=bind,source=base/install,target=/tmp/sbx-src/base/install \
+    --mount=type=bind,source=sbx_core,target=/tmp/sbx-src/sbx_core \
+    /usr/bin/python3 -I /tmp/sbx-src/base/install/sbx-install apt \
     && rm -rf /var/lib/apt/lists/*
 
 # --------------------------------------------------------------------------------
@@ -99,25 +79,26 @@ RUN if [ -n "$EXTRA_CA_FINGERPRINTS" ]; then \
 # --------------------------------------------------------------------------------
 # The pinned tools, from versions.env
 # --------------------------------------------------------------------------------
-# sbx-install checks every download against its sha256 pin and puts each tool in
-# $SBX_PREFIX/tools/NAME with links in $SBX_PREFIX/bin. It also writes
-# $SBX_PREFIX/etc/sbx-env.sh. Any change to versions.env downloads all of them again.
-# The prefix bin directory is on the PATH only once sbx-env.sh exists.
+# sbx-install, from the mounted source, checks every download against its sha256 pin
+# and puts each tool in $SBX_PREFIX/tools/NAME with links in $SBX_PREFIX/bin. It also
+# writes sbx-env.sh, the pin record, the versions line and the bash.bashrc lines. Any
+# change to versions.env downloads all of them again.
 # --------------------------------------------------------------------------------
-RUN --mount=type=bind,source=versions.env,target=/tmp/versions.env \
-    "$SBX_PREFIX/bin/sbx-install" tools --prefix "$SBX_PREFIX" --state-dir "$SBX_STATE_DIR" --best-practices-dir "$SBX_BEST_PRACTICES_DIR" --image --versions /tmp/versions.env
+RUN --mount=type=bind,source=base/install,target=/tmp/sbx-src/base/install \
+    --mount=type=bind,source=sbx_core,target=/tmp/sbx-src/sbx_core \
+    --mount=type=bind,source=versions.env,target=/tmp/sbx-src/versions.env \
+    /usr/bin/python3 -I /tmp/sbx-src/base/install/sbx-install tools --prefix "$SBX_PREFIX" --state-dir "$SBX_STATE_DIR" --best-practices-dir "$SBX_BEST_PRACTICES_DIR" --image --versions /tmp/sbx-src/versions.env
 
 # --------------------------------------------------------------------------------
 # Every bash loads sbx-env.sh
 # --------------------------------------------------------------------------------
 # Bash skips a missing BASH_ENV file silently, so the RUN after the ENV stops the
-# build when the file did not load. Interactive shells read bash.bashrc instead; a
-# shell started from a loaded one keeps its values, so the selfcheck probe keeps its
-# own HISTFILE.
+# build when the file did not load. Interactive shells read bash.bashrc instead, where
+# the installer put the load line; a shell started from a loaded one keeps its values,
+# so the selfcheck probe keeps its own HISTFILE.
 # --------------------------------------------------------------------------------
 ENV BASH_ENV=${SBX_PREFIX}/etc/sbx-env.sh
-RUN : "${SBX_ENV_LOADED:?${BASH_ENV} was not loaded; sbx-install writes it}" \
-    && printf '%s\n' '[ "${SBX_ENV_LOADED:-}" = 1 ] || . "$SBX_PREFIX/etc/sbx-env.sh"' >> /etc/bash.bashrc
+RUN : "${SBX_ENV_LOADED:?${BASH_ENV} was not loaded; sbx-install writes it}"
 
 # --------------------------------------------------------------------------------
 # gh at its old path, for git configs written before
@@ -180,62 +161,16 @@ RUN : "${GSD_CORE_VERSION:?GSD_CORE_VERSION is not set; build with ./build.sh}" 
 # --------------------------------------------------------------------------------
 
 # --------------------------------------------------------------------------------
-# Shared helpers: sbx-gh-login, sbx-best-practices-clone and sbx-run-agent
+# Our own code, from the installer's code list
 # --------------------------------------------------------------------------------
-# Copied as root into $SBX_PREFIX/bin, mode 755, so the sandbox user cannot
-# change them. Same paths for every agent.
+# The shared core, sbx-install, sbx-init and its steps, sbx-selfcheck and its checks
+# and the commands, root-owned and read-only to the sandbox user. Late in this file,
+# so an edit to it rebuilds only from here.
 # --------------------------------------------------------------------------------
-COPY --chmod=755 base/bin/ ${SBX_PREFIX}/bin/
-
-# --------------------------------------------------------------------------------
-# The tool versions line, printed by every interactive shell
-# --------------------------------------------------------------------------------
-# Written once here, so a shell never waits for java or mvn. The versions come from
-# the tools sbx-install checked against their pins. The agent images add their own
-# fields in front.
-# --------------------------------------------------------------------------------
-RUN mkdir -p "$SBX_PREFIX/etc" \
-    && printf 'gsd %s | node %s | jdk %s | mvn %s | python %s\n' \
-       "${GSD_CORE_VERSION}" \
-       "$(node -v | sed 's/^v//')" \
-       "$(java -version 2>&1 | sed -n '1s/.*"\(.*\)".*/\1/p')" \
-       "$(mvn -v | sed -n '1s/^Apache Maven \([^ ]*\) .*/\1/p')" \
-       "$(python3 --version | sed 's/^Python //')" \
-       > "$SBX_PREFIX/etc/tool-versions" \
-    && chmod 644 "$SBX_PREFIX/etc/tool-versions" \
-    && grep -Eq '^gsd [0-9.]+ \| node [0-9.]+ \| jdk [0-9.]+ \| mvn [0-9.]+ \| python [0-9.]+$' "$SBX_PREFIX/etc/tool-versions" \
-    && printf '%s\n' 'cat "$SBX_PREFIX/etc/tool-versions"' >> /etc/bash.bashrc
-
-# --------------------------------------------------------------------------------
-# sbx-selfcheck: the runner, its libraries and the shared checks
-# --------------------------------------------------------------------------------
-# Root-owned and read-only to the sandbox user. Each agent image adds its checks
-# directory to $SBX_PREFIX/etc/selfcheck.d. A syntax error in any file stops the
-# build here.
-# --------------------------------------------------------------------------------
-RUN mkdir -p "$SBX_PREFIX/lib/sbx-selfcheck/checks" "$SBX_PREFIX/etc/selfcheck.d"
-COPY --chmod=755 base/selfcheck/sbx-selfcheck ${SBX_PREFIX}/lib/sbx-selfcheck/sbx-selfcheck
-COPY --chmod=644 base/selfcheck/*.py ${SBX_PREFIX}/lib/sbx-selfcheck/
-COPY --chmod=644 base/selfcheck/checks/*.py ${SBX_PREFIX}/lib/sbx-selfcheck/checks/
-RUN ln -s "$SBX_PREFIX/lib/sbx-selfcheck/sbx-selfcheck" "$SBX_PREFIX/bin/sbx-selfcheck" \
-    && PYTHONPYCACHEPREFIX=/tmp/sbx-pycache python3 -m py_compile "$SBX_PREFIX/lib/sbx-selfcheck/sbx-selfcheck" "$SBX_PREFIX"/lib/sbx-selfcheck/*.py "$SBX_PREFIX"/lib/sbx-selfcheck/checks/*.py \
-    && rm -rf /tmp/sbx-pycache
-
-# --------------------------------------------------------------------------------
-# sbx-init: the runner, its libraries and the shared steps
-# --------------------------------------------------------------------------------
-# Root-owned and read-only to the sandbox user. Each agent image adds its steps
-# directory to $SBX_PREFIX/etc/init.d, and the library its steps and checks share to
-# $SBX_PREFIX/lib/sbx-agents, which both launchers put on their import path. A syntax
-# error in any file stops the build here.
-# --------------------------------------------------------------------------------
-RUN mkdir -p "$SBX_PREFIX/lib/sbx-init/steps" "$SBX_PREFIX/lib/sbx-agents" "$SBX_PREFIX/etc/init.d" "$SBX_AGENT_BIN_DIR"
-COPY --chmod=755 base/init/sbx-init ${SBX_PREFIX}/lib/sbx-init/sbx-init
-COPY --chmod=644 base/init/*.py ${SBX_PREFIX}/lib/sbx-init/
-COPY --chmod=644 base/init/steps/*.py ${SBX_PREFIX}/lib/sbx-init/steps/
-RUN ln -s "$SBX_PREFIX/lib/sbx-init/sbx-init" "$SBX_PREFIX/bin/sbx-init" \
-    && PYTHONPYCACHEPREFIX=/tmp/sbx-pycache python3 -m py_compile "$SBX_PREFIX/lib/sbx-init/sbx-init" "$SBX_PREFIX"/lib/sbx-init/*.py "$SBX_PREFIX"/lib/sbx-init/steps/*.py \
-    && rm -rf /tmp/sbx-pycache
+RUN --mount=type=bind,source=base,target=/tmp/sbx-src/base \
+    --mount=type=bind,source=sbx_core,target=/tmp/sbx-src/sbx_core \
+    --mount=type=bind,source=versions.env,target=/tmp/sbx-src/versions.env \
+    /usr/bin/python3 -I /tmp/sbx-src/base/install/sbx-install code --from /tmp/sbx-src --prefix "$SBX_PREFIX" --state-dir "$SBX_STATE_DIR" --best-practices-dir "$SBX_BEST_PRACTICES_DIR" --versions /tmp/sbx-src/versions.env
 
 # --------------------------------------------------------------------------------
 # Home directories: the empty mount target and ~/.local/state
