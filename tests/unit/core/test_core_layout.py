@@ -59,6 +59,7 @@ def test_every_path_derives_from_the_three_roots_and_home(tmp_path):
     assert layout1.tool_versions_file == tmp_path / "prefix1" / "etc" / "tool-versions"
     assert layout1.agent_steps_dir == tmp_path / "prefix1" / "etc" / "init.d"
     assert layout1.agent_checks_dir == tmp_path / "prefix1" / "etc" / "selfcheck.d"
+    assert layout1.npmrc_file == tmp_path / "prefix1" / "etc" / "npmrc"
     assert layout1.extra_ca_file == tmp_path / "prefix1" / "etc" / "extra-ca.pem"
     assert layout1.extra_ca_fingerprints_file == tmp_path / "prefix1" / "etc" / "extra-ca-fingerprints"
     assert layout1.history_file == tmp_path / "state1" / "shell" / "bash_history"

@@ -1,18 +1,22 @@
 # --------------------------------------------------------------------------------
 # Plain helpers the installer tests share
 # --------------------------------------------------------------------------------
-# A local HTTP server, release archives built in a temp directory, test tool specs, a
-# versions file, the install context of an injected root and a request builder;
-# nothing reaches the network.
+# A local HTTP server, release archives and npm packages built in a temp directory, test
+# tool specs, a versions file, the install context of an injected root and a request
+# builder; nothing reaches the network.
 # --------------------------------------------------------------------------------
 
+import base64
 import hashlib
 import http.server
 import io
+import json
+import shutil
 import tarfile
 from dataclasses import dataclass
 from pathlib import Path
 
+from sbx_core.layout import Layout
 from sbx_install.install import InstallContext, InstallRequest
 from sbx_install.tool_specs import ToolKind, ToolSpec
 
@@ -184,6 +188,97 @@ def tool_spec1(base_url: str) -> ToolSpec:
         verify_argument_list=["tool1"],
         verify_text_template="tool1 {version}",
     )
+
+
+# --------------------------------------------------------------------------------
+# npm packages
+# --------------------------------------------------------------------------------
+# A static registry: the packument of a package is www_dir/<name>/index.html and each
+# tarball is www_dir/<name>/-/<name>-<version>.tgz. The package's command prints the
+# name and the version printed for it, which is the version itself unless told.
+# --------------------------------------------------------------------------------
+
+def write_npm_package(
+    www_dir: Path,
+    base_url: str,
+    name: str,
+    version_list: list[str],
+    printed_version_by_version_map: dict[str, str] | None = None,
+) -> None:
+    printed_map = printed_version_by_version_map or {}
+    package_dir = www_dir / name
+    (package_dir / "-").mkdir(parents=True)
+    version_info_by_version_map = {}
+
+    for version in version_list:
+        tarball_bytes = _npm_tarball_bytes(name, version, printed_map.get(version, version))
+        tarball_name = f"{name}-{version}.tgz"
+        (package_dir / "-" / tarball_name).write_bytes(tarball_bytes)
+        integrity = "sha512-" + base64.b64encode(hashlib.sha512(tarball_bytes).digest()).decode("ascii")
+        version_info_by_version_map[version] = {
+            "name": name,
+            "version": version,
+            "bin": {name: f"bin/{name}.js"},
+            "dist": {"tarball": f"{base_url}/{name}/-/{tarball_name}", "integrity": integrity},
+        }
+
+    packument = {
+        "name": name,
+        "dist-tags": {"latest": version_list[-1]},
+        "versions": version_info_by_version_map,
+    }
+    (package_dir / "index.html").write_text(json.dumps(packument), encoding="ascii")
+
+
+# --------------------------------------------------------------------------------
+
+def _npm_tarball_bytes(name: str, version: str, printed_version: str) -> bytes:
+    package_json_bytes = json.dumps({"name": name, "version": version, "bin": {name: f"bin/{name}.js"}}).encode("ascii")
+    script_bytes = f'#!/usr/bin/env node\nconsole.log("{name} {printed_version}");\n'.encode("ascii")
+    buffer = io.BytesIO()
+
+    with tarfile.open(fileobj=buffer, mode="w:gz") as archive:
+        _add_member(archive, tarfile.REGTYPE, "package/package.json", _FILE_MODE, package_json_bytes)
+        _add_member(archive, tarfile.REGTYPE, f"package/bin/{name}.js", _SCRIPT_MODE, script_bytes)
+
+    return buffer.getvalue()
+
+
+# --------------------------------------------------------------------------------
+
+def npm_spec1() -> ToolSpec:
+    return ToolSpec(
+        name="pkg1",
+        pin_prefix="PKG1",
+        kind=ToolKind.NPM,
+        url_template="",
+        arch_name_by_arch_map={},
+        strip_count=0,
+        link_pattern_list=["bin/*"],
+        verify_argument_list=["pkg1"],
+        verify_text_template="pkg1 {version}",
+        package_name="pkg1",
+    )
+
+
+# --------------------------------------------------------------------------------
+
+def link_real_node_and_npm(bin_dir: Path) -> None:
+    bin_dir.mkdir(parents=True, exist_ok=True)
+
+    for command in ["node", "npm"]:
+        found_path = shutil.which(command)
+
+        if found_path is None:
+            raise AssertionError(f"{command} is not on the PATH; the npm tests run the real node and npm")
+
+        (bin_dir / command).symlink_to(Path(found_path).resolve())
+
+
+# --------------------------------------------------------------------------------
+
+def layout_of(prefix_dir: Path) -> Layout:
+    return Layout(prefix_dir, prefix_dir.parent / "state1", prefix_dir.parent / "practices1", prefix_dir.parent / "home1")
 
 
 # --------------------------------------------------------------------------------

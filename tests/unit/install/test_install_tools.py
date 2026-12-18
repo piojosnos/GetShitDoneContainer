@@ -15,6 +15,7 @@ import pytest
 
 from install_helpers import (
     MACHINE1,
+    layout_of,
     sha256_of,
     tool_spec1,
     tool_spec2,
@@ -39,7 +40,7 @@ def test_a_tool_lands_in_its_tool_dir_with_relative_links(tmp_path, prefix1, fil
     agent_file1.write_text("agent1\n", encoding="utf-8")
     output1 = io.StringIO()
 
-    install_tools(prefix1, versions1, [tool_spec1(file_server.base_url)], MACHINE1, output1)
+    install_tools(layout_of(prefix1), versions1, [tool_spec1(file_server.base_url)], MACHINE1, {}, output1)
 
     tool_dir1 = prefix1 / "tools" / "tool1"
     tool_file1 = tool_dir1 / "bin" / "tool1"
@@ -73,11 +74,11 @@ def test_a_rerun_with_the_same_pins_downloads_nothing_and_puts_back_a_removed_li
         ["TOOL1_VERSION=1.0.0", f"TOOL1_SHA256_ARM64={sha256_of(archive1)}"],
     )
     spec_list1 = [tool_spec1(file_server.base_url)]
-    install_tools(prefix1, versions1, spec_list1, MACHINE1, io.StringIO())
+    install_tools(layout_of(prefix1), versions1, spec_list1, MACHINE1, {}, io.StringIO())
     (prefix1 / "bin" / "tool1").unlink()
     output1 = io.StringIO()
 
-    install_tools(prefix1, versions1, spec_list1, MACHINE1, output1)
+    install_tools(layout_of(prefix1), versions1, spec_list1, MACHINE1, {}, output1)
 
     assert file_server.request_path_list == ["/tool1-1.0.0-arm64.tar.gz"]
     assert output1.getvalue() == "kept tool1 1.0.0\n"
@@ -108,9 +109,9 @@ def test_a_new_version_pin_replaces_the_tool_in_place(tmp_path, prefix1, file_se
         ["TOOL1_VERSION=1.1.0", f"TOOL1_SHA256_ARM64={sha256_of(archive2)}"],
     )
     spec_list1 = [tool_spec1(file_server.base_url)]
-    install_tools(prefix1, versions1, spec_list1, MACHINE1, io.StringIO())
+    install_tools(layout_of(prefix1), versions1, spec_list1, MACHINE1, {}, io.StringIO())
 
-    install_tools(prefix1, versions2, spec_list1, MACHINE1, io.StringIO())
+    install_tools(layout_of(prefix1), versions2, spec_list1, MACHINE1, {}, io.StringIO())
 
     tool_dir1 = prefix1 / "tools" / "tool1"
     result = subprocess.run(
@@ -137,7 +138,7 @@ def test_a_cut_run_is_redone_by_the_next_run(tmp_path, prefix1, file_server):
     (prefix1 / "tools" / "tool1.old").mkdir()
     (prefix1 / "tools" / "tool1.old" / "junk1").write_text("junk1\n", encoding="utf-8")
 
-    install_tools(prefix1, versions1, [tool_spec1(file_server.base_url)], MACHINE1, io.StringIO())
+    install_tools(layout_of(prefix1), versions1, [tool_spec1(file_server.base_url)], MACHINE1, {}, io.StringIO())
 
     assert file_server.request_path_list == ["/tool1-1.0.0-arm64.tar.gz"]
     assert (prefix1 / "tools" / "tool1" / "bin" / "tool1").is_file()
@@ -154,12 +155,12 @@ def test_a_tool_dir_that_lacks_a_linked_file_is_installed_again(tmp_path, prefix
         ["TOOL1_VERSION=1.0.0", f"TOOL1_SHA256_ARM64={sha256_of(archive1)}"],
     )
     spec_list1 = [tool_spec1(file_server.base_url)]
-    install_tools(prefix1, versions1, spec_list1, MACHINE1, io.StringIO())
+    install_tools(layout_of(prefix1), versions1, spec_list1, MACHINE1, {}, io.StringIO())
     alias_file1 = prefix1 / "tools" / "tool1" / "bin" / "tool1-alias"
     alias_file1.unlink()
     output1 = io.StringIO()
 
-    install_tools(prefix1, versions1, spec_list1, MACHINE1, output1)
+    install_tools(layout_of(prefix1), versions1, spec_list1, MACHINE1, {}, output1)
 
     assert file_server.request_path_list == ["/tool1-1.0.0-arm64.tar.gz"] * 2
     assert output1.getvalue() == "installed tool1 1.0.0\n"
@@ -180,7 +181,7 @@ def test_a_download_that_does_not_match_its_pin_names_both_hashes_and_leaves_not
     )
 
     with pytest.raises(SbxError) as error1:
-        install_tools(prefix1, versions1, [tool_spec1(file_server.base_url)], MACHINE1, io.StringIO())
+        install_tools(layout_of(prefix1), versions1, [tool_spec1(file_server.base_url)], MACHINE1, {}, io.StringIO())
 
     message1 = str(error1.value)
 
@@ -210,7 +211,7 @@ def test_a_cut_download_fails_with_one_line_and_leaves_nothing(
     getattr(file_server, cut_set_name).add("/tool1-1.0.0-arm64.tar.gz")
 
     with pytest.raises(SbxError) as error1:
-        install_tools(prefix1, versions1, [tool_spec1(file_server.base_url)], MACHINE1, io.StringIO())
+        install_tools(layout_of(prefix1), versions1, [tool_spec1(file_server.base_url)], MACHINE1, {}, io.StringIO())
 
     message1 = str(error1.value)
 
@@ -236,12 +237,12 @@ def test_a_tool_that_prints_a_longer_version_than_the_pin_fails_and_is_not_kept(
     spec_list1 = [tool_spec1(file_server.base_url)]
 
     with pytest.raises(SbxError) as error1:
-        install_tools(prefix1, versions1, spec_list1, MACHINE1, io.StringIO())
+        install_tools(layout_of(prefix1), versions1, spec_list1, MACHINE1, {}, io.StringIO())
 
     assert "printed 'tool1 1.0.10'" in str(error1.value)
 
     with pytest.raises(SbxError):
-        install_tools(prefix1, versions1, spec_list1, MACHINE1, io.StringIO())
+        install_tools(layout_of(prefix1), versions1, spec_list1, MACHINE1, {}, io.StringIO())
 
     assert file_server.request_path_list == ["/tool1-1.0.1-arm64.tar.gz"] * 2
 
@@ -257,7 +258,7 @@ def test_a_tool_that_prints_bytes_that_are_not_utf8_still_verifies(tmp_path, pre
     )
     output1 = io.StringIO()
 
-    install_tools(prefix1, versions1, [tool_spec2(file_server.base_url)], MACHINE1, output1)
+    install_tools(layout_of(prefix1), versions1, [tool_spec2(file_server.base_url)], MACHINE1, {}, output1)
 
     assert output1.getvalue() == "installed tool2 2.0.0\n"
 
@@ -278,7 +279,7 @@ def test_bad_input_stops_before_any_download_and_names_what_is_wrong(
     versions1 = write_versions(tmp_path / "versions1.env", version_line_list)
 
     with pytest.raises(SbxError) as error1:
-        install_tools(prefix1, versions1, [tool_spec1(file_server.base_url)], machine, io.StringIO())
+        install_tools(layout_of(prefix1), versions1, [tool_spec1(file_server.base_url)], machine, {}, io.StringIO())
 
     for message_part in message_part_list:
         assert message_part in str(error1.value)
@@ -298,7 +299,7 @@ def test_a_bare_binary_lands_in_its_own_tool_dir_with_mode_755(tmp_path, prefix1
     )
     output1 = io.StringIO()
 
-    install_tools(prefix1, versions1, [tool_spec2(file_server.base_url)], MACHINE1, output1)
+    install_tools(layout_of(prefix1), versions1, [tool_spec2(file_server.base_url)], MACHINE1, {}, output1)
 
     tool_file1 = prefix1 / "tools" / "tool2" / "tool2"
     result = subprocess.run([str(prefix1 / "bin" / "tool2")], capture_output=True, text=True, check=True)

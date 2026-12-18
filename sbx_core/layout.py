@@ -184,6 +184,12 @@ class Layout:
     # --------------------------------------------------------------------------------
 
     @property
+    def npmrc_file(self) -> Path:
+        return self.etc_dir / "npmrc"
+
+    # --------------------------------------------------------------------------------
+
+    @property
     def extra_ca_file(self) -> Path:
         return self.etc_dir / "extra-ca.pem"
 

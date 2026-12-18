@@ -272,7 +272,7 @@ def _run_request(
 
     if request.run_tools:
         layout = _layout_of(request, environment_map, context.home_dir_of)
-        install_tools(layout.prefix_dir, request.versions_file, tool_spec_list, context.machine, sys.stdout)
+        install_tools(layout, request.versions_file, tool_spec_list, context.machine, environment_map, sys.stdout)
         _write_env_file(layout, request)
         print(f"wrote {write_versions_record(layout, request.versions_file)}")
         _write_shell_lines(layout, request, context.bashrc_file)
