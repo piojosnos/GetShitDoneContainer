@@ -40,7 +40,7 @@ A Docker-based sandbox for running AI coding agents (Claude Code and Cursor toda
 
 - Docker Engine and Docker Compose: Container orchestration and service definition
 - Ubuntu 24.04: Base Linux distribution for all container images; specified by SHA-256 pinned digest in `versions.env`
-- npm: JavaScript package manager bundled with Node.js; manages GSD Core, Claude Code, and ccusage CLI tools
+- npm: JavaScript package manager bundled with Node.js; `sbx-install` runs it (`npm install -g --prefix`) to put GSD Core in `/opt/sbx/tools/gsd-core`; Claude Code and ccusage stay npm globals in `/usr/local` until the agents move into the installer
 - uv: Python package manager and runtime manager; on the host the only prerequisite besides Docker Desktop (`brew install uv`; it fetches Python 3.12 on first use) and what runs every host launcher; v0.12.21 in the base image, copied from the official image
 - Lockfile: `versions.env` contains all tool version pins; no package-lock.json or similar
 
@@ -59,7 +59,7 @@ A Docker-based sandbox for running AI coding agents (Claude Code and Cursor toda
 - GitHub CLI (gh) v2.102.0: Git operations, GitHub API access; downloaded from cli/cli releases and verified against checksums
 - Apache Maven 3.9.11: Java project build tool; from Maven Central; note: v3.9.12+ fails on Docker Desktop mounts
 - JDK 21 (Temurin) 21.0.12_8: Java runtime; copied from eclipse-temurin:21.0.12_8-jdk-noble image
-- @opengsd/gsd-core 1.15.0: GSD CLI framework; installed via npm globally into base image
+- @opengsd/gsd-core 1.15.0: GSD CLI framework; installed by `sbx-install tools` into `/opt/sbx/tools/gsd-core`, checked by npm against the registry's integrity hash
 - uv 0.12.21: Python package manager; copied as binary from official uv image
 - shellcheck v0.11.0: Static analysis for shell scripts; copied as binary from official image
 - hadolint v2.15.1: Dockerfile linter; copied as binary from official image
@@ -88,16 +88,17 @@ A Docker-based sandbox for running AI coding agents (Claude Code and Cursor toda
 - `.hadolint.yaml`: Hadolint configuration
 - `.shellcheckrc`: Shellcheck configuration for the host launchers and the image's shell commands
 - `sbx/`: The host Python modules, one per command (`add.py`, `start.py`, `upgrade.py`, ...) plus shared ones (`registry.py`, `names.py`, `docker.py`, `repo.py`); standard library and `sbx_core` only
-- `sbx_core/`: The code every sbx program needs, host or image; standard library only. `layout.py` holds the three roots and derives every other path and variable from them and `HOME` (`Layout`, `layout_from_environment`); `cli.py` (`SbxError`, `UsageError`, `print_notice`, `run_command`) and `pins.py` (`read_pins`, the one `versions.env` reader); and the modules `sbx-init` and `sbx-selfcheck` share: `check_result.py`, `hints.py`, `step_files.py`, `tree_walk.py`, `users.py`, `root_owned_scan.py`, `best_practices_links.py`, `agent_description.py`, `path_helpers.py`. The host imports it from the checkout; the image copies it to `/opt/sbx/lib/sbx-core/sbx_core/`, and the `sbx-init`, `sbx-install` and `sbx-selfcheck` launchers put that directory on their import path
+- `sbx_core/`: The code every sbx program needs, host or image; standard library only. `layout.py` holds the three roots and derives every other path and variable from them and `HOME` (`Layout`, `layout_from_environment`); `cli.py` (`SbxError`, `UsageError`, `print_notice`, `run_command`) and `pins.py` (`read_pins`, the one `versions.env` reader); `versions_text.py` (`versions_line_text`, `jdk_version`, the one renderer of the versions line); and the modules `sbx-init` and `sbx-selfcheck` share: `check_result.py`, `hints.py`, `step_files.py`, `tree_walk.py`, `users.py`, `root_owned_scan.py`, `best_practices_links.py`, `agent_description.py`, `path_helpers.py`. The host imports it from the checkout; `sbx-install code` places it in `/opt/sbx/lib/sbx-core/sbx_core/`, and the `sbx-init`, `sbx-install` and `sbx-selfcheck` launchers put that directory on their import path
 - `bin/`, `build.sh`, `clean.sh`, `host-test.sh`: Two-line launchers; each `exec`s `uv run` on the module of the same name in `sbx/`
 - `build.sh` (`sbx/build.py`): Main build orchestration; reads `versions.env` as text, collects pins, optionally injects extra CA certificates, builds three images in sequence
 - `~/.config/sbx/sandboxes/NAME.json`: The registry entry of a sandbox, JSON with `path` and `agent`, outside every mount; parsed as data, never run
-- `Dockerfile` (base): Shared base layer; installs system packages, runs `sbx-install` for the pinned tools, sets up `sandbox` user (UID 1000), creates mount point; its only ENV are the three roots (`SBX_PREFIX`, `SBX_STATE_DIR`, `SBX_BEST_PRACTICES_DIR`) and `BASH_ENV`; it makes no home link
-- `Dockerfile` (claude): Claude-specific layers; installs Claude Code and ccusage; makes no home link
-- `Dockerfile` (cursor): Cursor-specific layers; installs cursor-agent CLI; makes no home link
+- `Dockerfile` (base): Shared base layer; runs `sbx-install apt`, `tools` and `code` from bind-mounted source and copies none of our code; sets up `sandbox` user (UID 1000), creates mount point; its only ENV are the three roots (`SBX_PREFIX`, `SBX_STATE_DIR`, `SBX_BEST_PRACTICES_DIR`) and `BASH_ENV`; it makes no home link
+- `Dockerfile` (claude): Claude-specific layers; installs Claude Code and ccusage with npm into `/usr/local`; runs `sbx-install code --agent claude` from bind-mounted source; its one `COPY` is the managed settings; makes no home link
+- `Dockerfile` (cursor): Cursor-specific layers; installs cursor-agent CLI; runs `sbx-install code --agent cursor` from bind-mounted source and copies none of our code; makes no home link
+- `sbx-install` (`base/install/sbx-install`, modules in `base/install/sbx_install/`): Runs as root only (the Docker build, or `sudo`) and refuses any other user. The prefix defaults to `/opt/sbx` on both layouts; the state directory and the clone default to `.sbx-state` and `best-practices` under the home of `SUDO_USER`, never root's. Subcommands: `apt` (the packages in `apt-packages.json`), `tools` (the pinned tools and GSD, the env file, the pin record) and `code` (our files by the code list `base/install/sbx_install/code_list.py`; `--agent NAME` places one agent's part). Every `tools` and `code` run writes the versions line and adds the two `/etc/bash.bashrc` lines it lacks
 - `compose.yml`: Service definition; accepts `SBX_NAME`, `SBX_DIR`, `SBX_AGENT`, `SBX_IMAGE_TAG` environment variables; binds the sandbox directory to `/home/sandbox/workspace`; the container's command is `sleep infinity` and the image has no entrypoint
-- `<prefix>/etc/sbx-env.sh`: Written by `sbx-install`; exports the three roots and every path and variable `sbx_core/layout.py` derives from them. Every bash loads it: `BASH_ENV` for `bash -c` and scripts, `/etc/bash.bashrc` for interactive shells, `sbx-run-agent` before an agent starts; a bash that inherits `SBX_ENV_LOADED=1` skips it. Only the installer has defaults (`~/.sbx`, `~/.sbx-state`, `~/best-practices` for a user install)
-- `/opt/sbx` (the image's `SBX_PREFIX`): Everything sbx puts in the image: `bin/` (the sbx commands and tool links, on the PATH), `lib/sbx-core`, `lib/sbx-init`, `lib/sbx-selfcheck`, `lib/sbx-install`, `lib/sbx-agents`, `etc/` (`sbx-env.sh`, the pins record `versions.env`, `tool-versions`, `init.d/<agent>/`, `selfcheck.d/<agent>/`), `tools/<name>/` and `agents/bin/` (the agent CLIs, off the PATH)
+- `<prefix>/etc/sbx-env.sh`: Written by `sbx-install`; exports the three roots and every path and variable `sbx_core/layout.py` derives from them. Every bash loads it: `BASH_ENV` for `bash -c` and scripts, `/etc/bash.bashrc` for interactive shells, `sbx-run-agent` before an agent starts; a bash that inherits `SBX_ENV_LOADED=1` skips it. Only the installer has defaults (`/opt/sbx`, and the state directory and the clone under the home of `SUDO_USER`). It sets `NPM_CONFIG_GLOBALCONFIG` to `/opt/sbx/etc/npmrc`, where a build with an extra CA puts npm's `cafile`
+- `/opt/sbx` (`SBX_PREFIX` on both layouts): Everything sbx puts in the image: `bin/` (the sbx commands and tool links, on the PATH), `lib/sbx-core`, `lib/sbx-init`, `lib/sbx-selfcheck`, `lib/sbx-install`, `lib/sbx-agents`, `etc/` (`sbx-env.sh`, `npmrc`, the pins record `versions.env`, `tool-versions`, `init.d/<agent>/`, `selfcheck.d/<agent>/`), `tools/<name>/` (the pinned tools, and GSD in `tools/gsd-core`) and `agents/bin/` (the agent CLIs, off the PATH)
 - `sbx-init` (Python launcher): Run by the user in the sandbox shell, or by anyone on a user install; runs the shared steps in `/opt/sbx/lib/sbx-init/steps/` and the agent steps in `/opt/sbx/etc/init.d/<agent>/` in file-name order; prints one OK or FAIL line per step and stops at the first FAIL
 - Init steps, in run order: `state-dirs`, `home-links` (`~/.m2`), the agent home links (`claude-home-links` or `cursor-home-links`), the agent GSD sync (`claude-gsd-sync` or `cursor-gsd-sync`), `cursor-self-update-off` (Cursor only), `state-owner`, and the best-practices links (`claude-best-practices-links` or `cursor-best-practices-links`); a Claude sandbox runs 6 steps, a Cursor sandbox 7
 - Home links: `sbx-init` makes `~/.m2`, `~/.claude`, `~/.cursor` and `~/.config/cursor` as links into the state directory, never the image. A path that holds a real directory, a file or another link is left as it is and named in the FAIL line; the step never deletes it
@@ -286,7 +287,7 @@ A Docker-based sandbox for running AI coding agents (Claude Code and Cursor toda
 - Every suite is pytest: `tests/unit/sbx` and `tests/guard` run in the dev sandbox and in `./host-test.sh`; `tests/unit/init`, `tests/unit/selfcheck`, `tests/unit/install` and `tests/unit/core` run in the dev sandbox only; `tests/integration` runs only through `./host-test.sh` on the host, with Docker
 - An integration test is a scenario: one test function, its steps are `with step("..."):` blocks in code order, the first failed step ends it and is named, scenarios never depend on each other, and every scenario runs for both agents through `AgentSpec`
 - The `sandbox` fixture brings the shared test sandbox to "running, init done" before each scenario
-- Shared helpers: `step()`, `run_sbx` and `docker_exec` in `tests/integration/scenario_helpers.py`; per-agent data in `tests/integration/agent_specs.py`; `DockerRecorder` and the registry writers in `tests/unit/sbx/sbx_helpers.py`; `restorable_mode` in `tests/unit/conftest.py`; `write_file` in `tests/unit/core/core_helpers.py`; the file helpers of the guard (`nowhere_matches`) in `tests/guard/guard_helpers.py`
+- Shared helpers: `step()`, `run_sbx` and `docker_exec` in `tests/integration/scenario_helpers.py`; per-agent data in `tests/integration/agent_specs.py`; `DockerRecorder` and the registry writers in `tests/unit/sbx/sbx_helpers.py`; `restorable_mode` in `tests/unit/conftest.py`; `write_file` in `tests/unit/core/core_helpers.py`; `install_context` and `HomeLookup` in `tests/unit/install/install_helpers.py`; `place_all_code` in `tests/unit/init/init_helpers.py`; the file helpers of the guard (`nowhere_matches`) in `tests/guard/guard_helpers.py`
 - No shell file and no stand-in for a tool is tracked under `tests/`
 - Fixtures in conftest.py for shared setup; test functions use them
 - Test names follow `test_<what>` pattern
@@ -347,7 +348,7 @@ A Docker-based sandbox for running AI coding agents (Claude Code and Cursor toda
 - Contains: Ubuntu 24.04, Node.js, Python, JDK 21, Maven, uv, git, gh, GSD, sbx-selfcheck framework
 - Depends on: Official Docker images (Ubuntu, Temurin, Node, Python)
 - Used by: `sbx-claude:local` and `sbx-cursor:local`
-- Key State: everything under `/opt/sbx`: `/opt/sbx/etc/sbx-env.sh` (the env file), `/opt/sbx/etc/versions.env` (pins record), `/opt/sbx/etc/tool-versions` (display line), `/opt/sbx/lib/sbx-init/steps/` (shared init steps), `/opt/sbx/etc/init.d/` (agent init steps), `/opt/sbx/etc/selfcheck.d/` (agent checks)
+- Key State: everything under `/opt/sbx`: `/opt/sbx/etc/sbx-env.sh` (the env file), `/opt/sbx/etc/npmrc` (npm's global config), `/opt/sbx/tools/gsd-core` (GSD), `/opt/sbx/etc/versions.env` (pins record), `/opt/sbx/etc/tool-versions` (display line), `/opt/sbx/lib/sbx-init/steps/` (shared init steps), `/opt/sbx/etc/init.d/` (agent init steps), `/opt/sbx/etc/selfcheck.d/` (agent checks)
 - Purpose: Adds agent-specific CLI and configuration
 - Location: Builds `sbx-claude:local` (Claude) or `sbx-cursor:local` (Cursor)
 - Contains: Claude Code or Cursor CLI, agent-specific init steps, managed settings, agent checks
@@ -391,7 +392,7 @@ A Docker-based sandbox for running AI coding agents (Claude Code and Cursor toda
 - Examples: `state-dirs` makes the state directories; `claude-gsd-sync` syncs GSD; `claude-best-practices-links` links skills
 - Pattern: Python step files in `/opt/sbx/lib/sbx-init/steps/` (shared) and `/opt/sbx/etc/init.d/<agent>/` run in file-name order; the first FAIL stops init (a home links step first makes every other link)
 - Purpose: One list of paths and variables for the image and a user install
-- Examples: `SBX_PREFIX` (`/opt/sbx`, `~/.sbx`), `SBX_STATE_DIR` (`/home/sandbox/workspace/state`, `~/.sbx-state`), `SBX_BEST_PRACTICES_DIR` (`/home/sandbox/workspace/best-practices`, `~/best-practices`)
+- Examples: `SBX_PREFIX` (`/opt/sbx` on both layouts), `SBX_STATE_DIR` (`/home/sandbox/workspace/state`, `~/.sbx-state`), `SBX_BEST_PRACTICES_DIR` (`/home/sandbox/workspace/best-practices`, `~/best-practices`)
 - Pattern: Three roots; `sbx_core/layout.py` derives every other path and variable; `sbx-install` writes them into `<prefix>/etc/sbx-env.sh`; the programs refuse with a `layout` line when a root is unset or the file was not loaded
 - Purpose: Validate image state and container setup before the agent operates
 - Examples: Check tool versions, mount point, ownership, environment variables
@@ -447,10 +448,10 @@ A Docker-based sandbox for running AI coding agents (Claude Code and Cursor toda
 - Only `.py` files in the step directories run
 - Each step returns a result; a failed result prints FAIL and stops init
 - Step output goes to the terminal of the sandbox shell that ran `sbx-init`
-- Smoke tests at build time verify every version pin (node version, GSD version, etc.)
+- `sbx-install` compares each installed version with its pin as root (node version, GSD version, etc.); the smoke tests at build time check that each tool runs for the sandbox user
 - Version mismatches cause build failure; the image is not produced
 - Missing versions are named in the error; `versions.env` must provide them
-- Syntax errors in Python files (selfcheck checks) cause build failure
+- The build compiles no Python file; the inventory tests load every init step and selfcheck check, and `sbx-install code --agent` stops the build when the agent description does not load
 - A failing init step prints `FAIL: NAME: problem`, then `sbx-init: stopped at NAME`
 - Exit code is 1; the marker is not written
 - Developer sees the error in the sandbox shell
