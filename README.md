@@ -35,7 +35,7 @@ Each step is explained below in "Commands", "Register a sandbox", "Set up a sand
 
 | Image | Holds |
 |---|---|
-| `sbx-base:local` | Ubuntu 24.04, git, Python 3 (pip, venv), jq, ripgrep, zip and unzip, the ssh client, make and a C compiler, `sbx-install` (the installer of the apt packages, the pinned tools and our own code), the pinned tools (Node.js 24, gh, the Temurin JDK 21, Maven, uv, shellcheck and hadolint, each in `/opt/sbx/tools/<name>`, on the PATH through `/opt/sbx/bin`), GSD, the `sbx-gh-login` and `sbx-best-practices-clone` helpers, `sbx-run-agent` (the init check and agents PATH both agent wrappers run), `sbx-init` with the shared steps, and `sbx-selfcheck` with the shared checks |
+| `sbx-base:local` | Ubuntu 24.04, git, Python 3 (pip, venv), jq, ripgrep, zip and unzip, the ssh client, make and a C compiler, `sbx-install` (the installer of the apt packages, the pinned tools and our own code), the pinned tools (Node.js 24, gh, the Temurin JDK 21, Maven, uv, shellcheck and hadolint, each in `/opt/sbx/tools/<name>`, on the PATH through `/opt/sbx/bin`), GSD (in `/opt/sbx/tools/gsd-core` like the tools, its commands in `/opt/sbx/bin`), the `sbx-gh-login` and `sbx-best-practices-clone` helpers, `sbx-run-agent` (the init check and agents PATH both agent wrappers run), `sbx-init` with the shared steps, and `sbx-selfcheck` with the shared checks |
 | `sbx-claude:local` | `sbx-base` plus Claude Code, ccusage, the Claude steps of `sbx-init`, the `sbx-claude` agent wrapper, the managed settings and the Claude checks of `sbx-selfcheck`. `claude` sits in `/opt/sbx/agents/bin`, off the PATH, and only `sbx-claude` starts it. |
 | `sbx-cursor:local` | `sbx-base` plus the Cursor CLI, the Cursor steps of `sbx-init`, the `sbx-cursor` agent wrapper and the Cursor checks of `sbx-selfcheck`. `cursor-agent` sits in `/opt/sbx/agents/bin`, off the PATH, and only `sbx-cursor` starts it. |
 
@@ -64,7 +64,8 @@ Each step is explained below in "Commands", "Register a sandbox", "Set up a sand
 - The tools and code runs write the tool versions line, `/opt/sbx/etc/tool-versions`, from the pins and the agents under the prefix, and add two lines to `/etc/bash.bashrc` (see "The layout").
 - Any change to `versions.env` downloads all seven tools and GSD again; the apt layer stays.
 - An edit to our code rebuilds only from the code step down; an edit to an agent's folder rebuilds only that agent's code step. An edit to the installer (`base/install/`) or the shared core rebuilds every layer.
-- Claude Code and ccusage are still npm global packages in `/usr/local` (installed with an explicit `--prefix=/usr/local`). npm's own global prefix is the root-owned Node.js tool directory, so a user's `npm install -g` fails with npm's permission error.
+- GSD lives in the prefix. Claude Code and ccusage stay npm global packages in `/usr/local` (installed with an explicit `--prefix=/usr/local`) until the agents move into the installer.
+- npm reads its config from `/opt/sbx/etc/npmrc`, which `NPM_CONFIG_GLOBALCONFIG` names. npm's global folders are root-owned, so a user's own `npm install -g` fails with npm's permission error, on the image and on a user install alike. `npx` and installs local to a project work.
 - In a sandbox shell, `cat /opt/sbx/etc/versions.env` shows the pins the image was built with. `sbx-selfcheck` compares the installed tools with them.
 - A `.dockerignore` lets only `base/`, `claude/`, `cursor/`, `sbx_core/` and `versions.env` into the build, and keeps `__pycache__` out. The root of `SBX_CA_CERT` comes in as its own named build context, `cacert`, from a temporary directory, never through the tools clone.
 - `SBX_CA_CERT`, when set, makes `./build.sh` add that root certificate to every image (see "Behind a company HTTPS proxy"). Unset or empty changes nothing.
@@ -208,7 +209,7 @@ Under the prefix:
   lib/sbx-install/            sbx-install and its package
   lib/sbx-agents/             the agent descriptions
   etc/                        sbx-env.sh, versions.env, tool-versions, extra-ca*, init.d/<agent>/, selfcheck.d/<agent>/
-  tools/<name>/               Node.js, gh, Temurin, Maven, uv, shellcheck, hadolint
+  tools/<name>/               Node.js, gh, Temurin, Maven, uv, shellcheck, hadolint, GSD (gsd-core)
   agents/bin/                 the agent CLIs, off the PATH
 ```
 
@@ -358,16 +359,17 @@ sbx-init: stopped at claude-best-practices-links
 
 ### Bump a version or add a tool
 
-There are two kinds of pin in `versions.env`.
+There are three kinds of pin in `versions.env`.
 
 | Kind | Pins | Dockerfile |
 |---|---|---|
 | A tool that `sbx-install` installs (Node.js, gh, Temurin, Maven, uv, shellcheck, hadolint) | `NAME_VERSION`, and our own sha256 of the release file per architecture: `NAME_SHA256_AMD64` and `NAME_SHA256_ARM64`. Maven has one `MAVEN_SHA256`, because its archive is the same file on both. | No `ARG`; the guard refuses one |
+| An npm package (GSD, Claude Code, ccusage) | `NAME_VERSION` only. npm checks each download against the registry's integrity hash; a sha256 of our own would not cover the dependencies without a lockfile per package. | No `ARG` for GSD, which the installer reads; an `ARG NAME_VERSION` for Claude Code and ccusage until the agents move into the installer |
 | Every other pin | `NAME=value` | An `ARG NAME` right above the `RUN` that uses it |
 
 - Bump a tool: change its `NAME_VERSION`, then run `sbx-upgrade NAME` (or `./build.sh`). The build stops with `sha256 mismatch` and prints `NAME_SHA256_<ARCH>=<hash>` for the file it downloaded. Compare that hash with the vendor's published checksum where one exists, paste it into `versions.env`, and build again.
 - The build prints only the hash of its own architecture. For the other one, run `curl -fsSL URL | shasum -a 256` with the URL from the message, switching the architecture name in it.
-- A new tool for `sbx-install` is an entry in `TOOL_SPEC_LIST` (`base/install/sbx_install/tool_specs.py`) plus its pins.
+- A new tool for `sbx-install` is an entry in `TOOL_SPEC_LIST` (`base/install/sbx_install/tool_specs.py`) plus its pins. An npm package is a `ToolSpec` of kind `NPM` with its `package_name`.
 - A new file of our own lands in the image when an entry of the code list (`base/install/sbx_install/code_list.py`) matches it, so a new step file in `base/init/steps/` needs nothing. A new directory needs a new entry; the unit test of the list fails until it has one.
 - Every other pin: change the value, then run `sbx-upgrade NAME`. For a new one, add one `NAME=value` line, and in the Dockerfile that installs it an `ARG NAME` right above the `RUN` that uses it. `build.sh` needs no change.
 - A new or bumped pin gets the same review as any new dependency: exact version, publish date, provenance, and the digest or checksum.
@@ -456,7 +458,7 @@ To move an existing project into a sandbox, paste [`prompts/consolidate-memories
 
 ## GSD
 
-GSD comes baked into the base image at the version in `versions.env`, from `@opengsd/gsd-core` only. `sbx-init` syncs the image's GSD into `state/claude` or `state/cursor`, whichever the sandbox's agent uses, before it links the best-practices clone. It needs no network.
+GSD comes baked into the base image at the version in `versions.env`, from `@opengsd/gsd-core` only. `sbx-install tools` installs it into `/opt/sbx/tools/gsd-core`. `sbx-init` syncs the image's GSD into `state/claude` or `state/cursor`, whichever the sandbox's agent uses, before it links the best-practices clone. It needs no network.
 
 | In `state/claude` | What `sbx-init` does |
 |---|---|
