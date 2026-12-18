@@ -10,7 +10,7 @@ import pytest
 
 from install_helpers import REPO_DIR
 from sbx_core.pins import read_pins
-from sbx_install.tool_specs import ARCH_LIST, TOOL_SPEC_LIST
+from sbx_install.tool_specs import ARCH_LIST, TOOL_SPEC_LIST, ToolKind
 
 _SHA256_PATTERN = re.compile(r"[0-9a-f]{64}", re.ASCII)
 _SHA256_PIN_NAME_PATTERN = re.compile(r"[A-Z0-9]+_SHA256(_AMD64|_ARM64)?", re.ASCII)
@@ -18,7 +18,7 @@ _SHA256_PIN_NAME_PATTERN = re.compile(r"[A-Z0-9]+_SHA256(_AMD64|_ARM64)?", re.AS
 
 # --------------------------------------------------------------------------------
 
-def test_the_image_installs_seven_tools_in_this_order():
+def test_the_image_installs_seven_tools_and_then_gsd_in_this_order():
     assert [spec.name for spec in TOOL_SPEC_LIST] == [
         "node",
         "gh",
@@ -27,6 +27,7 @@ def test_the_image_installs_seven_tools_in_this_order():
         "uv",
         "shellcheck",
         "hadolint",
+        "gsd-core",
     ]
 
 
@@ -42,6 +43,11 @@ def test_every_pin_of_every_tool_is_in_versions_env_and_well_formed(spec):
 
         if pin_name != spec.version_pin_name():
             assert _SHA256_PATTERN.fullmatch(pin_map[pin_name]), pin_name
+
+    if spec.kind is ToolKind.NPM:
+        assert spec.url_template == ""
+
+        return
 
     for arch in ARCH_LIST:
         url = spec.url(version, arch)
@@ -63,6 +69,9 @@ def test_every_sha256_pin_in_versions_env_belongs_to_a_tool():
             versions_sha256_pin_name_set.add(pin_name)
 
     for spec in TOOL_SPEC_LIST:
+        if spec.kind is ToolKind.NPM:
+            continue
+
         for arch in ARCH_LIST:
             spec_sha256_pin_name_set.add(spec.sha256_pin_name(arch))
 
@@ -91,7 +100,33 @@ def test_maven_is_the_only_tool_with_one_file_for_every_architecture():
     one_file_name_list = []
 
     for spec in TOOL_SPEC_LIST:
+        if spec.kind is ToolKind.NPM:
+            continue
+
         if not spec.arch_name_by_arch_map:
             one_file_name_list.append(spec.name)
 
     assert one_file_name_list == ["maven"]
+
+
+# --------------------------------------------------------------------------------
+
+def test_every_npm_spec_has_a_version_pin_only():
+    pin_map = read_pins(REPO_DIR / "versions.env")
+    npm_spec_list = []
+
+    for spec in TOOL_SPEC_LIST:
+        if spec.kind is ToolKind.NPM:
+            npm_spec_list.append(spec)
+
+    assert [spec.name for spec in npm_spec_list] == ["gsd-core"]
+
+    for spec in npm_spec_list:
+        version = pin_map[spec.version_pin_name()]
+
+        assert spec.pin_name_list() == [spec.version_pin_name()]
+        assert spec.package_name == "@opengsd/gsd-core"
+        assert spec.verify_text(version) == f'"version":"{version}"'
+
+        for pin_name in pin_map:
+            assert not pin_name.startswith(spec.pin_prefix + "_SHA256"), pin_name

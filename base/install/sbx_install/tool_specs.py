@@ -202,4 +202,18 @@ TOOL_SPEC_LIST = [
         verify_argument_list=["hadolint", "--version"],
         verify_text_template="Haskell Dockerfile Linter {version}",
     ),
+    # GSD comes only from @opengsd/gsd-core; its version command prints the package
+    # name and the version.
+    ToolSpec(
+        name="gsd-core",
+        pin_prefix="GSD_CORE",
+        kind=ToolKind.NPM,
+        url_template="",
+        arch_name_by_arch_map={},
+        strip_count=0,
+        link_pattern_list=["bin/*"],
+        verify_argument_list=["gsd-tools", "runtime-identity", "--raw"],
+        verify_text_template='"version":"{version}"',
+        package_name="@opengsd/gsd-core",
+    ),
 ]

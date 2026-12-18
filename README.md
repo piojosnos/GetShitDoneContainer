@@ -57,14 +57,14 @@ Each step is explained below in "Commands", "Register a sandbox", "Set up a sand
 - Plain apt packages are not pinned. They follow the pinned Ubuntu release and pick up its security fixes at each rebuild.
 - Each run of the installer reads the source bind-mounted under `/tmp/sbx-src`, so no copy of it stays in the image. The base build runs it three times:
   - `sbx-install apt` installs the packages listed in `base/install/sbx_install/apt-packages.json`.
-  - `sbx-install tools` downloads the seven tools that `versions.env` names (Node.js, gh, Temurin, Maven, uv, shellcheck, hadolint), checks each file against its sha256 pin, and unpacks it into `/opt/sbx/tools/<name>`, with a link in `/opt/sbx/bin`. It also writes the pin record `/opt/sbx/etc/versions.env`.
+  - `sbx-install tools` downloads the seven tools that `versions.env` names (Node.js, gh, Temurin, Maven, uv, shellcheck, hadolint), checks each file against its sha256 pin, and unpacks it into `/opt/sbx/tools/<name>`, with a link in `/opt/sbx/bin`. It also installs GSD (`@opengsd/gsd-core`) from the npm registry into `/opt/sbx/tools/gsd-core`, with its commands linked in `/opt/sbx/bin`; npm checks it against the registry's integrity hash, so GSD has a version pin and no sha256. It writes the pin record `/opt/sbx/etc/versions.env`.
   - `sbx-install code` places our own files: the shared core, `sbx-install`, `sbx-init` and its steps, `sbx-selfcheck` and its checks, and the commands. Everything it places is root-owned.
 - Each agent image runs `sbx-install code --agent claude` (or `cursor`) for its agent description, steps, checks and agent wrapper.
 - One list says which of our files go where: `base/install/sbx_install/code_list.py`, the code list (see "Bump a version or add a tool").
 - The tools and code runs write the tool versions line, `/opt/sbx/etc/tool-versions`, from the pins and the agents under the prefix, and add two lines to `/etc/bash.bashrc` (see "The layout").
-- Any change to `versions.env` downloads all seven tools again; the apt layer stays.
+- Any change to `versions.env` downloads all seven tools and GSD again; the apt layer stays.
 - An edit to our code rebuilds only from the code step down; an edit to an agent's folder rebuilds only that agent's code step. An edit to the installer (`base/install/`) or the shared core rebuilds every layer.
-- npm's global packages (GSD, Claude Code, ccusage) stay in `/usr/local`, apart from the Node.js that a pin bump replaces.
+- Claude Code and ccusage are still npm global packages in `/usr/local` (installed with an explicit `--prefix=/usr/local`). npm's own global prefix is the root-owned Node.js tool directory, so a user's `npm install -g` fails with npm's permission error.
 - In a sandbox shell, `cat /opt/sbx/etc/versions.env` shows the pins the image was built with. `sbx-selfcheck` compares the installed tools with them.
 - A `.dockerignore` lets only `base/`, `claude/`, `cursor/`, `sbx_core/` and `versions.env` into the build, and keeps `__pycache__` out. The root of `SBX_CA_CERT` comes in as its own named build context, `cacert`, from a temporary directory, never through the tools clone.
 - `SBX_CA_CERT`, when set, makes `./build.sh` add that root certificate to every image (see "Behind a company HTTPS proxy"). Unset or empty changes nothing.
@@ -92,7 +92,7 @@ What trusts the root, and how:
 |---|---|
 | curl, git, gh, Python and `sbx-install`, system pip, Claude Code, the Cursor CLI | The system store (`update-ca-certificates`) |
 | Java and Maven | The JDK `cacerts`, one `sbx-extra-ca-N` alias per certificate |
-| npm and GSD | `cafile` in `/usr/local/etc/npmrc` |
+| npm and GSD | `cafile` in `/opt/sbx/etc/npmrc`, named by `NPM_CONFIG_GLOBALCONFIG` |
 | pip in a venv | `cert` in `/etc/pip.conf` |
 | uv | `system-certs = true` in `/etc/uv/uv.toml` |
 | Node programs | `NODE_EXTRA_CA_CERTS`, set by `sbx-env.sh` (see "The layout") |
@@ -469,7 +469,7 @@ GSD comes baked into the base image at the version in `versions.env`, from `@ope
 - GSD's own Cursor support has limits: some workflows still name Claude paths.
 - A failed sync is a `FAIL: ...-gsd-sync` line that names the installer's log file; read it, fix what it says, then run `sbx-init` again.
 - GSD's own update notice in a session does not apply here. To upgrade GSD, change `GSD_CORE_VERSION` in `versions.env` and rebuild (see "Bump a version or add a tool").
-- The GSD package brings a second Claude binary for its agent SDK under `/usr/local/lib`. It is not on `PATH` and never updates itself.
+- The GSD package brings a second Claude binary for its agent SDK under `/opt/sbx/tools/gsd-core`. It is not on `PATH` and never updates itself.
 
 ## Usage reports (ccusage)
 

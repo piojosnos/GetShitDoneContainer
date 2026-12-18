@@ -51,7 +51,8 @@ RUN --mount=type=bind,source=base/install,target=/tmp/sbx-src/base/install \
 # --------------------------------------------------------------------------------
 # build.sh mounts a directory of one-certificate .crt files as the cacert context
 # when SBX_CA_CERT is set; without it the empty stage above is mounted and this
-# step changes nothing.
+# step changes nothing. npm reads the cafile in its npmrc through
+# NPM_CONFIG_GLOBALCONFIG, so it exists before the tools RUN installs GSD.
 # --------------------------------------------------------------------------------
 RUN --mount=type=bind,from=cacert,target=/mnt \
     if compgen -G '/mnt/*.crt' >/dev/null; then \
@@ -59,7 +60,9 @@ RUN --mount=type=bind,from=cacert,target=/mnt \
       && update-ca-certificates \
       && mkdir -p "$SBX_PREFIX/etc" \
       && cat /mnt/*.crt > "$SBX_PREFIX/etc/extra-ca.pem" \
-      && chmod 644 "$SBX_PREFIX/etc/extra-ca.pem"; \
+      && chmod 644 "$SBX_PREFIX/etc/extra-ca.pem" \
+      && echo 'cafile=/etc/ssl/certs/ca-certificates.crt' > "$SBX_PREFIX/etc/npmrc" \
+      && chmod 644 "$SBX_PREFIX/etc/npmrc"; \
     fi
 
 # --------------------------------------------------------------------------------
@@ -77,10 +80,11 @@ RUN if [ -n "$EXTRA_CA_FINGERPRINTS" ]; then \
     fi
 
 # --------------------------------------------------------------------------------
-# The pinned tools, from versions.env
+# The pinned tools and GSD, from versions.env
 # --------------------------------------------------------------------------------
 # sbx-install, from the mounted source, checks every download against its sha256 pin
-# and puts each tool in $SBX_PREFIX/tools/NAME with links in $SBX_PREFIX/bin. It also
+# and puts each tool in $SBX_PREFIX/tools/NAME with links in $SBX_PREFIX/bin. GSD is an
+# npm package, checked by npm against the registry's integrity hash. It also
 # writes sbx-env.sh, the pin record, the versions line and the bash.bashrc lines. Any
 # change to versions.env downloads all of them again.
 # --------------------------------------------------------------------------------
@@ -110,16 +114,15 @@ RUN ln -s "$SBX_PREFIX/bin/gh" /usr/local/bin/gh
 # --------------------------------------------------------------------------------
 # Optional extra root certificate: the tools that keep their own store
 # --------------------------------------------------------------------------------
-# Only when the step above found a certificate. Java: cacerts. npm: cafile.
-# pip and uv: their own config files. Node programs: sbx-env.sh sets the variable
-# when the certificate file exists.
+# Only when the step above found a certificate. Java: cacerts. pip and uv: their own
+# config files. npm got its cafile in the first certificate step. Node programs:
+# sbx-env.sh sets the variable when the certificate file exists.
 # --------------------------------------------------------------------------------
 RUN if [ -f "$SBX_PREFIX/etc/extra-ca.pem" ]; then \
       for certFile in /usr/local/share/ca-certificates/sbx-extra-ca-*.crt; do \
         keytool -importcert -noprompt -cacerts -storepass changeit -alias "$(basename "$certFile" .crt)" -file "$certFile" || exit 1; \
       done \
-      && mkdir -p /usr/local/etc /etc/uv \
-      && echo 'cafile=/etc/ssl/certs/ca-certificates.crt' >> /usr/local/etc/npmrc \
+      && mkdir -p /etc/uv \
       && printf '[global]\ncert = /etc/ssl/certs/ca-certificates.crt\n' > /etc/pip.conf \
       && echo 'system-certs = true' > /etc/uv/uv.toml; \
     fi
@@ -139,19 +142,6 @@ RUN (userdel -r ubuntu || true) \
 # In /etc/gitconfig (image, not mount): repos made on the host never hit "dubious ownership".
 # --------------------------------------------------------------------------------
 RUN git config --system safe.directory '*'
-
-# --------------------------------------------------------------------------------
-# GSD from @opengsd/gsd-core at the exact pin
-# --------------------------------------------------------------------------------
-# sbx-init syncs it into the agent config directory (its GSD step), so the
-# image's GSD wins. Late in this file, so a GSD bump rebuilds only the layers
-# below it.
-# --------------------------------------------------------------------------------
-ARG GSD_CORE_VERSION
-RUN : "${GSD_CORE_VERSION:?GSD_CORE_VERSION is not set; build with ./build.sh}" \
-    && export NPM_CONFIG_CACHE=/tmp/npm-cache \
-    && npm install -g "@opengsd/gsd-core@${GSD_CORE_VERSION}" \
-    && rm -rf /tmp/npm-cache
 
 # --------------------------------------------------------------------------------
 # Best-practices clone settings
@@ -188,7 +178,7 @@ RUN mkdir -p /home/sandbox/workspace /home/sandbox/.local/state
 # --------------------------------------------------------------------------------
 RUN test "${SBX_ENV_LOADED:-}" = 1 \
     && node -v >/dev/null \
-    && test "$(gsd-tools runtime-identity --raw)" = "{\"packageName\":\"@opengsd/gsd-core\",\"version\":\"${GSD_CORE_VERSION}\"}" \
+    && gsd-tools runtime-identity --raw >/dev/null \
     && gh --version >/dev/null \
     && /usr/local/bin/gh --version >/dev/null \
     && java -version 2>&1 | grep -F "Temurin" >/dev/null \

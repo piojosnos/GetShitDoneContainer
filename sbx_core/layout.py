@@ -32,11 +32,9 @@ HOME_RELATIVE_VALUE_BY_NAME_MAP = {"SBX_INIT_MARKER": ".sbx-init-done"}
 # state directory. Each key is a name under HOME, each value a name under the state dir.
 SHARED_HOME_LINK_BY_NAME_MAP = {".m2": "m2"}
 
-# TODO(10.1.5): move the npm globals into the prefix and drop NPM_CONFIG_PREFIX
 TOOL_SETTING_BY_NAME_MAP = {
     "UV_LINK_MODE": "copy",
     "DISABLE_UPDATES": "1",
-    "NPM_CONFIG_PREFIX": "/usr/local",
 }
 
 SHELL_SETTING_BY_NAME_MAP = {
@@ -319,6 +317,7 @@ def layout_value_by_name_map(
         "GH_CONFIG_DIR": str(layout.gh_config_dir),
         "GIT_CONFIG_GLOBAL": str(layout.git_config_file),
         "NPM_CONFIG_CACHE": str(layout.npm_cache_dir),
+        "NPM_CONFIG_GLOBALCONFIG": str(layout.npmrc_file),
         "UV_CACHE_DIR": str(layout.uv_cache_dir),
     }
 

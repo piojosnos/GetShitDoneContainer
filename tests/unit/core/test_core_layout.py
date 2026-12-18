@@ -25,6 +25,7 @@ _BASE_NAME_LIST = [
     "GH_CONFIG_DIR",
     "GIT_CONFIG_GLOBAL",
     "NPM_CONFIG_CACHE",
+    "NPM_CONFIG_GLOBALCONFIG",
     "UV_CACHE_DIR",
     "CLAUDE_CONFIG_DIR",
     "CURSOR_CONFIG_DIR",
@@ -32,7 +33,6 @@ _BASE_NAME_LIST = [
     "SBX_INIT_MARKER",
     "UV_LINK_MODE",
     "DISABLE_UPDATES",
-    "NPM_CONFIG_PREFIX",
 ]
 
 
@@ -104,6 +104,7 @@ def test_the_value_map_lists_the_names_in_order_and_adds_the_optional_groups_las
     assert list(base_map) == _BASE_NAME_LIST
     assert list(full_map) == _BASE_NAME_LIST + ["NODE_EXTRA_CA_CERTS", "LANG", "PROMPT_COMMAND"]
     assert base_map["SBX_INIT_MARKER"] == str(tmp_path / "home1" / ".sbx-init-done")
+    assert base_map["NPM_CONFIG_GLOBALCONFIG"] == str(tmp_path / "prefix1" / "etc" / "npmrc")
 
 
 # --------------------------------------------------------------------------------

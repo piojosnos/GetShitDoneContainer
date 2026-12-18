@@ -15,12 +15,13 @@ SHELL ["/bin/bash", "-o", "pipefail", "-c"]
 # The build uses a throwaway npm cache: the image's is under the mount.
 # Claude Code stays in /usr/local; only its link moves to the agents directory, off
 # the PATH, so only sbx-claude starts it.
+# TODO(10.1.5.1): the installer installs Claude Code and ccusage; until then npm is told its global prefix
 # --------------------------------------------------------------------------------
 USER root
 ARG CLAUDE_CODE_VERSION
 RUN : "${CLAUDE_CODE_VERSION:?CLAUDE_CODE_VERSION is not set; build with ./build.sh}" \
     && export NPM_CONFIG_CACHE=/tmp/npm-cache \
-    && npm install -g --allow-scripts=@anthropic-ai/claude-code "@anthropic-ai/claude-code@${CLAUDE_CODE_VERSION}" \
+    && npm install -g --prefix=/usr/local --allow-scripts=@anthropic-ai/claude-code "@anthropic-ai/claude-code@${CLAUDE_CODE_VERSION}" \
     && rm -rf /tmp/npm-cache \
     && ln -s "$(readlink -f /usr/local/bin/claude)" "$SBX_AGENT_BIN_DIR/claude" \
     && rm /usr/local/bin/claude
@@ -34,8 +35,8 @@ RUN : "${CLAUDE_CODE_VERSION:?CLAUDE_CODE_VERSION is not set; build with ./build
 ARG CCUSAGE_VERSION
 RUN : "${CCUSAGE_VERSION:?CCUSAGE_VERSION is not set; build with ./build.sh}" \
     && export NPM_CONFIG_CACHE=/tmp/npm-cache \
-    && npm install -g "ccusage@${CCUSAGE_VERSION}" \
-    && chmod 755 "$(npm root -g)"/ccusage/node_modules/@ccusage/*/bin/ccusage \
+    && npm install -g --prefix=/usr/local "ccusage@${CCUSAGE_VERSION}" \
+    && chmod 755 "$(npm root -g --prefix=/usr/local)"/ccusage/node_modules/@ccusage/*/bin/ccusage \
     && rm -rf /tmp/npm-cache
 
 # --------------------------------------------------------------------------------

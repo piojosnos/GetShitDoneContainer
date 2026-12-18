@@ -19,6 +19,7 @@ from guard_helpers import (
     test_python_list,
 )
 from sbx_core.layout import PIN_NAME_LIST
+from sbx_install.tool_specs import TOOL_SPEC_LIST
 
 _PIPE_PATTERN = r"(curl|wget)[^|]*\|\s*(sudo\s+)?(ba)?sh(\s|$)"
 _SUBSTITUTION_PATTERN = (
@@ -39,7 +40,6 @@ _IMAGE_PATTERN = (
     r"^[A-Z][A-Z0-9_]*_IMAGE=[a-z0-9][a-z0-9./-]*:[A-Za-z0-9._-]+@sha256:[0-9a-f]{64}$"
 )
 _URL_PATTERN = r"^[A-Z][A-Z0-9_]*_URL=https://[^@\s]+$"
-_INSTALLER_PIN_SUFFIX_LIST = ["_SHA256", "_SHA256_AMD64", "_SHA256_ARM64"]
 
 
 # --------------------------------------------------------------------------------
@@ -100,17 +100,10 @@ def _download_context_text(dockerfile_path: Path) -> str:
 # --------------------------------------------------------------------------------
 
 def _installer_pin_name_set() -> set[str]:
-    installer_pin_name_set = set()
+    installer_pin_name_set = set(PIN_NAME_LIST)
 
-    for line in _pin_line_list():
-        name = line.split("=", 1)[0]
-
-        for suffix in _INSTALLER_PIN_SUFFIX_LIST:
-            if name.endswith(suffix):
-                installer_pin_name_set.add(name)
-                installer_pin_name_set.add(name[: -len(suffix)] + "_VERSION")
-
-    installer_pin_name_set.update(PIN_NAME_LIST)
+    for spec in TOOL_SPEC_LIST:
+        installer_pin_name_set.update(spec.pin_name_list())
 
     return installer_pin_name_set
 
@@ -153,15 +146,31 @@ def test_no_compromised_gsd_package():
 
 
 # --------------------------------------------------------------------------------
-# Rule gsd_installs_only_the_official_package: the base image installs pinned GSD
+# Rule gsd_installs_only_the_official_package: the installer's GSD spec names the package
+# --------------------------------------------------------------------------------
+# GSD installs through the installer, so exactly one spec carries the GSD pin prefix
+# and it names @opengsd/gsd-core; no Dockerfile line runs npm on a gsd package.
 # --------------------------------------------------------------------------------
 
 def test_gsd_installs_only_the_official_package():
-    base_text = (REPO_DIR / "base" / "Dockerfile").read_text(encoding="utf-8")
+    problem_list = []
+    gsd_spec_list = []
 
-    assert 'npm install -g "@opengsd/gsd-core@${GSD_CORE_VERSION}"' in base_text, (
-        'base/Dockerfile does not install "@opengsd/gsd-core@${GSD_CORE_VERSION}"'
-    )
+    for spec in TOOL_SPEC_LIST:
+        if spec.pin_prefix == "GSD_CORE":
+            gsd_spec_list.append(spec)
+
+    if len(gsd_spec_list) != 1:
+        problem_list.append(f"TOOL_SPEC_LIST must have exactly one GSD spec, found {len(gsd_spec_list)}")
+    elif gsd_spec_list[0].package_name != "@opengsd/gsd-core":
+        problem_list.append(f"the GSD spec installs {gsd_spec_list[0].package_name!r}, not '@opengsd/gsd-core'")
+
+    for dockerfile_path in dockerfile_list():
+        for line in line_list(dockerfile_path):
+            if re.search(_NPM_INSTALL_PATTERN, line) and "gsd" in line.lower():
+                problem_list.append(f"{relative_name(dockerfile_path)}: npm installs GSD outside the installer: {line}")
+
+    assert not problem_list, "\n".join(problem_list)
 
 
 # --------------------------------------------------------------------------------
@@ -350,9 +359,9 @@ def test_agent_images_have_one_from_line():
 # --------------------------------------------------------------------------------
 # EXTRA_CA_FINGERPRINTS is the one ARG that is not a pin: the build derives it
 # from SBX_CA_CERT, and empty means no extra root certificate. Every other pin needs
-# its ARG, except a pin that sbx-install reads (its sha256 pins, the version next
-# to them and the names in PIN_NAME_LIST): that one reaches the build only through the
-# bind-mounted versions.env, so a Dockerfile ARG for it is refused.
+# its ARG, except a pin that sbx-install reads (the pins of each spec in
+# TOOL_SPEC_LIST and the names in PIN_NAME_LIST): that one reaches the build only
+# through the bind-mounted versions.env, so a Dockerfile ARG for it is refused.
 # --------------------------------------------------------------------------------
 
 def test_every_dockerfile_arg_is_pinned():
