@@ -482,7 +482,7 @@ def _next_run_line(line_list: list[str], start_index: int) -> str:
 
 # --------------------------------------------------------------------------------
 
-@pytest.mark.parametrize("dockerfile_name", ["base/Dockerfile", "claude/Dockerfile", "cursor/Dockerfile"])
+@pytest.mark.parametrize("dockerfile_name", ["claude/Dockerfile", "cursor/Dockerfile"])
 def test_guard_line_every_pin_arg_is_followed_by_a_run_line_that_names_the_missing_pin(dockerfile_name):
     dockerfile = REPO_DIR / dockerfile_name
     line_list = dockerfile.read_text(encoding="utf-8").splitlines()
@@ -494,6 +494,12 @@ def test_guard_line_every_pin_arg_is_followed_by_a_run_line_that_names_the_missi
         run_line = _next_run_line(line_list, index)
 
         assert "${" + name + ":?" + name + " is not set; build with ./build.sh}" in run_line, name
+
+
+# --------------------------------------------------------------------------------
+
+def test_the_base_dockerfile_declares_no_version_or_url_pin_arg():
+    assert _pin_arg_name_list(REPO_DIR / "base" / "Dockerfile") == []
 
 
 # --------------------------------------------------------------------------------

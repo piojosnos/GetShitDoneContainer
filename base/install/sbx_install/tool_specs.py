@@ -22,12 +22,14 @@ ARCH_LIST = ["amd64", "arm64"]
 # The shape of a release file
 # --------------------------------------------------------------------------------
 # ARCHIVE is a tar archive that is unpacked into the tool directory; BINARY is one
-# executable file that is placed in the tool directory under the name of the tool.
+# executable file that is placed in the tool directory under the name of the tool. NPM
+# is a package from the npm registry, installed by npm into the tool directory.
 # --------------------------------------------------------------------------------
 
 class ToolKind(Enum):
     ARCHIVE = "archive"
     BINARY = "binary"
+    NPM = "npm"
 
 
 # --------------------------------------------------------------------------------
@@ -38,6 +40,7 @@ class ToolKind(Enum):
 # spec whose architecture map is empty has one release file for every architecture,
 # so it has one sha256 pin and no arch_name in its URL. The version text must hold
 # the whole version, because a rerun keeps a tool whose version command prints it.
+# package_name is the npm package of an NPM spec; it is empty for the other kinds.
 # --------------------------------------------------------------------------------
 
 @dataclass(frozen=True)
@@ -51,6 +54,7 @@ class ToolSpec:
     link_pattern_list: list[str]
     verify_argument_list: list[str]
     verify_text_template: str
+    package_name: str = ""
 
     def version_pin_name(self) -> str:
         return f"{self.pin_prefix}_VERSION"
@@ -69,6 +73,11 @@ class ToolSpec:
 
     def pin_name_list(self) -> list[str]:
         pin_name_list = [self.version_pin_name()]
+
+        # npm checks each download against the registry's integrity hash; a sha256 of
+        # our own would not cover the package's dependencies.
+        if self.kind is ToolKind.NPM:
+            return pin_name_list
 
         for arch in ARCH_LIST:
             sha256_pin_name = self.sha256_pin_name(arch)
@@ -192,5 +201,19 @@ TOOL_SPEC_LIST = [
         link_pattern_list=["hadolint"],
         verify_argument_list=["hadolint", "--version"],
         verify_text_template="Haskell Dockerfile Linter {version}",
+    ),
+    # GSD comes only from @opengsd/gsd-core; its version command prints the package
+    # name and the version.
+    ToolSpec(
+        name="gsd-core",
+        pin_prefix="GSD_CORE",
+        kind=ToolKind.NPM,
+        url_template="",
+        arch_name_by_arch_map={},
+        strip_count=0,
+        link_pattern_list=["bin/*"],
+        verify_argument_list=["gsd-tools", "runtime-identity", "--raw"],
+        verify_text_template='"version":"{version}"',
+        package_name="@opengsd/gsd-core",
     ),
 ]

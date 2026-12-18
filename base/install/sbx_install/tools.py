@@ -2,9 +2,10 @@
 # sbx-install tools: every pinned tool into the prefix
 # --------------------------------------------------------------------------------
 # Per tool: download, check the sha256 pin, unpack into tools/<name>.new, move it
-# into place, link it into bin/, run its version command. A tool already in
-# tools/<name> is linked again and kept when its version command prints the pinned
-# version. Every pin is read before the first download. The image puts this file in
+# into place, link it into bin/, run its version command. An npm package is installed
+# into tools/<name>.new by npm instead of downloaded. A tool already in tools/<name> is
+# linked again and kept when its version command prints the pinned version. Every pin
+# is read before the first download. The image puts this file in
 # <prefix>/lib/sbx-install/sbx_install/.
 # --------------------------------------------------------------------------------
 
@@ -12,13 +13,16 @@ import os
 import shutil
 import subprocess
 import tempfile
+from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path
 from typing import TextIO
 
 from sbx_core.cli import SbxError
+from sbx_core.layout import Layout
 from sbx_core.pins import read_pins
 from sbx_install.archives import download_file, place_binary, unpack_archive
+from sbx_install.npm_install import install_npm_package
 from sbx_install.pins import required_pin, required_sha256_pin
 from sbx_install.tool_specs import ARCH_BY_MACHINE_MAP, ToolKind, ToolSpec
 
@@ -27,10 +31,9 @@ from sbx_install.tool_specs import ARCH_BY_MACHINE_MAP, ToolKind, ToolSpec
 # Constants
 # --------------------------------------------------------------------------------
 
-TOOLS_DIR_NAME = "tools"
-BIN_DIR_NAME = "bin"
 _DIR_MODE = 0o755
 _VERIFY_TIMEOUT_SECONDS = 60
+_HOME_SCRATCH_PREFIX = ".home-"
 _VERSION_EXTRA_CHARS = "._+-"
 
 
@@ -51,24 +54,23 @@ class ToolPin:
 # --------------------------------------------------------------------------------
 
 def install_tools(
-    prefix_dir: Path,
+    layout: Layout,
     versions_file: Path,
     tool_spec_list: list[ToolSpec],
     machine: str,
+    environment_map: Mapping[str, str],
     output: TextIO,
 ) -> None:
     arch = _arch_of(machine)
     tool_pin_list = _tool_pin_list(versions_file, tool_spec_list, arch)
-    tools_dir = prefix_dir / TOOLS_DIR_NAME
-    bin_dir = prefix_dir / BIN_DIR_NAME
-    tools_dir.mkdir(mode=_DIR_MODE, parents=True, exist_ok=True)
-    bin_dir.mkdir(mode=_DIR_MODE, parents=True, exist_ok=True)
+    layout.tools_dir.mkdir(mode=_DIR_MODE, parents=True, exist_ok=True)
+    layout.bin_dir.mkdir(mode=_DIR_MODE, parents=True, exist_ok=True)
 
     for tool_pin in tool_pin_list:
         word = "kept"
 
-        if not _is_in_place(tool_pin, tools_dir, bin_dir):
-            _install_tool(tool_pin, arch, tools_dir, bin_dir)
+        if not _is_in_place(tool_pin, layout, environment_map):
+            _install_tool(tool_pin, arch, layout, environment_map)
             word = "installed"
 
         print(f"{word} {tool_pin.spec.name} {tool_pin.version}", file=output, flush=True)
@@ -92,8 +94,14 @@ def _tool_pin_list(versions_file: Path, tool_spec_list: list[ToolSpec], arch: st
     tool_pin_list = []
 
     for spec in tool_spec_list:
-        sha256_pin_name = spec.sha256_pin_name(arch)
         version = required_pin(pin_map, spec.version_pin_name(), versions_file)
+
+        if spec.kind is ToolKind.NPM:
+            tool_pin_list.append(ToolPin(spec, version, "", ""))
+
+            continue
+
+        sha256_pin_name = spec.sha256_pin_name(arch)
         sha256 = required_sha256_pin(pin_map, sha256_pin_name, versions_file)
         tool_pin_list.append(ToolPin(spec, version, sha256, sha256_pin_name))
 
@@ -108,27 +116,27 @@ def _tool_pin_list(versions_file: Path, tool_spec_list: list[ToolSpec], arch: st
 # another version installs the tool again.
 # --------------------------------------------------------------------------------
 
-def _is_in_place(tool_pin: ToolPin, tools_dir: Path, bin_dir: Path) -> bool:
-    if not (tools_dir / tool_pin.spec.name).is_dir():
+def _is_in_place(tool_pin: ToolPin, layout: Layout, environment_map: Mapping[str, str]) -> bool:
+    if not (layout.tools_dir / tool_pin.spec.name).is_dir():
         return False
 
-    if _link_problem(tool_pin.spec, tools_dir, bin_dir) is not None:
+    if _link_problem(tool_pin.spec, layout.tools_dir, layout.bin_dir) is not None:
         return False
 
-    return _version_problem(tool_pin, bin_dir) is None
+    return _version_problem(tool_pin, layout, environment_map) is None
 
 
 # --------------------------------------------------------------------------------
 
-def _install_tool(tool_pin: ToolPin, arch: str, tools_dir: Path, bin_dir: Path) -> None:
-    _stage_tool(tool_pin, arch, tools_dir)
-    _swap_in_staged_tool(tool_pin.spec.name, tools_dir)
-    problem = _link_problem(tool_pin.spec, tools_dir, bin_dir)
+def _install_tool(tool_pin: ToolPin, arch: str, layout: Layout, environment_map: Mapping[str, str]) -> None:
+    _stage_tool(tool_pin, arch, layout, environment_map)
+    _swap_in_staged_tool(tool_pin.spec.name, layout.tools_dir)
+    problem = _link_problem(tool_pin.spec, layout.tools_dir, layout.bin_dir)
 
     if problem is not None:
         raise SbxError(problem)
 
-    problem = _version_problem(tool_pin, bin_dir)
+    problem = _version_problem(tool_pin, layout, environment_map)
 
     if problem is not None:
         raise SbxError(problem)
@@ -140,12 +148,20 @@ def _install_tool(tool_pin: ToolPin, arch: str, tools_dir: Path, bin_dir: Path) 
 # A rename onto a non-empty directory fails, so the old tool goes aside first.
 # --------------------------------------------------------------------------------
 
-def _stage_tool(tool_pin: ToolPin, arch: str, tools_dir: Path) -> None:
+def _stage_tool(tool_pin: ToolPin, arch: str, layout: Layout, environment_map: Mapping[str, str]) -> None:
     spec = tool_pin.spec
-    url = spec.url(tool_pin.version, arch)
+    tools_dir = layout.tools_dir
     new_dir = tools_dir / f"{spec.name}.new"
     shutil.rmtree(new_dir, ignore_errors=True)
     shutil.rmtree(tools_dir / f"{spec.name}.old", ignore_errors=True)
+
+    if spec.kind is ToolKind.NPM:
+        new_dir.mkdir(mode=_DIR_MODE)
+        install_npm_package(spec, tool_pin.version, new_dir, layout, environment_map)
+
+        return
+
+    url = spec.url(tool_pin.version, arch)
 
     with tempfile.TemporaryDirectory(dir=tools_dir, prefix=".download-") as download_dir:
         archive_file = Path(download_dir) / url.rsplit("/", 1)[-1]
@@ -217,28 +233,33 @@ def ensure_link(link_file: Path, target_file: Path) -> None:
 # --------------------------------------------------------------------------------
 # Running the version command
 # --------------------------------------------------------------------------------
-# The command runs with the prefix's bin first on PATH and no JAVA_HOME, so a tool
-# that needs another installed tool finds it there and not in the caller's setup.
+# The command runs with the prefix's bin first on PATH, no JAVA_HOME and a throwaway
+# HOME inside the tools directory, so a tool that needs another installed tool finds it
+# there and not in the caller's setup, and a root run under sudo never leaves root-owned
+# files in the caller's home.
 # --------------------------------------------------------------------------------
 
-def _version_problem(tool_pin: ToolPin, bin_dir: Path) -> str | None:
+def _version_problem(tool_pin: ToolPin, layout: Layout, environment_map: Mapping[str, str]) -> str | None:
     spec = tool_pin.spec
     expected = spec.verify_text(tool_pin.version)
     command_text = " ".join(spec.verify_argument_list)
-    environment_map = dict(os.environ)
-    environment_map["PATH"] = f"{bin_dir}{os.pathsep}{environment_map.get('PATH', '')}"
-    environment_map.pop("JAVA_HOME", None)
+    run_environment_map = dict(environment_map)
+    caller_path = run_environment_map.get("PATH", "")
+    run_environment_map["PATH"] = f"{layout.bin_dir}{os.pathsep}{caller_path}" if caller_path else str(layout.bin_dir)
+    run_environment_map.pop("JAVA_HOME", None)
 
     try:
-        result = subprocess.run(
-            spec.verify_argument_list,
-            stdout=subprocess.PIPE,
-            stderr=subprocess.STDOUT,
-            text=True,
-            errors="replace",
-            timeout=_VERIFY_TIMEOUT_SECONDS,
-            env=environment_map,
-        )
+        with tempfile.TemporaryDirectory(dir=layout.tools_dir, prefix=_HOME_SCRATCH_PREFIX) as home_name:
+            run_environment_map["HOME"] = home_name
+            result = subprocess.run(
+                spec.verify_argument_list,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.STDOUT,
+                text=True,
+                errors="replace",
+                timeout=_VERIFY_TIMEOUT_SECONDS,
+                env=run_environment_map,
+            )
     except (OSError, subprocess.TimeoutExpired) as e:
         return f"{spec.name}: {command_text} did not run: {e}"
 
