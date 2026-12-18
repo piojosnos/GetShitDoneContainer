@@ -20,9 +20,13 @@ from install_helpers import (
     VERSIONS_LINE_LIST1,
     HomeLookup,
     install_context,
+    layout_of,
+    link_real_node_and_npm,
+    npm_spec1,
     request_of,
     sha256_of,
     tool_spec1,
+    write_npm_package,
     write_tool_archive,
     write_versions_file1,
 )
@@ -322,6 +326,48 @@ def test_a_loose_umask_leaves_nothing_writable_by_group_or_others(tmp_path, file
             loose_path_list.append(path1)
 
     assert len(path_list) > 5
+    assert loose_path_list == []
+
+
+# --------------------------------------------------------------------------------
+
+def test_a_loose_umask_leaves_no_npm_file_writable_by_group_or_others(tmp_path, file_server):
+    write_npm_package(file_server.www_dir, file_server.base_url, "pkg1", ["1.0.0"])
+    prefix1 = tmp_path / "prefix1"
+    link_real_node_and_npm(prefix1 / "bin")
+    home1 = tmp_path / "home1"
+    versions1 = write_versions(tmp_path, "\n".join(VERSIONS_LINE_LIST1) + "\nPKG1_VERSION=1.0.0\n")
+    argument_list = [
+        "tools",
+        "--prefix",
+        str(prefix1),
+        "--state-dir",
+        str(tmp_path / "state1"),
+        "--best-practices-dir",
+        str(tmp_path / "practices1"),
+        "--versions",
+        str(versions1),
+    ]
+    environment_map1 = {"HOME": str(home1), "NPM_CONFIG_REGISTRY": file_server.base_url + "/"}
+    original_umask = os.umask(0o000)
+
+    try:
+        install._install(argument_list, environment_map1, [npm_spec1()], install_context(home1))
+    finally:
+        os.umask(original_umask)
+
+    package_dir1 = layout_of(prefix1).tools_dir / "pkg1"
+    path_list = [package_dir1] + list(package_dir1.rglob("*"))
+    loose_path_list = []
+
+    for path1 in path_list:
+        if path1.is_symlink():
+            continue
+
+        if stat.S_IMODE(path1.stat().st_mode) & 0o022:
+            loose_path_list.append(path1)
+
+    assert len(path_list) > 3
     assert loose_path_list == []
 
 
