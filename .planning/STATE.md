@@ -2,20 +2,20 @@
 gsd_state_version: "1.0"
 milestone: v2.0
 milestone_name: Simple tooling
-current_phase: 10.1.5
-current_phase_name: root-installer-for-our-code-and-gsd
-status: executing
-stopped_at: Phase 10.1.5 context gathered
-last_updated: "2026-12-15T23:14:59.035Z"
-last_activity: 2026-12-14
-last_activity_desc: Phase 10.1.4.1 complete, transitioned to Phase 10.1.5
-state_head: de7165956c180652e4ab2367bcd791e4b44cf2e5
+current_phase: 10.1.5.1
+current_phase_name: Agents and the user install through the installer
+status: planning
+stopped_at: Phase 10.1.5 complete, ready to plan Phase 10.1.5.1
+last_updated: "2026-12-19T00:21:19.819Z"
+last_activity: 2026-12-19
+last_activity_desc: Phase 10.1.5 complete, transitioned to Phase 10.1.5.1
+state_head: 924b1c9ad5c05e81c356d91e2376613c3b6e9658
 progress:
   total_phases: 20
-  completed_phases: 12
+  completed_phases: 13
   total_plans: 116
-  completed_plans: 105
-  percent: 60
+  completed_plans: 116
+  percent: 72
 ---
 
 # Project State
@@ -25,19 +25,19 @@ progress:
 See: .planning/PROJECT.md (updated 2026-11-12)
 
 **Core value:** Rebuilding the image must reliably deliver new or updated tools into a project sandbox without losing the agent's login, settings, or history, and without the host mount hiding anything the image provides.
-**Current focus:** Phase 10.1.4.1 — one-layout-for-image-and-user-install
+**Current focus:** Phase 10.1.5 — Root installer for our code and GSD
 
 ## Current Position
 
-Phase: 10.1.5 (root-installer-for-our-code-and-gsd) — READY TO EXECUTE
+Phase: 10.1.5.1 — Agents and the user install through the installer
 Plan: Not started
-Status: Ready to execute
-Last activity: 2026-12-14 — Phase 10.1.4.1 complete, transitioned to Phase 10.1.5
+Status: Ready to plan
+Last activity: 2026-12-19 — Phase 10.1.5 complete, transitioned to Phase 10.1.5.1
 
 ## Performance Metrics
 
 **Velocity:**
-- Total plans completed: 194
+- Total plans completed: 205
 - Average duration: -
 - Total execution time: 0 hours
 
@@ -72,6 +72,7 @@ Last activity: 2026-12-14 — Phase 10.1.4.1 complete, transitioned to Phase 10.
 | 10.1.3.1 | 2 | - | - |
 | 10.1.4 | 4 | - | - |
 | 10.1.4.1 | 11 | - | - |
+| 10.1.5 | 11 | - | - |
 
 **Recent Trend:**
 - Last 5 plans: -
@@ -262,6 +263,12 @@ Last activity: 2026-12-14 — Phase 10.1.4.1 complete, transitioned to Phase 10.
 | Phase 10.1.4.1 P04 | 25min | 2 tasks | 22 files |
 | Phase 10.1.4.1 P05 | 40min | 2 tasks | 30 files |
 | Phase 10.1.4.1 P06 | 40min | 3 tasks | 54 files |
+| Phase 10.1.5 P01 | 25min | 2 tasks | 9 files |
+| Phase 10.1.5 P02 | host run included | 3 tasks | 3 files |
+| Phase 10.1.5 P03 | 6min | 2 tasks | 15 files |
+| Phase 10.1.5 P04 | 4min | 2 tasks | 3 files |
+| Phase 10.1.5 P05 | 9min | 3 tasks | 20 files |
+| Phase 10.1.5 P06 | 6min | 2 tasks | 8 files |
 
 ## Accumulated Context
 
@@ -516,6 +523,15 @@ Recent decisions affecting current work:
 - [Phase 10.1.4.1]: sbx-env.sh written by sbx-install tools; BASH_ENV plus one guarded bash.bashrc line load it; SBX_STATE_DIRS ENV dropped, init steps move to the layout in a later plan
 - [Phase 10.1.4.1]: AgentDescription holds names relative to the roots; agent libraries live in /usr/local/lib/sbx-agents on both launchers' path; each agent GSD sync step makes its own config dir
 - [Phase 10.1.4.1]: env-layout (110) compares the whole layout list; the selfcheck holds no path list of its own and paths.py is deleted; sbx-selfcheck refuses with FAIL layout when a root is missing
+- [Phase 10.1.5]: Root check is InstallContext.is_root bound to os.geteuid() in main only; SUDO_USER home gives the state directory and clone defaults, never root's home
+- [Phase 10.1.5]: sbx-install code: one data list (code_list.py) names each source glob, its Layout property target and mode; code.py compiles all before writing
+- [Phase 10.1.5]: InstallRequest gains run_code, source_dir, agent_name; constructions use keywords
+- [Phase 10.1.5]: The code step refuses a link anywhere on the path below the checkout, not only a linked match
+- [Phase 10.1.5]: The code step's prune skips bin_dir and agents_lib_dir; stale files there stay until the prefix is installed again
+- [Phase 10.1.5]: sbx_core/versions_text.py renders the versions line for the installer and the selfcheck (versions_line_text, jdk_version)
+- [Phase 10.1.5]: Every sbx-install tools and code run writes tool-versions whole from the pins and the agent descriptions under the prefix; sbx-install code requires --versions
+- [Phase 10.1.5]: bashrc.py adds the bash.bashrc load and cat lines once each; the base Dockerfile no longer names bash.bashrc
+- [Phase 10.1.5]: Plan 06: tests committed before the Dockerfiles so every commit stays green; per-RUN bind mounts replace the source-copy split todo
 
 ### Pending Todos
 
@@ -594,9 +610,9 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-12-15T16:31:48.770Z
-Stopped at: Phase 10.1.5 context gathered
-Resume file: .planning/phases/10.1.5-root-installer-for-our-code-and-gsd/10.1.5-CONTEXT.md
+Last session: 2026-12-16T23:31:13.017Z
+Stopped at: Phase 10.1.5 complete, ready to plan Phase 10.1.5.1
+Resume file: None
 
 ## Operator Next Steps
 
