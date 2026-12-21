@@ -5,17 +5,17 @@ milestone_name: Simple tooling
 current_phase: 10.1.5.1
 current_phase_name: Agents and the user install through the installer
 status: planning
-stopped_at: Phase 10.1.5 complete, ready to plan Phase 10.1.5.1
-last_updated: "2026-12-19T00:21:19.819Z"
+stopped_at: Phase 10.1.5.1 context gathered
+last_updated: "2026-12-21T21:21:36.430Z"
 last_activity: 2026-12-19
 last_activity_desc: Phase 10.1.5 complete, transitioned to Phase 10.1.5.1
-state_head: 924b1c9ad5c05e81c356d91e2376613c3b6e9658
+state_head: 1525b0a3017d32262df021eac68bbc31b0efa4ae
 progress:
   total_phases: 20
   completed_phases: 13
   total_plans: 116
   completed_plans: 116
-  percent: 72
+  percent: 65
 ---
 
 # Project State
@@ -610,9 +610,9 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-12-16T23:31:13.017Z
-Stopped at: Phase 10.1.5 complete, ready to plan Phase 10.1.5.1
-Resume file: None
+Last session: 2026-12-21T21:21:36.157Z
+Stopped at: Phase 10.1.5.1 context gathered
+Resume file: .planning/phases/10.1.5.1-agents-and-the-user-install-through-the-installer/10.1.5.1-CONTEXT.md
 
 ## Operator Next Steps
 

@@ -523,18 +523,18 @@ Plans:
 
 ### Phase 10.1.5.1: Agents and the user install through the installer (INSERTED)
 
-**Goal:** Claude Code, ccusage and the Cursor agent install through the installer into the prefix, so the agent Dockerfiles call it too. Each `--agent` run adds an agent, so both can live on one machine, and `sbx-env.sh` lists every installed agent. A user install is two commands, `sudo sbx-install --agent NAME --versions versions.env` then `sbx-init`, rerun on every workspace start: the rerun restores what a restart wiped (system packages) and upgrades on new pins, while the state survives.
+**Goal:** Claude Code, ccusage and the Cursor agent install through the installer into the prefix, so the agent Dockerfiles call it too. `--agent` names every agent of the run (`--agent claude --agent cursor`), so both can live on one machine, and `sbx-env.sh` lists them. A user install is two commands, `sudo sbx-install --agent NAME --versions versions.env` then `sbx-init`, rerun on every workspace start: the rerun restores what a restart wiped (system packages) and upgrades on new pins, while the state survives.
 **Carry-in from 10.1.4.1:** `claude/managed-settings.json` hard-codes the practices clone and the Claude state folder; the installer generates it from `sbx_core/layout.py` and writes it to `/etc/claude-code/` on both layouts.
 **Carry-in from 10.1.5:** with Claude and Cursor in one prefix, each agent's versions check fails; it must accept the other agent's line. The code step's prune skips `bin` and `lib/sbx-agents`, so a file dropped from our code stays there on a rerun until the prefix is installed fresh. The `/etc/bash.bashrc` load line names `$SBX_PREFIX`, which nothing sets before that file runs, so on a direct install every interactive shell fails to load `sbx-env.sh`; the installer must write the real prefix path.
 **Rename:** "user install" becomes "direct install" (installed directly on a Linux machine with `sudo`, no container) in GLOSSARY, README, the tests, and the roadmap entries of 10.1.5.1 to 10.1.7. The branch `exp/user-install` keeps its name.
-**Open question for the discussion:** does a workspace restart really wipe `/opt` and the system packages? Check on the real workspace (`sudo touch /opt/sbx-probe`, restart, `ls -l /opt/sbx-probe`). If the file survives, the install runs once plus a rerun on new pins: no workspace-start hook, and 10.1.7 tests a plain rerun instead of a recreate cycle.
-**Scope:** see `10.1.5-CONTEXT.md` (decisions for both phases); the discussion stays short. Two PRs in order: agents, user install.
+**Restart:** a workspace restart wipes `/opt` (checked on the real workspace), so both commands rerun on every start; every run deletes the prefix and reinstalls it from a download cache in the user's home.
+**Scope:** see `10.1.5.1-CONTEXT.md`. Three PRs in order: agents, fresh install every run, direct install.
 **Requirements**: TBD
 **Depends on:** Phase 10.1.5
 **Plans:** 0 plans
 
 Plans:
-- [ ] TBD (run /gsd-discuss-phase 10.1.5.1 to confirm the scope)
+- [ ] TBD (run /gsd-plan-phase 10.1.5.1)
 
 ### Phase 10.1.6: Proxy and the user-install selfcheck (INSERTED)
 
